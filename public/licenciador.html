@@ -114,7 +114,7 @@
     const eu = await r.json();
     if (!eu.permissoes.includes('licencas.gerar')) return mostrarLogin('Este usuário não tem acesso ao licenciamento.');
     $('#tela-login').hidden = true; $('#app').hidden = false;
-    $('.topo .usuario').innerHTML = `${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
+    $('.topo .usuario').innerHTML = `<a class="btn btn-terciario" href="/admin">Administração</a> ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
     $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); mostrarLogin(); };
     const f = $('#form-gerar');
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }

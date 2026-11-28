@@ -39,7 +39,7 @@ Para testar sem o leitor: botão **Testar** (ícone de play) na lista de respons
 - Só aparecem os **modelos homologados** pela documentação Intelbras: SS 3531 MF Lite (validado em campo), SS 3541 MF Lite, SS 3532 MF, SS 3532 MF W, SS 3542 MF W, SS 5531 MF W, SS 5531 MF EX, SS 5541 MF W, SS 5532 MF W, SS 5542 MF W.
 - Vários leitores funcionam juntos; o nome do leitor aparece no painel e nos relatórios.
 
-**Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave.
+**Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Tem acesso a tudo (todas as permissões do admin) e é o único que gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave.
 
 A chave de assinatura e o acesso do licenciador **não ficam no código**: ficam em `config.json` → `licenca` (fora do git).
 ```bash

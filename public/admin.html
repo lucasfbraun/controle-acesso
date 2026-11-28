@@ -364,6 +364,7 @@
       $('#status').innerHTML = `<span title="${esc(l.dispositivos.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join('\n'))}"><span class="ponto ${l.ativos && l.conectados === l.ativos ? 'ok' : ''}"></span>${l.total ? `Leitores ${l.conectados}/${l.ativos}` : 'Nenhum leitor'}</span>
         <span class="extra">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
         <span class="extra">${s.paineis} painel(is)</span>
+        ${pode('licencas.gerar') ? `<a class="btn btn-terciario" href="/licenciador" title="Gerar tokens de licença">Licenciamento</a>` : ''}
         <button class="btn btn-terciario" data-acao="minha-conta" title="Minha conta: ${esc(eu?.nome || '')}">${icone('usuario')} <span class="nome-usuario">${esc(eu?.nome || '')}</span></button>
         <button class="btn btn-terciario btn-icone" data-acao="sair" title="Sair" aria-label="Sair">${icone('sair')}</button>`;
     } catch { $('#status').innerHTML = '<span><span class="ponto"></span>Servidor offline</span>'; }

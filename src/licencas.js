@@ -9,6 +9,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { db } from './db.js';
 import { config } from './config.js';
+import { PERMISSOES } from './auth.js';
 
 const SEGREDO = config.licenca?.segredo || null;
 const PREFIXO = 'CA1';
@@ -22,6 +23,8 @@ const LICENCIADOR = config.licenca?.licenciadorSenhaHash ? {
   senhaHash: config.licenca.licenciadorSenhaHash,
 } : null;
 export const PERM_LICENCIADOR = 'licencas.gerar';
+// O licenciador tem acesso a tudo: todas as permissões da escola + geração de tokens.
+const PERMISSOES_LICENCIADOR = () => JSON.stringify([...Object.keys(PERMISSOES), PERM_LICENCIADOR]);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS licencas (
@@ -51,10 +54,10 @@ if (!colsPerfis.includes('oculto')) db.exec('ALTER TABLE perfis ADD COLUMN ocult
 {
   let perfil = db.prepare("SELECT id FROM perfis WHERE nome = 'Licenciador' AND oculto = 1").get();
   if (!perfil) {
-    const r = db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Licenciador', ?, 1)").run(JSON.stringify([PERM_LICENCIADOR]));
+    const r = db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Licenciador', ?, 1)").run(PERMISSOES_LICENCIADOR());
     perfil = { id: Number(r.lastInsertRowid) };
   }
-  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([PERM_LICENCIADOR]), perfil.id);
+  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(PERMISSOES_LICENCIADOR(), perfil.id);
   if (!LICENCIADOR || !SEGREDO) {
     // Sem configuração: nenhum acesso de licenciador ativo nesta instalação.
     db.prepare('UPDATE usuarios SET ativo = 0 WHERE perfil_id = ? AND oculto = 1').run(perfil.id);

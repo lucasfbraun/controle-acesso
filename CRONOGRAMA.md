@@ -117,6 +117,7 @@
 - [x] Acesso do licenciador `lucasfbraun` (oculto, não editável pela escola) em `/licenciador`
 - [x] Geração de tokens com quantidade, vencimento (atalhos +6 meses/+1/+2 anos) e cliente; histórico dos gerados
 - [x] Token assinado (HMAC-SHA256), funciona em qualquer instalação com a mesma chave; 1 token = 1 licença = 1 dispositivo; uso único
+- [x] Licenciador com acesso total: todas as permissões da escola + geração de tokens (atalhos entre Admin e Licenciamento)
 - [x] Chave de assinatura e acesso do licenciador fora do código (`config.json` → `licenca`, via `npm run licenca:configurar`)
 - [x] Admin → Dispositivos: licenças liberadas, em uso, disponíveis e próximo vencimento; inserir/remover tokens
 - [x] Cadastro de dispositivo: nome, local, modelo (só os 10 homologados da documentação), IP, porta, usuário, senha
