@@ -9,9 +9,9 @@ mkdirSync(DIR_MARCA, { recursive: true });
 const ARQUIVO = join(DIR_DADOS, 'identidade.json');
 
 const PADRAO = {
-  nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null,
+  nomeEscola: 'Retirada Escolar', corPrimaria: '#0066cc', corDestaque: '#0071e3', logo: null,
   // Tela de login
-  loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f5f1ec',
+  loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f5f5f7',
 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -84,7 +84,7 @@ export function corTextoSobre(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#ffffff' : '#111111';
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#ffffff' : '#1d1d1f';
 }
 
 export function cssIdentidade() {

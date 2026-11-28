@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
 <script src="/icones.js"></script>
 <style>
-  header { position: sticky; top: 0; z-index: 5; background: var(--canvas); border-bottom: 1px solid var(--hairline); }
+  header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
   .topo { max-width: 1280px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-md); }
   .topo .marca { flex: none; }
   nav { flex-wrap: nowrap !important; overflow-x: auto; min-width: 0; scrollbar-width: none; }
@@ -19,40 +19,52 @@
   .topo { flex-wrap: wrap; row-gap: var(--s-xs); padding-top: var(--s-sm); padding-bottom: var(--s-sm); }
   nav { order: 3; width: 100%; }
   #status { margin-left: auto; }
-  .topo .marca img { height: 36px; }
-  .topo .marca .nome-escola { font-size: 18px; }
-  nav { display: flex; gap: var(--s-xxs); flex-wrap: wrap; background: var(--surface-2); padding: var(--s-xxs); border-radius: var(--r-pill); }
-  nav button { background: none; border: 0; min-height: 36px; padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
-  nav button.ativo { background: var(--surface-1); color: var(--ink); }
+  .topo .marca img { height: 34px; }
+  .topo .marca .nome-escola { font-size: 19px; }
+  /* Controle segmentado: o indicador branco desliza até a aba ativa */
+  nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: rgba(118, 118, 128, 0.12); padding: 3px; border-radius: var(--r-md); }
+  nav .indicador { position: absolute; top: 3px; left: 0; height: calc(100% - 6px); width: 0; background: var(--surface-1); border-radius: 8px; border: 0.5px solid rgba(0, 0, 0, 0.04); transition: transform var(--t) var(--ease-mola), width var(--t) var(--ease-mola); pointer-events: none; }
+  nav.sem-transicao .indicador { transition: none; }
+  nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--ink-muted); transition: color var(--t-rapido) var(--ease); }
+  nav button:hover { color: var(--ink); }
+  nav button.ativo { color: var(--ink); font-weight: 600; }
   #status { margin-left: auto; display: flex; gap: var(--s-sm); align-items: center; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
   @media (max-width: 1440px) { #status .extra { display: none; } }
   @media (max-width: 1100px) { #status .nome-usuario { display: none; } }
   #status span { display: inline-flex; align-items: center; gap: 6px; }
 
   main { max-width: 1200px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(--s-md); }
+  #conteudo.entrar { animation: subir var(--t) var(--ease) both; }
   .barra { display: flex; gap: var(--s-sm); align-items: center; margin-bottom: var(--s-md); flex-wrap: wrap; }
-  .barra h2 { margin: 0 auto 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.5px; }
+  .barra h2 { margin: 0 auto 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
   .barra .campo { max-width: 260px; }
   .secao { margin-top: var(--s-xxl); }
 
   .tabela { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); overflow: hidden; font-size: 15px; }
   .tabela th, .tabela td { text-align: left; padding: var(--s-sm) var(--s-md); border-bottom: 1px solid var(--hairline-soft); vertical-align: middle; }
-  .tabela th { font-size: 13px; color: var(--ink-muted); font-weight: 500; background: var(--surface-1); }
+  .tabela th { font-size: 12px; color: var(--ink-muted); font-weight: 600; background: var(--surface-1); letter-spacing: 0; }
+  .tabela tbody tr, .tabela tr { transition: background-color var(--t-rapido) var(--ease); }
+  .tabela tr:hover td { background: var(--surface-3); }
   .tabela tr:last-child td { border-bottom: 0; }
   .tabela td.acoes { text-align: right; white-space: nowrap; }
   .tabela td.acoes .btn { margin-left: var(--s-xxs); min-height: 36px; padding: 6px 12px; font-size: 14px; }
   .tabela td.acoes .btn-icone { padding: 6px 8px; min-width: 36px; }
   .vazio-td { color: var(--ink-muted); text-align: center; padding: var(--s-xl) !important; }
   .mini { width: 44px; height: 44px; border-radius: var(--r-md); object-fit: cover; background: var(--surface-2); display: block; }
-  .nome-linha { font-weight: 500; }
+  .nome-linha { font-weight: 600; }
   .sub { font-size: 13px; color: var(--ink-muted); }
   .selo + .selo { margin-left: 4px; }
 
-  dialog { border: 1px solid var(--hairline); border-radius: var(--r-xl); padding: 0; width: min(660px, 96vw); background: var(--surface-1); color: var(--ink); }
-  dialog::backdrop { background: rgba(17,17,17,.35); }
+  dialog { border: 0; border-radius: var(--r-xxl); padding: 0; width: min(660px, 96vw); background: var(--surface-1); color: var(--ink); }
+  dialog[open] { animation: janela-abrir var(--t-lento) var(--ease-mola); }
+  dialog.fechando { animation: janela-fechar 180ms var(--ease-saida) forwards; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.32); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: aparecer var(--t) var(--ease); }
+  dialog.fechando::backdrop { animation: aparecer 180ms var(--ease-saida) reverse forwards; }
+  @keyframes janela-abrir { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes janela-fechar { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
   dialog form { padding: var(--s-lg); display: grid; gap: var(--s-md); }
-  dialog h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px; }
-  label.l { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink); }
+  dialog h3 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
   .linha { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-md); }
   .fotobox { display: flex; gap: var(--s-md); align-items: center; }
   .fotobox img, .fotobox video { width: 120px; height: 160px; object-fit: cover; border-radius: var(--r-lg); background: var(--surface-2); }
@@ -63,13 +75,13 @@
   .dica { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
   .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
 
-  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translateX(-50%) translateY(8px); background: var(--inverse-canvas); color: var(--inverse-ink); padding: var(--s-sm) var(--s-lg); border-radius: var(--r-md); opacity: 0; transition: .2s; pointer-events: none; font-size: 15px; }
-  #toast.on { opacity: 1; transform: translateX(-50%); }
+  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translate(-50%, 24px) scale(0.96); background: rgba(29, 29, 31, 0.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); color: var(--inverse-ink); padding: 12px 22px; border-radius: var(--r-pill); opacity: 0; transition: opacity var(--t) var(--ease), transform var(--t-lento) var(--ease-mola); pointer-events: none; font-size: 15px; max-width: min(92vw, 640px); text-align: center; z-index: 80; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-md); }
   .cards .t-eyebrow { margin-bottom: var(--s-xxs); }
-  .cards .valor { font-size: 18px; font-weight: 500; display: flex; align-items: center; gap: var(--s-xs); }
+  .cards .valor { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: var(--s-xs); }
 
   .ident { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-lg); align-items: start; }
   .ident form { display: grid; gap: var(--s-lg); }
@@ -83,10 +95,10 @@
   .previa .p-topo .marca img { height: 32px; }
   .previa .p-corpo { background: var(--canvas); padding: var(--s-lg); }
   .previa .p-item { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md); display: grid; gap: var(--s-sm); }
-  .p-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 14px; font-weight: 500; }
+  .p-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 14px; font-weight: 600; }
   .aviso-lgpd { display: flex; gap: var(--s-sm); align-items: flex-start; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-sm) var(--s-md); margin-bottom: var(--s-md); font-size: 14px; color: var(--ink-muted); }
   .aviso-lgpd .ico { margin-top: 3px; color: var(--ink-subtle); }
-  .aviso-lgpd b { color: var(--ink); font-weight: 500; }
+  .aviso-lgpd b { color: var(--ink); font-weight: 600; }
   .sep-secao { border-top: 1px solid var(--hairline); padding-top: var(--s-lg); display: grid; gap: 4px; }
   .logo-area.pequena { height: 96px; }
   .previa-login { height: 300px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; }
@@ -100,14 +112,16 @@
   .filtros .l { min-width: 150px; }
   .filtros .busca { flex: 1; min-width: 220px; }
   .mais-filtros { width: 100%; }
-  .mais-filtros summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
+  .mais-filtros summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-muted); }
   .mais-filtros-campos { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; margin-top: var(--s-sm); }
   .mais-filtros-campos .l { min-width: 150px; }
   .atalhos { display: grid; gap: 6px; } .atalhos > div { display: flex; gap: var(--s-xxs); }
   .atalhos .btn { min-height: 44px; padding: 10px 12px; font-size: 14px; }
   .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-sm); margin-bottom: var(--s-md); }
   .resumo .cartao { padding: var(--s-md); }
-  .resumo .num { font-size: 28px; font-weight: 500; letter-spacing: -0.5px; line-height: 1.2; }
+  .resumo .num { font-family: var(--fonte-display); font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .resumo .cartao { transition: border-color var(--t-rapido) var(--ease), transform var(--t-rapido) var(--ease); }
+  .resumo .cartao:hover { border-color: #d2d2d7; }
   .busca-alunos { margin-bottom: var(--s-xs); min-height: 40px; }
   .lista-alunos .marcados { font-size: 12px; color: var(--ink-muted); padding: 2px 0 6px; }
   @media (max-width: 760px) { .resumo { grid-template-columns: repeat(2, 1fr); } }
@@ -129,10 +143,11 @@
 </div>
 
 <div id="app" hidden>
-  <header>
+  <header class="vidro">
     <div class="topo">
       <div class="marca" data-marca></div>
       <nav id="abas">
+        <span class="indicador" aria-hidden="true"></span>
         <button data-aba="responsaveis" data-perm="cadastros">Responsáveis</button>
         <button data-aba="funcionarios" data-perm="cadastros">Funcionários</button>
         <button data-aba="alunos" data-perm="cadastros">Alunos</button>
@@ -160,7 +175,7 @@
   let eu = null; // usuário logado { nome, login, perfil, permissoes }
   const pode = (perm) => !!eu && String(perm).split('|').some((p) => eu.permissoes.includes(p));
   let dados = { turmas: [], alunos: [], responsaveis: [], funcionarios: [], dispositivos: [] };
-  let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
+  let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#0066cc', corDestaque: '#0071e3', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
   const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
@@ -237,9 +252,9 @@
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
       header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #d3cec6; padding-bottom: 10px; margin-bottom: 14px; }
       header img { height: 34px; } header strong { font-size: 16px; font-weight: 600; }
-      h1 { font-size: 18px; font-weight: 500; margin: 0 0 2px; letter-spacing: -.3px; } .meta { color: #626260; font-size: 11px; }
+      h1 { font-size: 18px; font-weight: 600; margin: 0 0 2px; letter-spacing: -.3px; } .meta { color: #626260; font-size: 11px; }
       .resumo { display: flex; gap: 10px; margin: 12px 0; } .resumo div { flex: 1; border: 1px solid #d3cec6; border-radius: 8px; padding: 8px 10px; }
-      .resumo span { display: block; color: #626260; font-size: 10px; } .resumo b { font-size: 16px; font-weight: 500; }
+      .resumo span { display: block; color: #626260; font-size: 10px; } .resumo b { font-size: 16px; font-weight: 600; }
       table { width: 100%; border-collapse: collapse; } th { text-align: left; font-weight: 600; font-size: 10px; color: #626260; background: #ebe7e1; padding: 6px; }
       td { padding: 5px 6px; border-bottom: 1px solid #ebe7e1; vertical-align: top; } tr { break-inside: avoid; }
       footer { margin-top: 12px; color: #9c9fa5; font-size: 9px; display: flex; justify-content: space-between; }
@@ -258,6 +273,17 @@
     w.document.close();
   }
 
+  {
+    const dlg = document.getElementById('dlg');
+    const fecharNativo = dlg.close.bind(dlg);
+    dlg.close = (...a) => {
+      if (!dlg.open || dlg.classList.contains('fechando')) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fecharNativo(...a);
+      dlg.classList.add('fechando');
+      setTimeout(() => { dlg.classList.remove('fechando'); fecharNativo(...a); }, 170);
+    };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); dlg.close(); });
+  }
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); }
 
   async function api(metodo, url, corpo) {
@@ -647,7 +673,7 @@
           <div class="cartao"><div class="t-eyebrow">Backups na pasta</div><div class="num" style="font-size:20px">${backups.length}</div><div class="sub">mantendo os ${c.manter} mais recentes</div></div>
         </div>
         <form class="cartao" id="form-backup" style="display:grid;gap:var(--s-md)">
-          <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight:500"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Backup automático</label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight: 600"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Backup automático</label>
           <div class="linha">
             <label class="l">Periodicidade<select class="campo" name="periodicidade">
               <option value="diario" ${c.periodicidade === 'diario' ? 'selected' : ''}>Diário</option>
@@ -724,7 +750,7 @@
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Mapa de funcionalidades</h3>
           <input class="campo" type="search" data-busca="tab-func-mapa" placeholder="Buscar funcionalidade" value="${esc(filtros.mapa || '')}"></div>
           <table class="tabela" id="tab-func-mapa"><tr><th>Código</th><th>Funcionalidade</th><th class="esconde-m">Onde</th><th class="esconde-m">Permissão</th><th>Testes</th><th>Resultado</th></tr>
-          ${modulos.map((m) => `<tr><td colspan="6" style="background:var(--canvas);font-weight:500;font-size:13px;color:var(--ink-muted)">${esc(m)}</td></tr>`
+          ${modulos.map((m) => `<tr><td colspan="6" style="background:var(--canvas);font-weight: 600;font-size:13px;color:var(--ink-muted)">${esc(m)}</td></tr>`
             + d.funcionalidades.filter((f) => f.modulo === m).map((f) => `<tr data-txt="${esc([f.id, f.nome, f.descricao, f.onde, f.modulo].join(' ').toLowerCase())}">
               <td><code>${f.id}</code></td><td><div class="nome-linha">${esc(f.nome)}</div><div class="sub">${esc(f.descricao)}</div></td>
               <td class="esconde-m sub">${esc(f.onde)}</td><td class="esconde-m"><code style="font-size:12px">${esc(f.permissao)}</code></td>
@@ -751,7 +777,7 @@
                 <li><b>Formato recomendado:</b> SVG ou PNG com fundo transparente</li>
                 <li><b>Proporção:</b> horizontal, cerca de 4:1 (ex.: 800 × 200 px). Logos quadradas também funcionam</li>
                 <li><b>Tamanho mínimo:</b> 400 × 100 px, para ficar nítida na TV</li>
-                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f5f1ec)</li>
+                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f5f5f7)</li>
                 <li>Exibida com 48 px de altura no painel e 36 px no admin</li>
               </ul>
             </div>
@@ -809,7 +835,7 @@
       const contraste = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); const L = 0.2126 * r + 0.7152 * g + 0.0722 * b; return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#fff' : '#111'; };
       const logoSrc = identForm.logoNovo || (!identForm.removerLogo && identidade.logo ? '/marca/' + encodeURIComponent(identidade.logo) : null);
       $('#previa').innerHTML = `<div class="p-topo"><div class="marca">${logoSrc ? `<img src="${logoSrc}" alt="">` : `<span class="nome-escola">${esc(f.nomeEscola.value || 'Escola')}</span>`}</div>
-          <span style="font-weight:500">Fila de retirada</span><span class="p-pill" style="background:${identForm.corDestaque};color:${contraste(identForm.corDestaque)}">3</span></div>
+          <span style="font-weight: 600">Fila de retirada</span><span class="p-pill" style="background:${identForm.corDestaque};color:${contraste(identForm.corDestaque)}">3</span></div>
         <div class="p-corpo"><div class="p-item" style="border-color:${identForm.corDestaque}">
           <div style="display:flex;justify-content:space-between;align-items:center"><span class="nome-linha">Maria Souza</span><span class="sub">Chegou às 17:02</span></div>
           <div><span class="p-pill" style="background:${identForm.corPrimaria};color:${contraste(identForm.corPrimaria)}">2º Ano B</span></div>
@@ -862,7 +888,7 @@
       $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
     };
     $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
-    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#111111'); syncCor('corDestaque', '#ff5600'); syncCor('loginCorFundo', '#f5f1ec'); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#0066cc'); syncCor('corDestaque', '#0071e3'); syncCor('loginCorFundo', '#f5f5f7'); };
     f.onsubmit = async (e) => {
       e.preventDefault(); $('#ident-erro').textContent = '';
       try {
@@ -877,11 +903,46 @@
     previa();
   }
 
+  let abaRenderizada = null;
+  /** Move o indicador do controle segmentado até a aba ativa. */
+  function moverIndicador(semTransicao) {
+    const nav = $('#abas'), ativa = nav?.querySelector('button.ativo:not([hidden])'), ind = nav?.querySelector('.indicador');
+    if (!ind) return;
+    if (!ativa) { ind.style.width = '0'; return; }
+    nav.classList.toggle('sem-transicao', !!semTransicao);
+    ind.style.width = ativa.offsetWidth + 'px';
+    ind.style.transform = `translateX(${ativa.offsetLeft}px)`;
+    if (semTransicao) requestAnimationFrame(() => nav.classList.remove('sem-transicao'));
+    ativa.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: semTransicao ? 'auto' : 'smooth' });
+  }
+  window.addEventListener('resize', () => moverIndicador(true));
+  /** Números dos cartões de resumo contam até o valor (somente ao entrar na aba). */
+  function contarNumeros(raiz) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    raiz.querySelectorAll('.resumo .num').forEach((el) => {
+      const m = /^(\d+)(.*)$/.exec(el.textContent.trim());
+      if (!m || Number(m[1]) < 2) return;
+      const alvo = Number(m[1]), resto = m[2], t0 = performance.now(), dur = 520;
+      const passo = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(alvo * (1 - Math.pow(1 - p, 3))) + resto; if (p < 1) requestAnimationFrame(passo); };
+      requestAnimationFrame(passo);
+    });
+  }
+
   async function render() {
     document.querySelectorAll('#abas button').forEach((b) => { b.hidden = !pode(b.dataset.perm); b.classList.toggle('ativo', b.dataset.aba === aba); });
     if (!aba) { $('#conteudo').innerHTML = `<div class="cartao"><h3 class="t-card-title" style="margin:0 0 8px">Sem acesso à administração</h3>
       <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
+    const trocouAba = abaRenderizada !== aba;
+    moverIndicador(abaRenderizada === null);
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    if (trocouAba) {
+      // Entrada suave do conteúdo e das primeiras linhas das tabelas — só quando a aba muda (atualizações automáticas não piscam).
+      const c = $('#conteudo');
+      c.classList.remove('entrar'); void c.offsetWidth; c.classList.add('entrar');
+      c.querySelectorAll('.tabela > tbody').forEach((tb) => tb.classList.add('escalonar'));
+      contarNumeros(c);
+      abaRenderizada = aba;
+    }
     if (aba === 'identidade') montarIdentidade();
     const fr = $('#form-retencao');
     if (fr) fr.onsubmit = async (e) => {
@@ -1089,7 +1150,7 @@
       <label class="l">Nome do perfil<input class="campo" name="nome" required value="${esc(p.nome || '')}" placeholder="Ex.: Coordenação"></label>
       <div class="l">Permissões<div class="lista-alunos" style="max-height:none">
         ${Object.entries(permissoesDisp).map(([k, desc]) => `<label><input type="checkbox" name="perm" value="${k}" ${p.permissoes.includes(k) ? 'checked' : ''}>
-          <span><b style="font-weight:500">${esc(ROTULO_PERM[k] || k)}</b> <span class="dica">${esc(desc)}</span></span></label>`).join('')}
+          <span><b style="font-weight: 600">${esc(ROTULO_PERM[k] || k)}</b> <span class="dica">${esc(desc)}</span></span></label>`).join('')}
       </div></div>`,
       async (f) => {
         const c = { nome: f.nome.value, permissoes: [...f.querySelectorAll('[name=perm]:checked')].map((i) => i.value) };
@@ -1161,7 +1222,7 @@
         <div class="campo" style="font-family:var(--fonte-mono);font-size:13px;min-height:auto">${esc(r.caminho || 'Unidades deste computador')}</div>
         <div class="lista-alunos" style="max-height:340px">
           ${r.pai !== null ? `<label data-ir="${esc(r.pai)}" style="cursor:pointer">.. <span class="dica">voltar</span></label>` : ''}
-          ${(r.atalhos || []).map((a) => `<label data-ir="${esc(a.caminho)}" style="cursor:pointer"><b style="font-weight:500">${esc(a.nome)}</b> <span class="dica">${esc(a.caminho)}</span></label>`).join('')}
+          ${(r.atalhos || []).map((a) => `<label data-ir="${esc(a.caminho)}" style="cursor:pointer"><b style="font-weight: 600">${esc(a.nome)}</b> <span class="dica">${esc(a.caminho)}</span></label>`).join('')}
           ${r.pastas.map((p) => `<label data-ir="${esc(p.caminho)}" style="cursor:pointer">${esc(p.nome)}</label>`).join('') || '<span class="dica">Sem subpastas.</span>'}
         </div>
         <label class="l">Nova subpasta <span class="dica">opcional, criada ao confirmar</span><input class="campo" name="nova" placeholder="Ex.: Backups Retirada"></label>

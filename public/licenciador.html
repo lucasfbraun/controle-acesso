@@ -9,14 +9,16 @@
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
 <script src="/icones.js"></script>
 <style>
-  header { border-bottom: 1px solid var(--hairline); }
+  header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+  main > section { animation: subir var(--t) var(--ease) both; }
+  main > section + section { animation-delay: 60ms; } main > section + section + section { animation-delay: 120ms; }
   .topo { max-width: 1000px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-md); }
-  .topo h1 { margin: 0; font-size: 18px; font-weight: 500; }
+  .topo h1 { margin: 0; font-size: 18px; font-weight: 600; }
   .topo .usuario { margin-left: auto; display: flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--ink-muted); }
   main { max-width: 1000px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(--s-md); display: grid; gap: var(--s-xl); }
-  h2 { margin: 0 0 var(--s-md); font-size: 24px; font-weight: 500; letter-spacing: -0.4px; }
+  h2 { margin: 0 0 var(--s-md); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
   form.gerar { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: var(--s-md); align-items: end; }
-  form.gerar label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  form.gerar label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
   .atalhos { display: flex; gap: var(--s-xxs); flex-wrap: wrap; margin-top: 6px; }
   .atalhos .btn { min-height: 32px; padding: 4px 10px; font-size: 13px; }
   .acoes-form { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--s-xs); align-items: center; }
@@ -25,13 +27,13 @@
   .token code { flex: 1; min-width: 0; font-family: var(--fonte-mono); font-size: 13px; word-break: break-all; background: var(--canvas); padding: 8px 10px; border-radius: var(--r-md); }
   .tabela { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); overflow: hidden; font-size: 14px; }
   .tabela th, .tabela td { text-align: left; padding: var(--s-sm) var(--s-md); border-bottom: 1px solid var(--hairline-soft); }
-  .tabela th { font-size: 13px; color: var(--ink-muted); font-weight: 500; }
+  .tabela th { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
   .tabela tr:last-child td { border-bottom: 0; }
   .aviso { font-size: 13px; color: var(--ink-muted); }
-  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translateX(-50%); background: var(--inverse-canvas); color: var(--inverse-ink); padding: var(--s-sm) var(--s-lg); border-radius: var(--r-md); opacity: 0; transition: .2s; pointer-events: none; }
-  #toast.on { opacity: 1; }
+  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translate(-50%, 24px) scale(0.96); background: rgba(29, 29, 31, 0.92); color: var(--inverse-ink); padding: 12px 22px; border-radius: var(--r-pill); opacity: 0; transition: opacity var(--t) var(--ease), transform var(--t-lento) var(--ease-mola); pointer-events: none; }
+  #toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
   form.importar { display: grid; gap: var(--s-md); max-width: 640px; }
-  form.importar label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  form.importar label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
   form.importar .origem { display: flex; gap: var(--s-lg); flex-wrap: wrap; }
   form.importar .origem label { display: flex; gap: 8px; align-items: center; font-weight: 400; }
   .resultado { margin-top: var(--s-md); padding: var(--s-md); border-radius: var(--r-md); background: #e3f6e9; font-size: 14px; }
@@ -52,7 +54,7 @@
 </div>
 
 <div id="app" hidden>
-  <header><div class="topo"><h1>Licenciamento de dispositivos</h1>
+  <header class="vidro"><div class="topo"><h1>Licenciamento de dispositivos</h1>
     <div class="usuario"></div></div></header>
   <main>
     <section class="cartao">

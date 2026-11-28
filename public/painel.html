@@ -11,15 +11,15 @@
   html, body { height: 100%; }
   body { display: flex; flex-direction: column; overflow: hidden; }
 
-  header { display: flex; align-items: center; gap: var(--s-lg); padding: var(--s-md) var(--s-xl); border-bottom: 1px solid var(--hairline); background: var(--canvas); flex-wrap: wrap; }
+  header { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s-lg); padding: var(--s-sm) var(--s-xl); border-bottom: 1px solid rgba(0, 0, 0, 0.08); flex-wrap: wrap; }
   header .marca img { height: 48px; }
   header .marca .nome-escola { font-size: 22px; }
   .titulo { display: flex; align-items: center; gap: var(--s-sm); padding-left: var(--s-lg); border-left: 1px solid var(--hairline); }
-  .titulo h1 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px; }
-  #contador { min-width: 36px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--destaque); color: var(--destaque-texto); font-size: 17px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  .titulo h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  #contador { min-width: 36px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--destaque); color: var(--destaque-texto); font-size: 17px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
   .direita { margin-left: auto; display: flex; align-items: center; gap: var(--s-lg); }
   .status { display: flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--ink-muted); }
-  #relogio { font-size: 28px; font-weight: 500; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  #relogio { font-family: var(--fonte-display); font-size: 32px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 
   .corpo { flex: 1; display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
   #fila { padding: var(--s-lg) var(--s-xl); overflow-y: auto; display: grid; gap: var(--s-lg); grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-content: start; }
@@ -28,45 +28,47 @@
   .vazio .t-headline { color: var(--ink); }
   .vazio p { margin: 0; color: var(--ink-muted); font-size: 18px; }
 
-  .item { position: relative; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-xl); padding: var(--s-lg); display: grid; grid-template-columns: 136px 1fr; gap: var(--s-lg); animation: entrar .35s ease-out; }
-  .item.novo { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque) 25%, transparent); }
-  .item.saindo { animation: sair .3s ease-in forwards; }
-  @media (prefers-reduced-motion: reduce) { .item, .item.saindo { animation: none; } }
-  @keyframes entrar { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes sair { to { transform: translateX(32px); opacity: 0; } }
-  .pos { position: absolute; top: var(--s-md); right: var(--s-md); font-size: 14px; font-weight: 500; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
+  .item { position: relative; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-lg); display: grid; grid-template-columns: 136px 1fr; gap: var(--s-lg);
+    animation: item-entrar var(--t-lento) var(--ease-mola) both; transition: border-color var(--t-lento) var(--ease); }
+  .item.novo { border-color: var(--destaque); animation: item-entrar var(--t-lento) var(--ease-mola) both, brilho 1.6s var(--ease) 300ms 2; }
+  .item.saindo { animation: item-sair 320ms var(--ease-saida) forwards; pointer-events: none; }
+  @keyframes item-entrar { from { transform: translateY(18px) scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes item-sair { to { transform: translateX(28px) scale(0.96); opacity: 0; } }
+  .pos { position: absolute; top: var(--s-md); right: var(--s-md); font-size: 14px; font-weight: 600; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
 
   .resp { display: flex; flex-direction: column; gap: var(--s-xxs); }
   .resp .foto { width: 136px; height: 181px; border-radius: var(--r-lg); margin-bottom: var(--s-xs); }
-  .resp .nome { font-size: 20px; font-weight: 500; line-height: 1.2; letter-spacing: -0.2px; }
+  .resp .nome { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -0.2px; }
   .resp .parentesco { color: var(--ink-muted); font-size: 15px; }
 
   .dir { display: flex; flex-direction: column; gap: var(--s-md); min-width: 0; }
   .tempo { display: flex; align-items: center; gap: var(--s-md); font-size: 15px; color: var(--ink-muted); padding-right: 40px; }
-  .tempo b { color: var(--ink); font-weight: 500; }
+  .tempo b { color: var(--ink); font-weight: 600; }
   .espera { display: inline-flex; align-items: center; gap: 6px; }
-  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); font-weight: 500; }
+  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); font-weight: 600; }
 
-  .rotulo { font-size: 14px; font-weight: 500; color: var(--ink-muted); }
+  .rotulo { font-size: 14px; font-weight: 600; color: var(--ink-muted); }
   .criancas { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--s-sm); }
-  .crianca { background: var(--canvas); border-radius: var(--r-lg); padding: var(--s-sm); display: flex; flex-direction: column; gap: var(--s-xs); }
-  .crianca .foto { width: 100%; aspect-ratio: 1; border-radius: var(--r-md); }
-  .crianca .nome { font-size: 17px; font-weight: 500; line-height: 1.2; }
-  .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 15px; font-weight: 500; }
+  .crianca { background: var(--canvas); border-radius: var(--r-md); padding: var(--s-sm); display: flex; flex-direction: column; gap: var(--s-xs); }
+  .crianca .foto { width: 100%; aspect-ratio: 1; border-radius: var(--r-sm); }
+  .crianca .nome { font-size: 17px; font-weight: 600; line-height: 1.2; }
+  .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
   .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--alerta); font-size: 15px; background: #fbefdc; border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
 
   .acoes { display: flex; gap: var(--s-sm); margin-top: auto; }
   .acoes .campo { flex: 1; min-width: 0; min-height: 52px; font-size: 16px; }
-  .btn-entregue { min-height: 52px; padding: 0 var(--s-lg); font-size: 17px; }
+  .btn-entregue { min-height: 52px; padding: 0 28px; font-size: 17px; }
 
   .foto { object-fit: cover; background: var(--surface-2); display: block; }
-  .ph { display: flex; align-items: center; justify-content: center; color: var(--ink-subtle); font-size: 32px; font-weight: 500; letter-spacing: -0.5px; }
+  .ph { display: flex; align-items: center; justify-content: center; color: var(--ink-subtle); font-size: 32px; font-weight: 600; letter-spacing: -0.5px; }
 
   aside { border-left: 1px solid var(--hairline); background: var(--surface-1); padding: var(--s-lg); overflow-y: auto; }
-  aside h2 { margin: 0 0 var(--s-md); font-size: 16px; font-weight: 500; }
+  .ent { animation: subir var(--t) var(--ease) both; }
+  #contador { transition: background-color var(--t) var(--ease); }
+  aside h2 { margin: 0 0 var(--s-md); font-size: 19px; font-weight: 600; letter-spacing: -0.015em; }
   .ent { display: grid; grid-template-columns: 44px 1fr auto; gap: var(--s-sm); align-items: center; padding: var(--s-sm) 0; border-bottom: 1px solid var(--hairline-soft); }
   .ent .foto { width: 44px; height: 44px; border-radius: var(--r-md); font-size: 15px; }
-  .ent .n { font-size: 15px; font-weight: 500; line-height: 1.25; }
+  .ent .n { font-size: 15px; font-weight: 600; line-height: 1.25; }
   .ent .h { font-size: 13px; color: var(--ink-muted); }
   .ent .obs { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--ink); margin-top: 2px; }
   .ent .obs .ico { margin-top: 2px; color: var(--ink-subtle); }
@@ -98,7 +100,7 @@
 </style>
 </head>
 <body>
-<header>
+<header class="vidro">
   <div class="marca" data-marca></div>
   <div class="titulo"><h1>Fila de retirada</h1><span id="contador">0</span></div>
   <div class="direita">
@@ -202,7 +204,7 @@
 
   function renderFila(fila) {
     const ids = new Set(fila.aguardando.map((f) => f.id));
-    for (const [id, el] of elementos) if (!ids.has(id)) { el.classList.add('saindo'); setTimeout(() => el.remove(), 300); elementos.delete(id); }
+    for (const [id, el] of elementos) if (!ids.has(id)) { el.classList.add('saindo'); setTimeout(() => el.remove(), 320); elementos.delete(id); }
     let novos = 0;
     fila.aguardando.forEach((f, i) => {
       let el = elementos.get(f.id);
@@ -221,7 +223,8 @@
     const vazio = filaEl.querySelector('.vazio');
     if (!fila.aguardando.length && !vazio) filaEl.insertAdjacentHTML('beforeend', '<div class="vazio"><div class="t-headline">Ninguém aguardando</div><p>Os responsáveis aparecem aqui assim que forem reconhecidos pelo leitor facial.</p></div>');
     if (fila.aguardando.length && vazio) vazio.remove();
-    document.getElementById('contador').textContent = fila.aguardando.length;
+    const cont = document.getElementById('contador');
+    if (cont.textContent !== String(fila.aguardando.length)) { cont.textContent = fila.aguardando.length; cont.classList.remove('pulo'); void cont.offsetWidth; cont.classList.add('pulo'); }
     renderEntregues(fila.entregues);
     atualizarEspera();
     if (novos) bip();

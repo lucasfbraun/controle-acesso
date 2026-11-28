@@ -83,6 +83,11 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - mapa: 40 funcionalidades (incluídas operação dos leitores, simulação, barra de status, download/pastas de backup, fotos de eventos, painel, início automático e HTTPS)
 - [x] 36 testes automatizados (5 arquivos) cobrindo 38 funcionalidades; 2 de validação manual (HTTPS e efeitos visuais/sonoros do painel)
 
+### Entregue em 28/11 (rodada 13)
+- [x] **Identidade visual Apple** (getdesign.md/apple): fundo `#f5f5f7`, cartões brancos com raio de 18 px e borda fina, sem sombras, tinta `#1d1d1f`, um único azul de ação `#0066cc` (foco `#0071e3`), fonte do sistema (SF Pro / Segoe UI) com pesos 400/600, botões em pílula, cabeçalhos de vidro fosco
+- [x] **Interação e transições, sem excesso**: abas como controle segmentado com indicador deslizante; conteúdo e linhas das tabelas entram suavemente ao trocar de aba; números dos resumos contam até o valor; janelas abrem e fecham com escala e fundo desfocado; avisos em pílula com mola; botões encolhem ao clicar; fila da TV com entrada em mola, saída deslizando, brilho de chegada e contador que "pula"; indicador de status com pulso suave; tudo desligado com "reduzir movimento" do sistema
+- [x] `.bat` fecham sozinhos e o servidor roda em segundo plano, sem janela
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -197,6 +202,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (13) | Identidade visual Apple com transições discretas em todas as telas; scripts .bat fecham sozinhos e o servidor roda sem janela. |
 | 28/11/2026 (12) | Instalação em um passo (`instalar.bat`) e scripts de início/parada para qualquer máquina; correções da validação independente (licenciador, busca, diagnóstico, mapa); limpeza dos cadastros de teste a pedido. |
 | 28/11/2026 (11) | Mapa de funcionalidades e aba Diagnóstico (verificação do sistema e execução dos testes pela interface); licenciador com acesso a todas as rotas verificado por teste; busca robusta no Histórico (inclusive por quem entregou). |
 | 28/11/2026 (10) | Pendências de desenvolvimento resolvidas: troca obrigatória de senha, serviço do Windows com supervisor, guia de instalação, retenção LGPD explícita nos relatórios, termo de consentimento, senhas dos leitores cifradas, HTTPS local, relógio a cada 6 h, limpeza de código e testes de integração. Restam validações em campo e ações da escola. |

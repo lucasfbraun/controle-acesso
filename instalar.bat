@@ -48,19 +48,23 @@ echo  Administracao: http://localhost:3000/admin  (usuario: admin)
 echo  Painel na TV:  http://IP-DESTE-COMPUTADOR:3000/painel.html
 echo  Guia completo: docs\INSTALACAO.md
 echo.
-pause
+echo  Esta janela fecha sozinha em 15 segundos.
+timeout /t 15 >nul
 exit /b 0
 
 :sem_node
 echo  [ERRO] Node.js nao encontrado. Instale a versao LTS em https://nodejs.org e execute este arquivo de novo.
-pause
+echo  Esta janela fecha em 30 segundos.
+timeout /t 30 >nul
 exit /b 1
 :node_antigo
 echo  [ERRO] Node.js muito antigo. E necessaria a versao 22.5 ou superior.
 node --version
-pause
+echo  Esta janela fecha em 30 segundos.
+timeout /t 30 >nul
 exit /b 1
 :falhou
 echo  [ERRO] A configuracao nao foi concluida.
-pause
+echo  Esta janela fecha em 30 segundos.
+timeout /t 30 >nul
 exit /b 1

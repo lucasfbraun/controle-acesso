@@ -25,4 +25,5 @@ echo  Pronto. O servidor vai iniciar sozinho sempre que voce entrar no Windows.
 echo  Para iniciar sem entrar no Windows (computador ligado sem login), use o servico:
 echo    npm run servico:instalar   (PowerShell como Administrador)
 echo.
-pause
+echo  Esta janela fecha sozinha.
+timeout /t 5 /nobreak >nul

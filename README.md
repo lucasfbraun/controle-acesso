@@ -106,7 +106,7 @@ Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: 
 
 **Limite de imagens:** nenhuma imagem enviada pode passar de **100 KB** (fotos de alunos e responsáveis, logos e fundo). O servidor recusa arquivos maiores; o admin comprime ou reduz automaticamente antes de enviar (SVG acima de 100 KB precisa ser otimizado).
 
-O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public/tema.css`.
+O tema base segue o design da Apple (getdesign.md/apple), com transições curtas e suaves que respeitam a opção "reduzir movimento" do sistema, e fica em `public/tema.css`.
 
 ## Configuração (`config.json`)
 | Chave | Descrição |

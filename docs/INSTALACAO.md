@@ -23,12 +23,12 @@ Copie a pasta do sistema para a máquina nova, instale o Node.js e dê dois cliq
 4. cria os atalhos na **Inicialização do Windows** e na **Área de Trabalho**;
 5. inicia o servidor e abre a administração.
 
-Pode ser executado de novo sem perder nada. Os arquivos `.bat` funcionam em qualquer pasta (usam caminhos relativos).
+Pode ser executado de novo sem perder nada. Os arquivos `.bat` funcionam em qualquer pasta (usam caminhos relativos) e **fecham sozinhos**; o servidor fica rodando em segundo plano (logs em `data\logs\servidor.log`).
 
 | Arquivo | Para que serve |
 |---|---|
 | `instalar.bat` | Instalação completa em uma máquina nova |
-| `iniciar-servidor.bat` | Inicia o servidor (com supervisor que reinicia se cair; não abre duas cópias) |
+| `iniciar-servidor.bat` | Inicia o servidor em segundo plano, sem janela (supervisor reinicia se cair; não abre duas cópias) |
 | `parar-servidor.bat` | Para o servidor |
 | `instalar-atalhos.bat` | Cria os atalhos de inicialização e da área de trabalho |
 

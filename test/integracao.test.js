@@ -287,7 +287,7 @@ test('[F23] [F24] identidade visual e tela de login', async () => {
   assert.equal(i.nomeEscola, 'Escola Teste');
   assert.equal(i.loginTitulo, 'Portal');
   const css = await (await fetch(B + '/identidade.css')).text();
-  assert.match(css, /--primaria-texto: #111111/, 'contraste automático sobre cor clara');
+  assert.match(css, /--primaria-texto: #1d1d1f/, 'contraste automático sobre cor clara');
   assert.match(css, /--login-fundo: #dbe7f5/);
 });
 
