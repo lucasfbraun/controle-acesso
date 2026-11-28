@@ -99,6 +99,10 @@
   .filtros { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; padding: var(--s-md) var(--s-lg); }
   .filtros .l { min-width: 150px; }
   .filtros .busca { flex: 1; min-width: 220px; }
+  .mais-filtros { width: 100%; }
+  .mais-filtros summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
+  .mais-filtros-campos { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; margin-top: var(--s-sm); }
+  .mais-filtros-campos .l { min-width: 150px; }
   .atalhos { display: grid; gap: 6px; } .atalhos > div { display: flex; gap: var(--s-xxs); }
   .atalhos .btn { min-height: 44px; padding: 10px 12px; font-size: 14px; }
   .resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-sm); margin-bottom: var(--s-md); }
@@ -138,6 +142,7 @@
         <button data-aba="identidade" data-perm="identidade">Identidade visual</button>
         <button data-aba="usuarios" data-perm="usuarios">Usuários</button>
         <button data-aba="backup" data-perm="backup">Backup</button>
+        <button data-aba="diagnostico" data-perm="diagnostico">Diagnóstico</button>
       </nav>
       <div id="status"></div>
     </div>
@@ -158,26 +163,30 @@
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
   let historicoAtual = { ret: [], ev: [] };
   let retencaoAtual = null;
+  let verificacaoAtual = null;
   let dadosUsuarios = { usuarios: [], perfis: [] };
   let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
   let permissoesDisp = {};
   const ROTULO_PERM = { 'painel.ver': 'Ver fila', 'painel.entregar': 'Confirmar entrega', cadastros: 'Cadastros', historico: 'Histórico',
-    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários', dispositivos: 'Dispositivos', backup: 'Backup' };
+    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários', dispositivos: 'Dispositivos', backup: 'Backup', diagnostico: 'Diagnóstico' };
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
-  const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '' }).toString();
+  const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
+    turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
+  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}`;
 
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
   function filtrarTabela(id) {
     const tab = document.getElementById(id); if (!tab) return;
-    const termo = ($(`[data-busca="${id}"]`)?.value || '').trim().toLowerCase();
+    const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const termo = norm(($(`[data-busca="${id}"]`)?.value || '').trim());
     const turma = $(`[data-busca-turma="${id}"]`)?.value ?? '';
     const sit = $(`[data-busca-sit="${id}"]`)?.value ?? '';
     let visiveis = 0;
     tab.querySelectorAll('tr[data-txt]').forEach((tr) => {
-      const ok = (!termo || termo.split(/\s+/).every((p) => tr.dataset.txt.includes(p))) && (!turma || tr.dataset.turma === turma) && (!sit || tr.dataset.sit === sit);
+      const ok = (!termo || termo.split(/\s+/).every((p) => norm(tr.dataset.txt).includes(p))) && (!turma || tr.dataset.turma === turma) && (!sit || tr.dataset.sit === sit);
       tr.hidden = !ok; if (ok) visiveis++;
     });
     const sem = tab.querySelector('.sem-resultado');
@@ -186,7 +195,7 @@
 
   // -------- Exportação --------
   async function baixarExcel(tipo) {
-    const extra = tipo === 'retiradas' ? `&status=${filtros.status}` : `&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
+    const extra = tipo === 'retiradas' ? `&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}` : `&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
     const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
@@ -218,7 +227,11 @@
         e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
     }
     const nomeLeitorFiltro = filtros.dispositivo ? (dados.dispositivos.find((d) => String(d.id) === String(filtros.dispositivo))?.nome || '') : '';
-    const filtrosTxt = [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`, tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+    const filtrosTxt = [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`,
+      filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
+      tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
+      (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
       @page { size: A4 ${tipo === 'retiradas' ? 'landscape' : 'portrait'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
@@ -398,7 +411,7 @@
       return `<div class="barra"><h2>Responsáveis</h2><input class="campo" type="search" data-busca="tab-resp" placeholder="Buscar responsável ou aluno" value="${esc(filtros.resp)}">
         <button class="btn btn-primario" data-acao="novo-resp">Novo responsável</button></div>
         <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
-        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.map((id) => aluno(id)?.nome)].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.flatMap((id) => [aluno(id)?.nome, aluno(id)?.turma])].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td class="esconde-m">${esc(r.parentesco || '')}</td>
           <td>${r.alunos.map((id) => { const a = aluno(id); return a ? `<span class="selo">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="esconde-m">${acessoTxt(r)}</td>
@@ -452,10 +465,11 @@
     async eventos() {
       const qs = queryHistorico();
       const [ret, ev] = await Promise.all([
-        api('GET', `/api/retiradas?${qs}&status=${filtros.status}`),
+        api('GET', `/api/retiradas?${queryRetiradas()}`),
         api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=2000`),
       ]);
-      const leitores = (await api('GET', '/api/dispositivos')).dispositivos;
+      const opcoes = await api('GET', '/api/historico/opcoes');
+      const leitores = opcoes.leitores;
       retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
       historicoAtual = { ret, ev };
       const entregues = ret.filter((f) => f.status === 'entregue');
@@ -475,8 +489,24 @@
             <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
           <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
             ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
-          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Pessoa, aluno, cargo ou observação" value="${esc(filtros.busca)}"></label>
+          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno, turma, documento, quem entregou, observação…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
+          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin ? 'open' : ''}>
+            <summary>Mais filtros</summary>
+            <div class="mais-filtros-campos">
+              <label class="l">Turma<select class="campo" name="turmaH"><option value="">Todas</option>
+                ${opcoes.turmas.map((t) => `<option value="${t.id}" ${String(filtros.turmaH) === String(t.id) ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label>
+              <label class="l">Entregue por<select class="campo" name="entreguePor"><option value="">Qualquer pessoa</option>
+                <option value="__ninguem__" ${filtros.entreguePor === '__ninguem__' ? 'selected' : ''}>Sem entrega confirmada</option>
+                ${opcoes.entregadores.map((n) => `<option ${filtros.entreguePor === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+              <label class="l">Horário de<input class="campo" type="time" name="horaInicio" value="${esc(filtros.horaInicio)}"></label>
+              <label class="l">até<input class="campo" type="time" name="horaFim" value="${esc(filtros.horaFim)}"></label>
+              <label class="l">Espera mínima (min)<input class="campo" type="number" min="0" name="esperaMin" value="${esc(filtros.esperaMin)}" placeholder="0"></label>
+              <button type="button" class="btn btn-terciario" data-acao="limpar-filtros">Limpar filtros</button>
+            </div>
+            <p class="dica" style="margin:var(--s-xs) 0 0">Busca: acentos e maiúsculas são ignorados; várias palavras precisam aparecer (em qualquer campo); use aspas para frase exata, ex.: <code>"maria souza"</code>.
+              Turma e horário também filtram os acessos.</p>
+          </details>
         </form>
 
         <div class="secao">
@@ -661,6 +691,49 @@
           || vazio(4, 'Nenhum backup nesta pasta ainda.')}
         </table></div>`;
     },
+    async diagnostico() {
+      const d = await api('GET', '/api/diagnostico');
+      const u = d.ultimo;
+      const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+      const SEL = { ok: '<span class="selo selo-ok">OK</span>', alerta: '<span class="selo selo-alerta">Atenção</span>', erro: '<span class="selo selo-erro">Problema</span>',
+        passou: '<span class="selo selo-ok">Passou</span>', falhou: '<span class="selo selo-erro">Falhou</span>', sem_teste: '<span class="selo">Sem teste</span>' };
+      const cobertas = d.funcionalidades.filter((f) => f.testes > 0).length;
+      const modulos = [...new Set(d.funcionalidades.map((f) => f.modulo))];
+      const v = verificacaoAtual;
+      return `<div class="barra"><h2>Diagnóstico</h2>
+          <button class="btn btn-secundario" data-acao="verificar-sistema">Verificar sistema</button>
+          <button class="btn btn-primario" data-acao="executar-testes" ${d.emExecucao ? 'disabled' : ''}>${d.emExecucao ? 'Testes em execução…' : 'Executar testes'}</button></div>
+        <p class="dica" style="margin:-4px 0 var(--s-md)"><b>Verificar sistema</b> confere o ambiente em uso (banco, leitores, licenças, backup, senhas, LGPD, serviço) sem alterar nada.
+          <b>Executar testes</b> roda a bateria automatizada em um servidor isolado, com dados temporários — não mexe nos dados reais nem nos leitores.</p>
+        <div class="resumo">
+          <div class="cartao"><div class="t-eyebrow">Funcionalidades mapeadas</div><div class="num">${d.funcionalidades.length}</div><div class="sub">${cobertas} cobertas por testes</div></div>
+          <div class="cartao"><div class="t-eyebrow">Últimos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? `${u.passou}/${u.total}` : '—'}</div>
+            <div class="sub">${u ? `${quando(u.executadoEm)} · ${(u.duracaoMs / 1000).toFixed(0)} s` : 'Ainda não executados'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Verificação do sistema</div><div class="num" style="font-size:22px">${v ? `${v.resumo.ok} OK` : '—'}</div>
+            <div class="sub">${v ? `${v.resumo.alerta} atenção · ${v.resumo.erro} problema(s)` : 'Clique em Verificar sistema'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Falhas nos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? u.falhou : '—'}</div></div>
+        </div>
+        ${v ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Verificação do sistema</h3><span class="sub">${quando(v.executadoEm)}</span></div>
+          <table class="tabela"><tr><th>Situação</th><th>Item</th><th>Detalhe</th><th class="esconde-m">Funcionalidade</th></tr>
+          ${[...v.itens].sort((a, b) => ({ erro: 0, alerta: 1, ok: 2 }[a.status] - { erro: 0, alerta: 1, ok: 2 }[b.status])).map((i) => `<tr><td>${SEL[i.status]}</td><td class="nome-linha">${esc(i.nome)}</td><td class="sub">${esc(i.detalhe)}</td><td class="esconde-m"><code>${esc(i.funcionalidade)}</code></td></tr>`).join('')}
+          </table></div>` : ''}
+        ${u && u.falhou ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0;color:var(--erro)">Testes que falharam</h3></div>
+          <table class="tabela"><tr><th>Teste</th><th>Erro</th></tr>${u.testes.filter((t) => !t.ok).map((t) => `<tr><td class="nome-linha">${esc(t.nome)}</td><td class="sub">${esc(t.erro || '')}</td></tr>`).join('')}</table></div>` : ''}
+        ${u && !u.total ? `<div class="secao cartao" style="border-color:var(--erro)"><b>Os testes não puderam ser executados.</b><pre style="white-space:pre-wrap;font-size:12px">${esc(u.saidaResumida || '')}</pre></div>` : ''}
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Mapa de funcionalidades</h3>
+          <input class="campo" type="search" data-busca="tab-func-mapa" placeholder="Buscar funcionalidade" value="${esc(filtros.mapa || '')}"></div>
+          <table class="tabela" id="tab-func-mapa"><tr><th>Código</th><th>Funcionalidade</th><th class="esconde-m">Onde</th><th class="esconde-m">Permissão</th><th>Testes</th><th>Resultado</th></tr>
+          ${modulos.map((m) => `<tr><td colspan="6" style="background:var(--canvas);font-weight:500;font-size:13px;color:var(--ink-muted)">${esc(m)}</td></tr>`
+            + d.funcionalidades.filter((f) => f.modulo === m).map((f) => `<tr data-txt="${esc([f.id, f.nome, f.descricao, f.onde, f.modulo].join(' ').toLowerCase())}">
+              <td><code>${f.id}</code></td><td><div class="nome-linha">${esc(f.nome)}</div><div class="sub">${esc(f.descricao)}</div></td>
+              <td class="esconde-m sub">${esc(f.onde)}</td><td class="esconde-m"><code style="font-size:12px">${esc(f.permissao)}</code></td>
+              <td>${f.testes}</td><td>${u ? SEL[f.status] : '<span class="sub">Não executado</span>'}</td></tr>`).join('')).join('')}
+          <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhuma funcionalidade encontrada.</td></tr>
+          </table></div>
+        ${u && u.total ? `<details class="secao"><summary class="t-card-title" style="cursor:pointer">Todos os testes da última execução (${u.total})</summary>
+          <table class="tabela" style="margin-top:var(--s-sm)"><tr><th>Teste</th><th>Resultado</th><th>Tempo</th></tr>
+          ${u.testes.map((t) => `<tr><td>${esc(t.nome)}</td><td>${t.ok ? SEL.passou : SEL.falhou}</td><td class="sub">${t.duracaoMs ?? '—'} ms</td></tr>`).join('')}</table></details>` : ''}`;
+    },
     identidade() {
       const i = identidade;
       return `<div class="barra"><h2>Identidade visual</h2></div>
@@ -830,7 +903,7 @@
       };
     }
     // Buscas instantâneas (responsáveis, alunos, turmas)
-    const chave = { 'tab-disp': 'disp', 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
+    const chave = { 'tab-func-mapa': 'mapa', 'tab-disp': 'disp', 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
     document.querySelectorAll('[data-busca]').forEach((inp) => {
       const id = inp.dataset.busca;
       inp.oninput = () => { filtros[chave[id]] = inp.value; filtrarTabela(id); };
@@ -844,7 +917,9 @@
     // Histórico: período, atalhos, situação/resultado
     const ff = $('#form-filtros');
     if (ff) {
-      ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; render(); };
+      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; };
+      ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render(); };
+      for (const n of ['turmaH', 'entreguePor']) ff[n].onchange = () => ff.requestSubmit();
       ff.dispositivo.onchange = () => ff.requestSubmit();
       ff.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
         const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
@@ -852,7 +927,7 @@
         filtros.inicio = b.dataset.periodo === 'hoje' ? iso(hoje)
           : b.dataset.periodo === '7' ? iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6))
           : iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
-        filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; render();
+        filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render();
       });
       $('#f-tipo').onchange = (e) => { filtros.tipo = e.target.value; render(); };
       $('#f-status').onchange = (e) => { filtros.status = e.target.value; render(); };
@@ -1142,6 +1217,14 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
+        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', status: '', resultado: '', tipo: '' }); return render();
+        case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
+          toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
+        case 'executar-testes': {
+          b.disabled = true; b.textContent = 'Executando testes…'; toast('Executando os testes automatizados (cerca de 30 segundos)…');
+          const r = await api('POST', '/api/diagnostico/testes');
+          toast(r.falhou ? `Testes concluídos: ${r.falhou} falha(s) de ${r.total}` : `Todos os ${r.total} testes passaram`); return render();
+        }
         case 'backup-agora': {
           document.querySelectorAll('[data-acao=backup-agora]').forEach((x) => { x.disabled = true; x.textContent = 'Executando…'; });
           toast('Executando backup…');
@@ -1195,7 +1278,7 @@
     if (eu.trocarSenha) { $('#login').hidden = true; await exigirTrocaSenha(eu); eu = await api('GET', '/api/eu'); }
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
-    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup'];
+    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];
     const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
     if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
     await carregar(); render(); status();

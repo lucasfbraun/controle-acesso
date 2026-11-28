@@ -20,6 +20,7 @@
     "servico:iniciar": "node tools/servico.js iniciar",
     "servico:parar": "node tools/servico.js parar",
     "servico:status": "node tools/servico.js status",
-    "supervisor": "node tools/supervisor.js"
+    "supervisor": "node tools/supervisor.js",
+    "mapa:gerar": "node tools/gerar-mapa.js"
   }
 }

@@ -7,6 +7,10 @@ for (const d of [DIR_DADOS, DIR_FOTOS, DIR_EVENTOS]) mkdirSync(d, { recursive: t
 
 export const db = new DatabaseSync(join(DIR_DADOS, 'escola.db'));
 
+/** Normaliza texto para busca: sem acentos e em minúsculas ("João" → "joao"). */
+export const normalizar = (s) => (s == null ? '' : String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+db.function('sem_acento', { deterministic: true }, (s) => (s == null ? null : normalizar(s)));
+
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;

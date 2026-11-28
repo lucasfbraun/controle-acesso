@@ -35,6 +35,12 @@ npm start
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
+## Diagnóstico e testes
+Aba **Diagnóstico** (permissão Diagnóstico; o licenciador tem acesso):
+- **Verificar sistema**: banco, leitores, licenças, backup, senhas, LGPD, HTTPS e serviço — sem alterar nada.
+- **Executar testes**: roda a bateria automatizada num servidor isolado (dados temporários) e mostra o resultado por funcionalidade.
+- Mapa completo em [docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md) (`npm run mapa:gerar`).
+
 ## Dispositivos e licenças
 - Cada leitor facial precisa de **1 licença** (token). Em **Admin → Dispositivos** aparecem as licenças liberadas, em uso, disponíveis e o próximo vencimento.
 - Excluir um dispositivo devolve a licença; licença vencida desativa o leitor até ser renovada com outro token.

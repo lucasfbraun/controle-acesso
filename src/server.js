@@ -8,9 +8,10 @@ import { db } from './db.js';
 import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
-import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
+import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx, opcoesHistorico } from './relatorios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
+import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
 import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
@@ -98,7 +99,7 @@ function permissaoPadrao(metodo, padrao) {
 const rota = (metodo, padrao, fn, { publica = false, perm } = {}) => {
   const chaves = [];
   const re = new RegExp('^' + padrao.replace(/:(\w+)/g, (_, k) => { chaves.push(k); return '([^/]+)'; }) + '$');
-  rotas.push({ metodo, re, chaves, fn, publica, perm: perm === undefined ? permissaoPadrao(metodo, padrao) : perm });
+  rotas.push({ metodo, padrao, re, chaves, fn, publica, perm: perm === undefined ? permissaoPadrao(metodo, padrao) : perm });
 };
 
 const naoAutenticado = (res) => enviar(res, 401, { erro: 'Faça login para continuar', codigo: 'login' });
@@ -273,6 +274,19 @@ rota('GET', '/api/licencas', () => ({ resumo: resumoLicencas(), licencas: listar
 rota('POST', '/api/licencas', async (req) => { const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor()); return l; }, { perm: 'dispositivos' });
 rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
 
+// --- Diagnóstico: mapa de funcionalidades, verificação do ambiente e testes automatizados
+rota('GET', '/api/diagnostico', () => {
+  const ultimo = ultimoResultado();
+  return { funcionalidades: coberturaFuncionalidades(ultimo?.testes || []), ultimo, emExecucao: testesEmExecucao() };
+}, { perm: 'diagnostico' });
+rota('POST', '/api/diagnostico/verificar', () => verificarSistema(), { perm: 'diagnostico' });
+rota('POST', '/api/diagnostico/testes', async () => {
+  const r = await executarTestes();
+  return { ...r, funcionalidades: coberturaFuncionalidades(r.testes) };
+}, { perm: 'diagnostico' });
+// Tabela de rotas e permissões (usada para garantir que o licenciador alcança todas)
+rota('GET', '/api/diagnostico/rotas', () => rotas.map((r) => ({ metodo: r.metodo, rota: r.padrao, publica: r.publica, permissao: r.perm || null })), { perm: 'diagnostico' });
+
 // --- Retenção de dados (LGPD): leitura para quem vê o histórico; alteração para quem administra backup
 rota('GET', '/api/retencao', () => obterRetencao(), { perm: 'historico|backup' });
 rota('PUT', '/api/retencao', async (req) => salvarRetencao(await lerJson(req)), { perm: 'backup' });
@@ -376,6 +390,7 @@ rota('PUT', '/api/identidade', async (req) => {
 
 // --- Histórico de retiradas (admin)
 rota('GET', '/api/retiradas', (req) => consultarRetiradas(lerFiltros(req.url)));
+rota('GET', '/api/historico/opcoes', () => opcoesHistorico(), { perm: 'historico' });
 
 // ---------------- Receptor push (Servidor de Envio de Eventos) ----------------
 function extrairJsonPush(buf, contentType = '') {

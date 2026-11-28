@@ -18,7 +18,7 @@ function lerZip(buf) {
   return arquivos;
 }
 
-test('xlsx: estrutura válida, acentos e escape de XML', () => {
+test('[F22] xlsx: estrutura válida, acentos e escape de XML', () => {
   const buf = gerarXlsx({
     titulo: 'Relatório — Novembro',
     colunas: [{ titulo: 'Nome' }, { titulo: 'Espera (min)' }],

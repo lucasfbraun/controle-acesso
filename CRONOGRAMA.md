@@ -66,6 +66,13 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Código sem uso removido (stream attach) e chaves antigas do `config.json`
 - [x] Testes de integração no repositório: `npm test` executa 10 testes (5 de integração cobrindo senha inicial, permissões, fila, licenças, cifra, retenção e backup)
 
+### Entregue em 28/11 (rodada 11)
+- [x] Licenciador com acesso garantido a **todas** as rotas e dados — verificado por teste automatizado que percorre a tabela de rotas (inclui rotas futuras)
+- [x] Mapa de funcionalidades (32 itens, `docs/FUNCIONALIDADES.md`, gerado por `npm run mapa:gerar`)
+- [x] Aba **Diagnóstico**: verificação do sistema (banco, leitores, licenças, backup, senhas, LGPD, HTTPS, serviço) e **Executar testes** pela interface, com resultado por funcionalidade
+- [x] Busca robusta no Histórico: sem acentos, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e **quem entregou**; filtros de turma, entregue por, horário e espera mínima
+- [x] 27 testes automatizados cobrindo as 32 funcionalidades
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -180,6 +187,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (11) | Mapa de funcionalidades e aba Diagnóstico (verificação do sistema e execução dos testes pela interface); licenciador com acesso a todas as rotas verificado por teste; busca robusta no Histórico (inclusive por quem entregou). |
 | 28/11/2026 (10) | Pendências de desenvolvimento resolvidas: troca obrigatória de senha, serviço do Windows com supervisor, guia de instalação, retenção LGPD explícita nos relatórios, termo de consentimento, senhas dos leitores cifradas, HTTPS local, relógio a cada 6 h, limpeza de código e testes de integração. Restam validações em campo e ações da escola. |
 | 28/11/2026 (9) | Cronograma revisado: corrigidas informações desatualizadas (stream attach não é mais usado, limite de 100 KB nas logos, permissões novas) e criada a lista do que falta para finalizar com prioridades e datas. Botão "Executar agora" no backup. |
 | 28/11/2026 (8) | Busca e filtro por situação em Dispositivos; abas do admin em linha própria (a aba Backup ficava escondida na rolagem). |

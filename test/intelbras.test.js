@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 const md5 = (s) => createHash('md5').update(s).digest('hex');
 
-test('parser de registros do recordFinder', () => {
+test('[F17] parser de registros do recordFinder', () => {
   const t = 'found=2\r\nrecords[0].CreateTime=100\r\nrecords[0].Status=0\r\nrecords[0].UserID=\r\nrecords[1].CreateTime=200\r\nrecords[1].Status=1\r\nrecords[1].UserID=5\r\n';
   const r = parseRegistros(t);
   assert.equal(r.length, 2);
@@ -14,7 +14,7 @@ test('parser de registros do recordFinder', () => {
   assert.equal(parseChaveValor(t).found, '2');
 });
 
-test('digest: resposta igual à do exemplo RFC 2617', () => {
+test('[F15] digest: resposta igual à do exemplo RFC 2617', () => {
   const d = parseDesafio('Digest realm="testrealm@host.com", qop="auth,auth-int", nonce="dcd98b7102dd2f0e8b11d0f600bfb0c093", opaque="5ccc069c403ebaf9f0171e9517f40e41"');
   assert.equal(d.realm, 'testrealm@host.com');
   const h = montarAuthorization({ usuario: 'Mufasa', senha: 'Circle Of Life', metodo: 'GET', uri: '/dir/index.html', desafio: d });
@@ -23,11 +23,11 @@ test('digest: resposta igual à do exemplo RFC 2617', () => {
   assert.match(h, new RegExp(`response="${esperado}"`));
 });
 
-test('formatação de data/hora para setCurrentTime', () => {
+test('[F16] formatação de data/hora para acerto do relógio', () => {
   assert.equal(formatarDataHora(new Date(2026, 10, 28, 9, 5, 3)), '2026-11-28 09:05:03');
 });
 
-test('tradução dos códigos de recusa de face', () => {
+test('[F09] tradução dos códigos de recusa de face', () => {
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686093]}}'), /muito perto ou muito longe/);
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[999]}}'), /código 999/);
 });
