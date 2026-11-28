@@ -18,7 +18,8 @@ copy config.example.json config.json   # ajuste IP, usuário e senha do leitor e
 npm start
 ```
 - **Painel (TV):** `http://<ip-do-pc>:3000/painel.html` — abra em tela cheia (F11) e clique em "Ativar som"
-- **Administração:** `http://localhost:3000/admin` — senha definida em `config.json` → `admin.senha`
+- **Administração:** `http://localhost:3000/admin`
+- **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha` (troque em "Minha conta")
 
 ## Fluxo de uso
 1. **Turmas** → cadastre as salas
@@ -31,10 +32,29 @@ npm start
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
+## Usuários e perfis de acesso
+Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as permissões:
+
+| Permissão | Libera |
+|---|---|
+| Ver fila | Painel da TV |
+| Confirmar entrega | Botão Entregue, observação e desfazer |
+| Cadastros | Responsáveis, alunos e turmas |
+| Histórico | Histórico e exportações |
+| Leitor | Ações do leitor facial |
+| Identidade | Identidade visual |
+| Usuários | Usuários e perfis |
+
+Perfis padrão: **Administrador** (tudo), **Secretaria** (cadastros, histórico e painel) e **Portaria** (ver fila e confirmar entrega). A TV também exige login, e cada entrega registra **quem confirmou**.
+
 ## Identidade visual
 Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: botões e etiqueta da turma; destaque: contador e chegada nova). Os painéis abertos atualizam na hora.
 
-**Logo recomendada:** SVG ou PNG com fundo transparente, horizontal ~4:1 (ex.: 800 × 200 px), mínimo 400 × 100 px, até 500 KB, legível sobre fundo claro. Exibida com 48 px de altura no painel e 36 px no admin.
+**Logo recomendada:** SVG ou PNG com fundo transparente, horizontal ~4:1 (ex.: 800 × 200 px), mínimo 400 × 100 px, até 100 KB, legível sobre fundo claro. Exibida com 48 px de altura no painel e 36 px no admin.
+
+**Tela de login:** logo própria (SVG/PNG transparente, exibida com até 72 px de altura), título, mensagem, cor de fundo e imagem de fundo (JPG/WEBP 1920 × 1080).
+
+**Limite de imagens:** nenhuma imagem enviada pode passar de **100 KB** (fotos de alunos e responsáveis, logos e fundo). O servidor recusa arquivos maiores; o admin comprime ou reduz automaticamente antes de enviar (SVG acima de 100 KB precisa ser otimizado).
 
 O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public/tema.css`.
 
@@ -45,7 +65,8 @@ O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public
 | `leitor.modoEventos` | `attach` (padrão, recomendado) ou `push` (Servidor de Envio de Eventos, firmware ≥ 20250625) |
 | `leitor.intervaloConsultaMs` | Intervalo de leitura dos acessos no leitor (padrão 1500 ms) |
 | `painel.janelaFilaMinutos` | Acessos mais antigos que isso (ex.: lidos após queda) vão só para o histórico, sem entrar na fila |
-| `admin.senha` | Senha da administração |
+| `admin.senha` | Senha inicial do usuário `admin` (usada só na primeira execução) |
+| `sessaoDias` | Duração da sessão de login (padrão 30 dias, renovada com o uso) |
 | `identidade.nomeEscola/corPrimaria/corDestaque` | Padrões da identidade (o que for salvo pelo admin tem prioridade) |
 
 ## Estrutura
@@ -62,6 +83,7 @@ public/tema.css       tokens do tema (cores, tipografia, espaçamento)
 public/icones.js      ícones SVG e aplicação da marca
 src/identidade.js     identidade visual configurável
 src/relatorios.js     consultas do histórico e exportação
+src/auth.js           usuários, perfis, permissões e sessões
 src/xlsx.js           gerador de planilhas .xlsx (sem dependências)
 tools/simulador.js    simula um reconhecimento
 docs/intelbras/       documentação oficial (PDF)

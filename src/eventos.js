@@ -45,7 +45,7 @@ export function montarRetirada(responsavelId) {
 // A fila é do dia: itens "aguardando" de hoje + entregues de hoje (para desfazer).
 export function listarFila() {
   const itens = db.prepare(`
-    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao
+    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao, f.entregue_por_nome
       FROM fila_retirada f
      WHERE date(f.chegada) = date('now','localtime')
   ORDER BY f.chegada, f.id`).all();
@@ -69,15 +69,16 @@ export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
   return { id: Number(r.lastInsertRowid), novo: true };
 }
 
-export function marcarEntregue(id, observacao) {
+export function marcarEntregue(id, observacao, usuario) {
   const r = db.prepare(`UPDATE fila_retirada SET status = 'entregue', entregue_em = datetime('now','localtime'),
-                        observacao = COALESCE(?, observacao) WHERE id = ?`).run(observacao?.trim() || null, id);
+                        observacao = COALESCE(?, observacao), entregue_por = ?, entregue_por_nome = ? WHERE id = ?`)
+    .run(observacao?.trim() || null, usuario?.id ?? null, usuario?.nome ?? null, id);
   transmitirFila();
   return r.changes > 0;
 }
 
 export function desfazerEntrega(id) {
-  db.prepare("UPDATE fila_retirada SET status = 'aguardando', entregue_em = NULL WHERE id = ?").run(id);
+  db.prepare("UPDATE fila_retirada SET status = 'aguardando', entregue_em = NULL, entregue_por = NULL, entregue_por_nome = NULL WHERE id = ?").run(id);
   transmitirFila();
 }
 

@@ -31,7 +31,7 @@ export function consultarRetiradas({ inicio, fim, status, busca, limite = 5000 }
     args.push(`%${busca}%`, `%${busca}%`, `%${busca}%`);
   }
   return db.prepare(`
-    SELECT f.id, f.chegada, f.status, f.entregue_em, f.observacao, r.nome AS responsavel, r.parentesco,
+    SELECT f.id, f.chegada, f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
            (SELECT group_concat(a.nome || CASE WHEN t.nome IS NOT NULL THEN ' (' || t.nome || ')' ELSE '' END, ', ')
               FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id LEFT JOIN turmas t ON t.id = a.turma_id
              WHERE ra.responsavel_id = f.responsavel_id) AS alunos,
@@ -66,7 +66,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '') {
   if (tipo === 'retiradas') {
     const linhas = consultarRetiradas(filtros).map((f) => [
       fmtData(f.chegada), f.chegada.slice(11, 16), f.responsavel, f.parentesco || '', f.alunos || '',
-      f.status === 'entregue' ? 'Entregue' : 'Aguardando', f.entregue_em ? f.entregue_em.slice(11, 16) : '',
+      f.status === 'entregue' ? 'Entregue' : 'Aguardando', f.entregue_em ? f.entregue_em.slice(11, 16) : '', f.entregue_por_nome || '',
       f.espera_min ?? '', f.observacao || '',
     ]);
     return {
@@ -76,7 +76,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '') {
         nomeAba: 'Retiradas',
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Chegada', largura: 10 }, { titulo: 'Responsável', largura: 30 },
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Situação', largura: 13 },
-          { titulo: 'Entregue às', largura: 12 }, { titulo: 'Espera (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
+          { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
         linhas,
       }),
     };

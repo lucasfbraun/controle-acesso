@@ -10,6 +10,8 @@ import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, to
 import { sincronizarResponsavel, sincronizarPendentes, recuperarEventos } from './sincronizacao.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
+import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
+  trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -85,33 +87,25 @@ async function lerJson(req) {
   return b.length ? JSON.parse(b.toString('utf8')) : {};
 }
 
-function autorizado(req) {
-  const h = req.headers.authorization || '';
-  if (!h.startsWith('Basic ')) return false;
-  const [, senha] = Buffer.from(h.slice(6), 'base64').toString().split(':');
-  return senha === config.admin.senha;
-}
-
-function pedirLogin(res, req) {
-  // Requisições da tela de admin (fetch) não recebem WWW-Authenticate para evitar o pop-up nativo do navegador.
-  const h = { 'Content-Type': 'application/json; charset=utf-8' };
-  if (!req?.headers['x-admin']) h['WWW-Authenticate'] = 'Basic realm="Administracao Escola"';
-  res.writeHead(401, h);
-  res.end(JSON.stringify({ erro: 'Senha de administração inválida' }));
-}
 
 function servirArquivo(res, caminho, cache = false) {
   if (!existsSync(caminho) || !statSync(caminho).isFile()) return enviar(res, 404, { erro: 'não encontrado' });
   res.writeHead(200, { 'Content-Type': MIME[extname(caminho).toLowerCase()] || 'application/octet-stream',
-    'Cache-Control': cache ? 'public, max-age=86400' : 'no-cache' });
+    'Cache-Control': cache ? 'private, max-age=86400' : 'no-cache' });
   res.end(readFileSync(caminho));
 }
 
-/** Salva uma foto recebida como data URL (JPEG/PNG). Retorna o nome do arquivo. */
+/** Limite de toda imagem enviada (fotos, logos, fundo). O leitor facial aceita no máximo 100 KB. */
+export const LIMITE_IMAGEM_BYTES = 100 * 1024;
+
+/** Salva uma foto recebida como data URL (JPEG/PNG). Recusa acima de 100 KB. Retorna o nome do arquivo. */
 function salvarFoto(dataUrl, prefixo) {
   const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(dataUrl || '');
-  if (!m) throw new Error('Foto inválida (esperado data URL JPEG/PNG)');
+  if (!m) throw Object.assign(new Error('Foto inválida (esperado JPG ou PNG)'), { status: 400 });
   const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > LIMITE_IMAGEM_BYTES) {
+    throw Object.assign(new Error(`Foto com ${Math.ceil(buf.length / 1024)} KB: o limite é 100 KB`), { status: 400 });
+  }
   const nome = `${prefixo}-${Date.now()}.${m[1] === 'png' ? 'png' : 'jpg'}`;
   writeFileSync(join(DIR_FOTOS, nome), buf);
   return { nome, tamanho: buf.length };
@@ -123,11 +117,30 @@ function apagarFoto(nome) {
 
 // ---------------- Rotas da API ----------------
 const rotas = [];
-const rota = (metodo, padrao, fn, { publica = false } = {}) => {
+/** Permissão exigida por padrão, conforme o recurso. `null` = basta estar logado. */
+function permissaoPadrao(metodo, padrao) {
+  if (/^\/api\/(turmas|alunos|responsaveis|simular)/.test(padrao)) return 'cadastros';
+  if (/^\/api\/(eventos|retiradas|relatorio)/.test(padrao)) return 'historico';
+  if (padrao.startsWith('/api/leitor')) return 'leitor';
+  if (/^\/api\/(usuarios|perfis|permissoes)/.test(padrao)) return 'usuarios';
+  if (padrao.startsWith('/api/fila') && metodo !== 'GET') return 'painel.entregar';
+  if (padrao.startsWith('/api/fila') || padrao.startsWith('/api/painel')) return 'painel.ver';
+  if (padrao === '/api/identidade' && metodo !== 'GET') return 'identidade';
+  return null;
+}
+
+/**
+ * Registra rota. opts.publica: sem login; opts.perm: permissão exigida (padrão por recurso).
+ * O usuário logado fica em req.usuario.
+ */
+const rota = (metodo, padrao, fn, { publica = false, perm } = {}) => {
   const chaves = [];
   const re = new RegExp('^' + padrao.replace(/:(\w+)/g, (_, k) => { chaves.push(k); return '([^/]+)'; }) + '$');
-  rotas.push({ metodo, re, chaves, fn, publica });
+  rotas.push({ metodo, re, chaves, fn, publica, perm: perm === undefined ? permissaoPadrao(metodo, padrao) : perm });
 };
+
+const naoAutenticado = (res) => enviar(res, 401, { erro: 'Faça login para continuar', codigo: 'login' });
+const semPermissao = (res, perm) => enviar(res, 403, { erro: `Seu perfil não tem a permissão: ${PERMISSOES[perm] || perm}`, codigo: 'permissao' });
 
 // --- Turmas
 rota('GET', '/api/turmas', () => db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos
@@ -193,7 +206,6 @@ rota('POST', '/api/responsaveis', async (req) => {
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   if (!foto) throw Object.assign(new Error('Foto do responsável é obrigatória (usada no reconhecimento facial)'), { status: 400 });
   const f = salvarFoto(foto, 'resp');
-  if (f.tamanho > 100 * 1024) { apagarFoto(f.nome); throw Object.assign(new Error('Foto acima de 100KB (limite do leitor)'), { status: 400 }); }
   const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, foto) VALUES (?, ?, ?, ?, ?)')
     .run(nome.trim(), documento || null, telefone || null, parentesco || null, f.nome);
   const id = Number(r.lastInsertRowid);
@@ -208,7 +220,6 @@ rota('PUT', '/api/responsaveis/:id', async (req, p) => {
   let arq = atual.foto;
   if (foto) {
     const f = salvarFoto(foto, 'resp');
-    if (f.tamanho > 100 * 1024) { apagarFoto(f.nome); throw Object.assign(new Error('Foto acima de 100KB (limite do leitor)'), { status: 400 }); }
     arq = f.nome; apagarFoto(atual.foto);
   }
   db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, foto = ?, ativo = ?, sync_status = 'pendente' WHERE id = ?")
@@ -251,7 +262,7 @@ rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
   return undefined;
 });
 rota('GET', '/api/status', () => ({ leitor: statusLeitor(), paineis: totalPaineis(),
-  pendentes: db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").get().n }), { publica: true });
+  pendentes: db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").get().n }), { perm: null });
 rota('POST', '/api/leitor/recuperar', async () => {
   if (!leitor) throw Object.assign(new Error('Leitor desabilitado'), { status: 400 });
   return recuperarEventos(leitor);
@@ -267,26 +278,56 @@ rota('POST', '/api/simular/:id', (req, p) => {
   return processarAcesso({ utc: Math.floor(Date.now() / 1000), userId: p.id, liberado: true, metodo: 15, erro: 0, origem: 'simulador' });
 });
 
-// --- Painel / fila de retirada (rotas abertas na rede local: o painel da TV não tem login)
-rota('GET', '/api/painel/config', () => config.painel, { publica: true });
+// --- Painel / fila de retirada (exige login: painel.ver para ver, painel.entregar para confirmar)
+rota('GET', '/api/painel/config', () => config.painel);
 rota('GET', '/api/painel/stream', (req, params, res) => {
   conectarPainel(req, res);
   res.write(`event: leitor\ndata: ${JSON.stringify(statusLeitor())}\n\n`);
   res.write(`event: fila\ndata: ${JSON.stringify(listarFila())}\n\n`);
   return undefined;
-}, { publica: true });
-rota('GET', '/api/fila', () => listarFila(), { publica: true });
+});
+rota('GET', '/api/fila', () => listarFila());
 rota('POST', '/api/fila/:id/entregar', async (req, p) => {
   const { observacao } = await lerJson(req);
-  if (!marcarEntregue(Number(p.id), observacao)) throw Object.assign(new Error('Item não encontrado'), { status: 404 });
+  if (!marcarEntregue(Number(p.id), observacao, req.usuario)) throw Object.assign(new Error('Item não encontrado'), { status: 404 });
   return { ok: true };
-}, { publica: true });
-rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id)); return { ok: true }; }, { publica: true });
+});
+rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id)); return { ok: true }; });
 rota('POST', '/api/fila/:id/observacao', async (req, p) => {
   const { observacao } = await lerJson(req);
   salvarObservacao(Number(p.id), observacao);
   return { ok: true };
+});
+
+// --- Sessão
+rota('POST', '/api/login', async (req, p, res) => {
+  const { login: lg, senha } = await lerJson(req);
+  const { token, maxAge } = login(lg, senha);
+  res.setHeader('Set-Cookie', cookieSessao(token, maxAge));
+  return { ok: true };
 }, { publica: true });
+rota('POST', '/api/logout', (req, p, res) => {
+  logout(req);
+  res.setHeader('Set-Cookie', cookieSessao('', 0));
+  return { ok: true };
+}, { publica: true });
+rota('GET', '/api/eu', (req) => req.usuario, { perm: null });
+rota('POST', '/api/eu/senha', async (req) => {
+  const { atual, nova } = await lerJson(req);
+  trocarMinhaSenha(req.usuario.id, atual, nova);
+  return { ok: true };
+}, { perm: null });
+
+// --- Usuários e perfis de acesso
+rota('GET', '/api/permissoes', () => PERMISSOES);
+rota('GET', '/api/usuarios', () => listarUsuarios());
+rota('POST', '/api/usuarios', async (req) => salvarUsuario(null, await lerJson(req)));
+rota('PUT', '/api/usuarios/:id', async (req, p) => salvarUsuario(Number(p.id), await lerJson(req)));
+rota('DELETE', '/api/usuarios/:id', (req, p) => { excluirUsuario(Number(p.id), req.usuario); return { ok: true }; });
+rota('GET', '/api/perfis', () => listarPerfis());
+rota('POST', '/api/perfis', async (req) => salvarPerfil(null, await lerJson(req)));
+rota('PUT', '/api/perfis/:id', async (req, p) => salvarPerfil(Number(p.id), await lerJson(req)));
+rota('DELETE', '/api/perfis/:id', (req, p) => { excluirPerfil(Number(p.id)); return { ok: true }; });
 
 // --- Identidade visual
 rota('GET', '/api/identidade', () => obterIdentidade(), { publica: true });
@@ -332,7 +373,11 @@ const servidor = createServer(async (req, res) => {
       for (const r of rotas) {
         const m = r.metodo === req.method && r.re.exec(caminho);
         if (!m) continue;
-        if (!r.publica && !autorizado(req)) return pedirLogin(res, req);
+        if (!r.publica) {
+          req.usuario = usuarioDaRequisicao(req);
+          if (!req.usuario) return naoAutenticado(res);
+          if (!temPermissao(req.usuario, r.perm)) return semPermissao(res, r.perm);
+        }
         const params = Object.fromEntries(r.chaves.map((k, i) => [k, m[i + 1]]));
         const out = await r.fn(req, params, res);
         if (out !== undefined) enviar(res, 200, out);
@@ -341,7 +386,12 @@ const servidor = createServer(async (req, res) => {
       return enviar(res, 404, { erro: 'rota não encontrada' });
     }
 
-    if (caminho.startsWith('/fotos/')) return servirArquivo(res, join(DIR_FOTOS, basename(caminho)), true);
+    // Fotos de alunos/responsáveis só para usuários logados (dados pessoais de menores).
+    if (caminho.startsWith('/fotos/') || caminho.startsWith('/eventos-fotos/')) {
+      if (!usuarioDaRequisicao(req)) return enviar(res, 401, { erro: 'login necessário' });
+      const dir = caminho.startsWith('/fotos/') ? DIR_FOTOS : DIR_EVENTOS;
+      return servirArquivo(res, join(dir, basename(caminho)), true);
+    }
     if (caminho === '/identidade.css') {
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(cssIdentidade());
@@ -350,7 +400,6 @@ const servidor = createServer(async (req, res) => {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'"); // SVG enviado não executa script
       return servirArquivo(res, join(DIR_MARCA, basename(caminho)), true);
     }
-    if (caminho.startsWith('/eventos-fotos/')) return servirArquivo(res, join(DIR_EVENTOS, basename(caminho)), true);
     if (caminho === '/') { res.writeHead(302, { Location: '/painel.html' }); return res.end(); }
     if (caminho === '/admin') return servirArquivo(res, join(PUBLIC, 'admin.html'));
     const alvo = normalize(join(PUBLIC, caminho));

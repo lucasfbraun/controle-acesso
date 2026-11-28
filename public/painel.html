@@ -73,6 +73,10 @@
   .vazio-lat { font-size: 14px; color: var(--ink-muted); }
 
   #ativar { position: fixed; bottom: var(--s-md); left: var(--s-md); }
+  .usuario { display: flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--ink-muted); }
+  .usuario .btn { min-height: 34px; padding: 6px 10px; font-size: 14px; }
+  .so-leitura .acoes { display: none; }
+  .ent .por { font-size: 12px; color: var(--ink-subtle); }
   @media (max-width: 960px) {
     .corpo { grid-template-columns: minmax(0, 1fr); } aside { display: none; }
     #fila { grid-template-columns: minmax(0, 1fr); padding: var(--s-md); }
@@ -100,6 +104,7 @@
   <div class="direita">
     <div class="status"><span class="ponto" id="ponto-servidor"></span><span id="txt-servidor">Servidor</span></div>
     <div class="status"><span class="ponto" id="ponto-leitor"></span><span id="txt-leitor">Leitor facial</span></div>
+    <div class="usuario" id="usuario"></div>
     <div id="relogio">--:--</div>
   </div>
 </header>
@@ -108,12 +113,26 @@
   <aside><h2>Entregues hoje</h2><div id="entregues"></div></aside>
 </div>
 <button id="ativar" class="btn btn-secundario" title="Navegadores bloqueiam som até um clique"></button>
+<div id="tela-login" class="tela-login" hidden>
+  <form class="cartao login-cartao" id="form-login">
+    <div class="login-logo" data-login-logo></div>
+    <h1 data-login-titulo></h1>
+    <p class="login-msg" data-login-msg></p>
+    <label>Usuário<input class="campo" id="login-usuario" autocomplete="username" required></label>
+    <label>Senha<input class="campo" type="password" id="login-senha" autocomplete="current-password" required></label>
+    <div class="erro-txt" id="login-erro"></div>
+    <button class="btn btn-primario">Entrar</button>
+    <p class="t-caption" style="margin:0;text-align:center">Fila de retirada</p>
+  </form>
+</div>
 
 <script>
 (() => {
   const filaEl = document.getElementById('fila');
   const elementos = new Map(); // id -> elemento do item
   let audio = null, primeiraCarga = true;
+  let eu = null, fonte = null;
+  const podeEntregar = () => !!eu && eu.permissoes.includes('painel.entregar');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const iniciais = (n) => esc(String(n || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase());
@@ -127,6 +146,7 @@
 
   async function post(url, corpo) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+    if (r.status === 401) { mostrarLogin('Sessão expirada. Entre novamente.'); throw new Error('Sessão expirada'); }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Erro');
   }
 
@@ -213,8 +233,9 @@
       <div class="ent">${foto(f.responsavel.foto, f.responsavel.nome)}
         <div><div class="n">${esc(f.responsavel.nome)}</div>
           <div class="h">${esc(f.criancas.map((c) => c.nome.split(' ')[0]).join(', ') || 'Sem alunos')} · ${f.entregue_em ? hhmm(f.entregue_em) : ''}</div>
+          ${f.entregue_por_nome ? `<div class="por">Confirmado por ${esc(f.entregue_por_nome)}</div>` : ''}
           ${f.observacao ? `<div class="obs">${icone('nota')}<span>${esc(f.observacao)}</span></div>` : ''}</div>
-        <button class="btn btn-secundario btn-icone" data-desfazer="${f.id}" title="Voltar para a fila" aria-label="Voltar para a fila">${icone('desfazer')}</button></div>`).join('')
+        ${podeEntregar() ? `<button class="btn btn-secundario btn-icone" data-desfazer="${f.id}" title="Voltar para a fila" aria-label="Voltar para a fila">${icone('desfazer')}</button>` : '<span></span>'}</div>`).join('')
       || '<div class="vazio-lat">Nenhuma entrega ainda.</div>';
   }
 
@@ -230,10 +251,16 @@
   }
 
   function conectar() {
-    const es = new EventSource('/api/painel/stream');
+    fonte?.close();
+    const es = fonte = new EventSource('/api/painel/stream');
     const ps = document.getElementById('ponto-servidor'), ts = document.getElementById('txt-servidor');
     es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; };
-    es.onerror = () => { ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor({ habilitado: true, conectado: false }); };
+    es.onerror = async () => {
+      ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor({ habilitado: true, conectado: false });
+      // EventSource não informa o status HTTP: confere se a sessão ainda vale.
+      const r = await fetch('/api/eu').catch(() => null);
+      if (r && r.status === 401) { es.close(); mostrarLogin('Sessão expirada. Entre novamente.'); }
+    };
     es.addEventListener('fila', (e) => renderFila(JSON.parse(e.data)));
     es.addEventListener('leitor', (e) => statusLeitor(JSON.parse(e.data)));
     es.addEventListener('identidade', (e) => aplicarMarca(JSON.parse(e.data), 'Fila de retirada'));
@@ -244,10 +271,47 @@
     bip(); e.currentTarget.remove();
   };
 
+  function mostrarLogin(msg = '') {
+    fonte?.close(); fonte = null; eu = null;
+    document.getElementById('tela-login').hidden = false;
+    document.getElementById('login-erro').textContent = msg;
+    setTimeout(() => document.getElementById('login-usuario').focus(), 50);
+  }
+
+  function mostrarUsuario() {
+    document.getElementById('usuario').innerHTML = `${icone('usuario')}<span>${esc(eu.nome)}</span>
+      <button class="btn btn-terciario" id="btn-sair" title="Sair">${icone('sair')} Sair</button>`;
+    document.getElementById('btn-sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); };
+    document.body.classList.toggle('so-leitura', !podeEntregar());
+  }
+
+  async function iniciarSessao() {
+    const r = await fetch('/api/eu');
+    if (r.status === 401) return mostrarLogin();
+    eu = await r.json();
+    if (!eu.permissoes.includes('painel.ver')) return mostrarLogin(`O perfil ${eu.perfil} não tem acesso ao painel.`);
+    document.getElementById('tela-login').hidden = true;
+    mostrarUsuario();
+    // Recria a fila com as permissões do usuário atual
+    for (const el of elementos.values()) el.remove();
+    elementos.clear();
+    renderFila({ aguardando: [], entregues: [] });
+    primeiraCarga = true; // a primeira fila vinda do servidor não toca som nem destaca
+    conectar();
+  }
+
+  document.getElementById('form-login').onsubmit = async (e) => {
+    e.preventDefault();
+    const erro = document.getElementById('login-erro'); erro.textContent = '';
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: document.getElementById('login-usuario').value, senha: document.getElementById('login-senha').value }) });
+    if (!r.ok) { erro.textContent = (await r.json().catch(() => ({}))).erro || 'Falha no login'; return; }
+    document.getElementById('login-senha').value = '';
+    iniciarSessao();
+  };
+
   fetch('/api/identidade').then((r) => r.json()).then((i) => aplicarMarca(i, 'Fila de retirada')).catch(() => {});
-  renderFila({ aguardando: [], entregues: [] });
-  primeiraCarga = true; // a primeira fila vinda do servidor não toca som nem destaca
-  conectar();
+  iniciarSessao();
 })();
 </script>
 </body>

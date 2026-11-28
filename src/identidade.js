@@ -1,4 +1,4 @@
-// Identidade visual configurável: nome da escola, logo e cores.
+// Identidade visual configurável: nome da escola, logo, cores e tela de login.
 // Padrões vêm do config.json (chave "identidade"); alterações feitas pelo admin ficam em data/identidade.json.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { join, basename } from 'node:path';
@@ -8,48 +8,75 @@ export const DIR_MARCA = join(DIR_DADOS, 'marca');
 mkdirSync(DIR_MARCA, { recursive: true });
 const ARQUIVO = join(DIR_DADOS, 'identidade.json');
 
-const PADRAO = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
+const PADRAO = {
+  nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null,
+  // Tela de login
+  loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f5f1ec',
+};
 const HEX = /^#[0-9a-f]{6}$/i;
 
-// Logo: recomendado horizontal 4:1 (ex.: 800×200 px), PNG transparente ou SVG, até 500 KB.
-export const LOGO_MAX_BYTES = 500 * 1024;
+// Toda imagem enviada tem limite de 100 KB (logos e fundo do login também).
+// Logos: horizontal ~4:1, SVG ou PNG transparente. Fundo: 1920×1080, JPG/WEBP (o admin comprime antes de enviar).
+export const LOGO_MAX_BYTES = 100 * 1024;
+export const FUNDO_MAX_BYTES = 100 * 1024;
 const TIPOS_LOGO = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const TIPOS_FUNDO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export function obterIdentidade() {
   const salvo = existsSync(ARQUIVO) ? JSON.parse(readFileSync(ARQUIVO, 'utf8')) : {};
   return { ...PADRAO, ...(config.identidade || {}), ...salvo };
 }
 
-export function salvarIdentidade({ nomeEscola, corPrimaria, corDestaque, logo, removerLogo }) {
+const erro = (msg) => Object.assign(new Error(msg), { status: 400 });
+
+function gravarImagem(dataUrl, prefixo, tipos, maxBytes, rotulo) {
+  const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(dataUrl);
+  const ext = m && tipos[m[1]];
+  if (!ext) throw erro(`${rotulo}: formato não aceito (${Object.values(tipos).join(', ').toUpperCase()})`);
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > maxBytes) throw erro(`${rotulo} acima de ${Math.round(maxBytes / 1024)} KB`);
+  const nome = `${prefixo}-${Date.now()}.${ext}`;
+  writeFileSync(join(DIR_MARCA, nome), buf);
+  return nome;
+}
+
+function apagarArquivo(nome) {
+  if (nome) try { unlinkSync(join(DIR_MARCA, basename(nome))); } catch {}
+}
+
+export function salvarIdentidade(dados) {
   const atual = obterIdentidade();
   const novo = { ...atual };
-  if (typeof nomeEscola === 'string' && nomeEscola.trim()) novo.nomeEscola = nomeEscola.trim().slice(0, 80);
-  for (const [k, v] of [['corPrimaria', corPrimaria], ['corDestaque', corDestaque]]) {
-    if (v !== undefined) {
-      if (!HEX.test(v)) throw Object.assign(new Error(`Cor inválida: ${v} (use #RRGGBB)`), { status: 400 });
-      novo[k] = v.toLowerCase();
+  const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
+
+  if (texto(dados.nomeEscola, 80)) novo.nomeEscola = texto(dados.nomeEscola, 80);
+  if (dados.loginTitulo !== undefined) novo.loginTitulo = texto(dados.loginTitulo, 80) || PADRAO.loginTitulo;
+  if (dados.loginMensagem !== undefined) novo.loginMensagem = texto(dados.loginMensagem, 240);
+
+  for (const k of ['corPrimaria', 'corDestaque', 'loginCorFundo']) {
+    if (dados[k] !== undefined) {
+      if (!HEX.test(dados[k])) throw erro(`Cor inválida: ${dados[k]} (use #RRGGBB)`);
+      novo[k] = dados[k].toLowerCase();
     }
   }
-  if (logo) {
-    const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(logo);
-    const ext = m && TIPOS_LOGO[m[1]];
-    if (!ext) throw Object.assign(new Error('Logo deve ser PNG, SVG, JPG ou WEBP'), { status: 400 });
-    const buf = Buffer.from(m[2], 'base64');
-    if (buf.length > LOGO_MAX_BYTES) throw Object.assign(new Error('Logo acima de 500 KB'), { status: 400 });
-    const nome = `logo-${Date.now()}.${ext}`;
-    writeFileSync(join(DIR_MARCA, nome), buf);
-    apagarLogo(atual.logo);
-    novo.logo = nome;
-  } else if (removerLogo) {
-    apagarLogo(atual.logo);
-    novo.logo = null;
+
+  // Arquivos: [campo salvo, campo enviado, flag remover, prefixo, tipos, limite, rótulo]
+  const arquivos = [
+    ['logo', dados.logo, dados.removerLogo, 'logo', TIPOS_LOGO, LOGO_MAX_BYTES, 'Logo'],
+    ['loginLogo', dados.loginLogoNovo, dados.removerLoginLogo, 'login-logo', TIPOS_LOGO, LOGO_MAX_BYTES, 'Logo do login'],
+    ['loginFundo', dados.loginFundoNovo, dados.removerLoginFundo, 'login-fundo', TIPOS_FUNDO, FUNDO_MAX_BYTES, 'Imagem de fundo'],
+  ];
+  for (const [campo, enviado, remover, prefixo, tipos, max, rotulo] of arquivos) {
+    if (enviado) {
+      novo[campo] = gravarImagem(enviado, prefixo, tipos, max, rotulo);
+      apagarArquivo(atual[campo]);
+    } else if (remover) {
+      apagarArquivo(atual[campo]);
+      novo[campo] = null;
+    }
   }
   writeFileSync(ARQUIVO, JSON.stringify(novo, null, 2));
   return novo;
-}
-
-function apagarLogo(nome) {
-  if (nome) try { unlinkSync(join(DIR_MARCA, basename(nome))); } catch {}
 }
 
 /** Cor de texto legível (preto/branco) sobre uma cor de fundo, pelo contraste WCAG. */
@@ -67,5 +94,7 @@ export function cssIdentidade() {
   --primaria-texto: ${corTextoSobre(i.corPrimaria)};
   --destaque: ${i.corDestaque};
   --destaque-texto: ${corTextoSobre(i.corDestaque)};
+  --login-fundo: ${i.loginCorFundo};
+  --login-imagem: ${i.loginFundo ? `url("/marca/${encodeURIComponent(i.loginFundo)}")` : 'none'};
 }\n`;
 }

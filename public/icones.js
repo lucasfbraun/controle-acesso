@@ -27,6 +27,16 @@ window.aplicarMarca = (ident, sufixoTitulo) => {
       ? `<img src="/marca/${encodeURIComponent(ident.logo)}" alt="${esc(ident.nomeEscola)}">`
       : `<span class="nome-escola">${esc(ident.nomeEscola)}</span>`;
   });
+  // Tela de login: logo própria (ou a logo principal, ou o nome), título e mensagem.
+  const escL = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const logoLogin = ident.loginLogo || ident.logo;
+  document.querySelectorAll('[data-login-logo]').forEach((el) => {
+    el.innerHTML = logoLogin
+      ? `<img src="/marca/${encodeURIComponent(logoLogin)}" alt="${escL(ident.nomeEscola)}">`
+      : `<span class="nome-escola">${escL(ident.nomeEscola)}</span>`;
+  });
+  document.querySelectorAll('[data-login-titulo]').forEach((el) => { el.textContent = ident.loginTitulo || 'Bem-vindo'; });
+  document.querySelectorAll('[data-login-msg]').forEach((el) => { el.textContent = ident.loginMensagem || ''; });
   if (sufixoTitulo) document.title = `${sufixoTitulo} · ${ident.nomeEscola}`;
   const css = document.getElementById('css-identidade');
   if (css) css.href = '/identidade.css?v=' + Date.now();

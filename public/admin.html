@@ -13,9 +13,11 @@
   .topo .marca img { height: 36px; }
   .topo .marca .nome-escola { font-size: 18px; }
   nav { display: flex; gap: var(--s-xxs); flex-wrap: wrap; background: var(--surface-2); padding: var(--s-xxs); border-radius: var(--r-pill); }
-  nav button { background: none; border: 0; min-height: 36px; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
+  nav button { background: none; border: 0; min-height: 36px; padding: 6px 12px; border-radius: var(--r-pill); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink-muted); }
   nav button.ativo { background: var(--surface-1); color: var(--ink); }
-  #status { margin-left: auto; display: flex; gap: var(--s-md); align-items: center; font-size: 13px; color: var(--ink-muted); }
+  #status { margin-left: auto; display: flex; gap: var(--s-sm); align-items: center; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
+  @media (max-width: 1440px) { #status .extra { display: none; } }
+  @media (max-width: 1100px) { #status .nome-usuario { display: none; } }
   #status span { display: inline-flex; align-items: center; gap: 6px; }
 
   main { max-width: 1200px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(--s-md); }
@@ -55,9 +57,6 @@
   #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translateX(-50%) translateY(8px); background: var(--inverse-canvas); color: var(--inverse-ink); padding: var(--s-sm) var(--s-lg); border-radius: var(--r-md); opacity: 0; transition: .2s; pointer-events: none; font-size: 15px; }
   #toast.on { opacity: 1; transform: translateX(-50%); }
 
-  #login { max-width: 380px; margin: 14vh auto; display: grid; gap: var(--s-md); }
-  #login .marca { justify-content: center; margin-bottom: var(--s-xs); }
-  #login .marca img { height: 48px; } #login .marca .nome-escola { font-size: 24px; }
 
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-md); }
   .cards .t-eyebrow { margin-bottom: var(--s-xxs); }
@@ -76,6 +75,13 @@
   .previa .p-corpo { background: var(--canvas); padding: var(--s-lg); }
   .previa .p-item { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md); display: grid; gap: var(--s-sm); }
   .p-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 14px; font-weight: 500; }
+  .sep-secao { border-top: 1px solid var(--hairline); padding-top: var(--s-lg); display: grid; gap: 4px; }
+  .logo-area.pequena { height: 96px; }
+  .previa-login { height: 300px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; }
+  .previa-login .pl-cartao { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md) var(--s-lg); width: 230px; display: grid; gap: 8px; text-align: center; }
+  .previa-login .pl-cartao img { max-height: 36px; max-width: 160px; object-fit: contain; margin: 0 auto; display: block; }
+  .previa-login .pl-campo { height: 22px; border: 1px solid var(--hairline); border-radius: 6px; }
+  .previa-login .pl-botao { height: 24px; border-radius: 6px; }
   .especs { margin: 0; padding-left: 18px; font-size: 14px; color: var(--ink-muted); display: grid; gap: 4px; }
 
   .filtros { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; padding: var(--s-md) var(--s-lg); }
@@ -93,25 +99,31 @@
 </style>
 </head>
 <body>
-<form id="login" class="cartao" hidden>
-  <div class="marca" data-marca></div>
-  <h2 class="t-card-title" style="margin:0">Administração</h2>
-  <label class="l">Senha<input class="campo" type="password" id="senha" autofocus></label>
-  <div class="erro-txt" id="login-erro"></div>
-  <button class="btn btn-primario">Entrar</button>
-</form>
+<div id="login" class="tela-login" hidden>
+  <form class="cartao login-cartao" id="form-login-adm">
+    <div class="login-logo" data-login-logo></div>
+    <h1 data-login-titulo></h1>
+    <p class="login-msg" data-login-msg></p>
+    <label>Usuário<input class="campo" id="login-usuario" autocomplete="username" autofocus></label>
+    <label>Senha<input class="campo" type="password" id="senha" autocomplete="current-password"></label>
+    <div class="erro-txt" id="login-erro"></div>
+    <button class="btn btn-primario">Entrar</button>
+    <p class="t-caption" style="margin:0;text-align:center">Administração</p>
+  </form>
+</div>
 
 <div id="app" hidden>
   <header>
     <div class="topo">
       <div class="marca" data-marca></div>
       <nav id="abas">
-        <button data-aba="responsaveis" class="ativo">Responsáveis</button>
-        <button data-aba="alunos">Alunos</button>
-        <button data-aba="turmas">Turmas</button>
-        <button data-aba="eventos">Histórico</button>
-        <button data-aba="leitor">Leitor</button>
-        <button data-aba="identidade">Identidade visual</button>
+        <button data-aba="responsaveis" data-perm="cadastros">Responsáveis</button>
+        <button data-aba="alunos" data-perm="cadastros">Alunos</button>
+        <button data-aba="turmas" data-perm="cadastros">Turmas</button>
+        <button data-aba="eventos" data-perm="historico">Histórico</button>
+        <button data-aba="leitor" data-perm="leitor">Leitor</button>
+        <button data-aba="identidade" data-perm="identidade">Identidade visual</button>
+        <button data-aba="usuarios" data-perm="usuarios">Usuários</button>
       </nav>
       <div id="status"></div>
     </div>
@@ -126,14 +138,18 @@
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let senha = '';
-  try { senha = sessionStorage.getItem('adm') || ''; } catch {}
+  let eu = null; // usuário logado { nome, login, perfil, permissoes }
+  const pode = (perm) => !!eu && eu.permissoes.includes(perm);
   let dados = { turmas: [], alunos: [], responsaveis: [] };
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
   const filtros = { resp: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
   let historicoAtual = { ret: [], ev: [] };
+  let dadosUsuarios = { usuarios: [], perfis: [] };
+  let permissoesDisp = {};
+  const ROTULO_PERM = { 'painel.ver': 'Ver fila', 'painel.entregar': 'Confirmar entrega', cadastros: 'Cadastros', historico: 'Histórico',
+    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários' };
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca }).toString();
 
@@ -154,7 +170,7 @@
   // -------- Exportação --------
   async function baixarExcel(tipo) {
     const extra = tipo === 'retiradas' ? `&status=${filtros.status}` : `&resultado=${filtros.resultado}`;
-    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { headers: { 'X-Admin': '1', Authorization: 'Basic ' + btoa('admin:' + senha) } });
+    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
     const url = URL.createObjectURL(await r.blob());
@@ -175,9 +191,9 @@
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
       resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div></div>`;
-      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Situação', 'Espera', 'Observação'];
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Situação', 'Entregue por', 'Espera', 'Observação'];
       linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—',
-        f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', `${f.espera_min ?? ''} min`, f.observacao || '']);
+        f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`, f.observacao || '']);
     } else {
       titulo = 'Relatório de acessos no leitor facial';
       cab = ['Data', 'Hora', 'Pessoa', 'Resultado', 'Origem'];
@@ -212,20 +228,29 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); }
 
   async function api(metodo, url, corpo) {
-    const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json', 'X-Admin': '1', Authorization: 'Basic ' + btoa('admin:' + senha) },
+    const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
       body: corpo ? JSON.stringify(corpo) : undefined });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401) { sair(); throw new Error('Sessão expirada'); }
+    if (r.status === 401 && url !== '/api/login') { mostrarLogin(); throw new Error('Sessão expirada. Entre novamente.'); }
     if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
     return j;
   }
 
-  function sair() { senha = ''; try { sessionStorage.removeItem('adm'); } catch {} $('#app').hidden = true; $('#login').hidden = false; }
+  let timers = [];
+  function mostrarLogin(msg = '') {
+    timers.forEach(clearInterval); timers = [];
+    eu = null; $('#app').hidden = true; $('#login').hidden = false; $('#login-erro').textContent = msg;
+    setTimeout(() => $('#login-usuario').focus(), 50);
+  }
+  async function sair() { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); $('#senha').value = ''; mostrarLogin(); }
 
-  $('#login').onsubmit = async (e) => {
-    e.preventDefault(); senha = $('#senha').value;
-    try { await api('GET', '/api/turmas'); try { sessionStorage.setItem('adm', senha); } catch {} iniciar(); }
-    catch { $('#login-erro').textContent = 'Senha incorreta'; $('#login').hidden = false; }
+  $('#form-login-adm').onsubmit = async (e) => {
+    e.preventDefault(); $('#login-erro').textContent = '';
+    try {
+      await api('POST', '/api/login', { login: $('#login-usuario').value, senha: $('#senha').value });
+      $('#senha').value = '';
+      await iniciar();
+    } catch (err) { $('#login-erro').textContent = err.message; }
   };
 
   // -------- Foto: recorta 3:4 e comprime < 95KB (limite do leitor: 100KB) --------
@@ -244,6 +269,40 @@
     return cv.toDataURL('image/jpeg', 0.35);
   }
   const arquivoParaImg = (file) => new Promise((ok, falha) => { const img = new Image(); img.onload = () => ok(img); img.onerror = falha; img.src = URL.createObjectURL(file); });
+  const LIMITE_KB = 100;
+  const bytesDataUrl = (url) => Math.ceil((url.length - url.indexOf(',') - 1) * 0.75);
+  /**
+   * Ajusta imagem da identidade para no máximo 100 KB.
+   * tipo 'logo': mantém transparência (PNG/WEBP), reduz dimensões se preciso; SVG só é aceito se já couber.
+   * tipo 'fundo': JPEG, até 1920×1080, reduz qualidade e depois dimensões.
+   */
+  async function ajustarImagem(arq, tipo) {
+    const max = LIMITE_KB * 1024;
+    if (arq.type === 'image/svg+xml') {
+      if (tipo !== 'logo') throw new Error('Use JPG, PNG ou WEBP para o fundo.');
+      if (arq.size > max) throw new Error(`SVG com ${Math.ceil(arq.size / 1024)} KB: o limite é 100 KB. Otimize o arquivo ou envie um PNG.`);
+      return arquivoParaDataUrl(arq);
+    }
+    if (arq.size <= max && tipo === 'logo' && arq.type === 'image/png') return arquivoParaDataUrl(arq);
+    const img = await arquivoParaImg(arq);
+    let [w, h] = [img.naturalWidth, img.naturalHeight];
+    const [mw, mh] = tipo === 'fundo' ? [1920, 1080] : [1200, 600];
+    const esc = Math.min(1, mw / w, mh / h); w = Math.round(w * esc); h = Math.round(h * esc);
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    for (let tentativa = 0; tentativa < 8; tentativa++) {
+      cv.width = w; cv.height = h; ctx.clearRect(0, 0, w, h);
+      if (tipo === 'fundo') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+      ctx.drawImage(img, 0, 0, w, h);
+      if (tipo === 'fundo') {
+        for (let q = 0.85; q >= 0.4; q -= 0.09) { const u = cv.toDataURL('image/jpeg', q); if (bytesDataUrl(u) <= max) return u; }
+      } else {
+        const png = cv.toDataURL('image/png'); if (bytesDataUrl(png) <= max) return png;
+        for (let q = 0.92; q >= 0.6; q -= 0.08) { const u = cv.toDataURL('image/webp', q); if (u.startsWith('data:image/webp') && bytesDataUrl(u) <= max) return u; }
+      }
+      w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+    }
+    throw new Error('Não foi possível reduzir a imagem para 100 KB. Use um arquivo mais simples.');
+  }
   const arquivoParaDataUrl = (file) => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = falha; r.readAsDataURL(file); });
 
   function montarFoto(container, fotoAtual, opts) {
@@ -251,7 +310,7 @@
     container.innerHTML = `<div class="fotobox"><img src="${fotoAtual ? '/fotos/' + encodeURIComponent(fotoAtual) : ''}" alt=""><video autoplay playsinline hidden></video>
       <div class="bts"><label class="btn btn-secundario">${icone('upload')} Escolher arquivo<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
       <button type="button" class="btn btn-secundario" data-cam>${icone('camera')} Usar câmera</button><button type="button" class="btn btn-primario" data-capt hidden>Capturar</button>
-      <span class="dica">${opts?.dica || 'JPG, PNG ou WEBP.'}</span></div></div>`;
+      <span class="dica">${opts?.dica || 'JPG, PNG ou WEBP. Comprimida automaticamente para até 100 KB.'}</span></div></div>`;
     const img = $('img', container), video = $('video', container);
     const aviso = $('.dica', container);
     $('input', container).onchange = async (e) => {
@@ -283,6 +342,7 @@
 
   // -------- Dados --------
   async function carregar() {
+    if (!pode('cadastros')) return;
     const [turmas, alunos, responsaveis] = await Promise.all([api('GET', '/api/turmas'), api('GET', '/api/alunos'), api('GET', '/api/responsaveis')]);
     dados = { turmas, alunos, responsaveis };
   }
@@ -292,8 +352,9 @@
       const s = await fetch('/api/status').then((r) => r.json());
       const l = s.leitor;
       $('#status').innerHTML = `<span><span class="ponto ${l.conectado ? 'ok' : ''}"></span>Leitor ${l.habilitado ? (l.conectado ? 'conectado' : 'offline') : 'desabilitado'}</span>
-        <span class="esconde-m">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
-        <span class="esconde-m">${s.paineis} painel(is)</span>
+        <span class="extra">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
+        <span class="extra">${s.paineis} painel(is)</span>
+        <button class="btn btn-terciario" data-acao="minha-conta" title="Minha conta: ${esc(eu?.nome || '')}">${icone('usuario')} <span class="nome-usuario">${esc(eu?.nome || '')}</span></button>
         <button class="btn btn-terciario btn-icone" data-acao="sair" title="Sair" aria-label="Sair">${icone('sair')}</button>`;
     } catch { $('#status').innerHTML = '<span><span class="ponto"></span>Servidor offline</span>'; }
   }
@@ -381,13 +442,14 @@
             <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
           </div>
-          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th>Situação</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
+          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
             <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
             <td>${esc(f.alunos || '—')}</td>
             <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
+            <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
             <td class="esconde-m">${f.espera_min ?? ''} min</td>
-            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 7 : 6, 'Nenhuma retirada no período.')}
+            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 8 : 7, 'Nenhuma retirada no período.')}
           </table>
         </div>
 
@@ -417,6 +479,30 @@
           <div class="cartao"><div class="t-eyebrow">Último contato</div><div class="valor">${s.ultimoContato ? new Date(s.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</div></div>
         </div>`;
     },
+    async usuarios() {
+      const [usuarios, perfis] = await Promise.all([api('GET', '/api/usuarios'), api('GET', '/api/perfis')]);
+      dadosUsuarios = { usuarios, perfis };
+      const nomePerm = (k) => permissoesDisp[k] || k;
+      return `<div class="barra"><h2>Usuários</h2>
+          <input class="campo" type="search" data-busca="tab-usuarios" placeholder="Buscar nome, login ou perfil" value="${esc(filtros.usuarios || '')}">
+          <button class="btn btn-primario" data-acao="novo-usuario">Novo usuário</button></div>
+        <table class="tabela" id="tab-usuarios"><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th class="esconde-m">Último acesso</th><th></th></tr>
+        ${usuarios.map((u) => `<tr data-txt="${esc([u.nome, u.login, u.perfil].join(' ').toLowerCase())}">
+          <td class="nome-linha">${esc(u.nome)}${u.id === eu.id ? ' <span class="selo">Você</span>' : ''}</td><td>${esc(u.login)}</td><td><span class="selo">${esc(u.perfil)}</span></td>
+          <td>${u.ativo ? '<span class="selo selo-ok">Ativo</span>' : '<span class="selo selo-erro">Inativo</span>'}</td>
+          <td class="esconde-m sub">${esc(u.ultimo_acesso || 'Nunca')}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-usuario" data-id="${u.id}">Editar</button></td></tr>`).join('')}
+        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum usuário encontrado.</td></tr>
+        </table>
+
+        <div class="secao"><div class="barra"><h2>Perfis de acesso</h2><button class="btn btn-primario" data-acao="novo-perfil">Novo perfil</button></div>
+        <table class="tabela"><tr><th>Perfil</th><th>Permissões</th><th>Usuários</th><th></th></tr>
+        ${perfis.map((p) => `<tr><td class="nome-linha">${esc(p.nome)}</td>
+          <td>${p.permissoes.map((k) => `<span class="selo" title="${esc(nomePerm(k))}">${esc(ROTULO_PERM[k] || k)}</span>`).join(' ') || '<span class="sub">Nenhuma</span>'}</td>
+          <td>${p.total_usuarios}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-perfil" data-id="${p.id}">Editar</button></td></tr>`).join('')}
+        </table></div>`;
+    },
     identidade() {
       const i = identidade;
       return `<div class="barra"><h2>Identidade visual</h2></div>
@@ -433,13 +519,38 @@
                 <li><b>Formato recomendado:</b> SVG ou PNG com fundo transparente</li>
                 <li><b>Proporção:</b> horizontal, cerca de 4:1 (ex.: 800 × 200 px). Logos quadradas também funcionam</li>
                 <li><b>Tamanho mínimo:</b> 400 × 100 px, para ficar nítida na TV</li>
-                <li><b>Arquivo:</b> até 500 KB. Use uma versão que fique legível sobre fundo claro (#f5f1ec)</li>
+                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f5f1ec)</li>
                 <li>Exibida com 48 px de altura no painel e 36 px no admin</li>
               </ul>
             </div>
             <div class="linha">
               <label class="l">Cor primária<div class="cor"><input type="color" name="corPrimaria" value="${i.corPrimaria}"><input class="campo" data-hex="corPrimaria" value="${i.corPrimaria}" maxlength="7"></div><span class="dica">Botões e etiqueta da turma.</span></label>
               <label class="l">Cor de destaque<div class="cor"><input type="color" name="corDestaque" value="${i.corDestaque}"><input class="campo" data-hex="corDestaque" value="${i.corDestaque}" maxlength="7"></div><span class="dica">Contador da fila e chegada nova.</span></label>
+            </div>
+
+            <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Tela de login</h3><span class="dica">Vale para o login da administração e do painel da TV.</span></div>
+            <div class="linha">
+              <label class="l">Título<input class="campo" name="loginTitulo" maxlength="80" value="${esc(i.loginTitulo || '')}" placeholder="Bem-vindo"></label>
+              <label class="l">Cor de fundo<div class="cor"><input type="color" name="loginCorFundo" value="${i.loginCorFundo}"><input class="campo" data-hex="loginCorFundo" value="${i.loginCorFundo}" maxlength="7"></div></label>
+            </div>
+            <label class="l">Mensagem <span class="dica">opcional</span><input class="campo" name="loginMensagem" maxlength="240" value="${esc(i.loginMensagem || '')}" placeholder="Ex.: Use o usuário fornecido pela secretaria."></label>
+            <div class="linha">
+              <div class="l">Logo do login <span class="dica">se vazio, usa a logo principal</span>
+                <div class="logo-area pequena" id="llogo-area">${i.loginLogo ? `<img src="/marca/${encodeURIComponent(i.loginLogo)}" alt="">` : '<span class="dica">Usando a logo principal</span>'}</div>
+                <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap">
+                  <label class="btn btn-secundario">${icone('upload')} Enviar<input type="file" id="llogo-arq" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden></label>
+                  <button type="button" class="btn btn-perigo" id="llogo-remover" ${i.loginLogo ? '' : 'hidden'}>Remover</button>
+                </div>
+                <ul class="especs"><li>SVG ou PNG transparente, até 100 KB (PNG maior é reduzido automaticamente)</li><li>Horizontal até 4:1 ou quadrada, mín. 300 px de largura</li><li>Exibida com até 72 px de altura</li></ul>
+              </div>
+              <div class="l">Imagem de fundo <span class="dica">opcional</span>
+                <div class="logo-area pequena" id="lfundo-area">${i.loginFundo ? `<img src="/marca/${encodeURIComponent(i.loginFundo)}" alt="" style="max-height:100%;width:100%;object-fit:cover;border-radius:6px">` : '<span class="dica">Sem imagem, usa a cor de fundo</span>'}</div>
+                <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap">
+                  <label class="btn btn-secundario">${icone('upload')} Enviar<input type="file" id="lfundo-arq" accept="image/jpeg,image/png,image/webp" hidden></label>
+                  <button type="button" class="btn btn-perigo" id="lfundo-remover" ${i.loginFundo ? '' : 'hidden'}>Remover</button>
+                </div>
+                <ul class="especs"><li>JPG ou WEBP, 1920 × 1080 px (16:9)</li><li>Até 100 KB: imagens maiores são comprimidas automaticamente</li><li>Prefira imagens suaves: o cartão de login fica por cima, no centro</li></ul>
+              </div>
             </div>
             <div class="erro-txt" id="ident-erro"></div>
             <div style="display:flex;gap:var(--s-xs);justify-content:flex-end">
@@ -450,6 +561,8 @@
           <div>
             <div class="t-eyebrow" style="margin-bottom:var(--s-xs)">Prévia do painel</div>
             <div class="previa" id="previa"></div>
+            <div class="t-eyebrow" style="margin:var(--s-lg) 0 var(--s-xs)">Prévia da tela de login</div>
+            <div class="previa previa-login" id="previa-login"></div>
           </div>
         </div>`;
     },
@@ -459,7 +572,7 @@
   let identForm = null;
   function montarIdentidade() {
     const f = $('#form-ident'); if (!f) return;
-    identForm = { ...identidade, logoNovo: null, removerLogo: false };
+    identForm = { ...identidade, logoNovo: null, removerLogo: false, loginLogoNovo: null, removerLoginLogo: false, loginFundoNovo: null, removerLoginFundo: false };
     const previa = () => {
       const contraste = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); const L = 0.2126 * r + 0.7152 * g + 0.0722 * b; return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#fff' : '#111'; };
       const logoSrc = identForm.logoNovo || (!identForm.removerLogo && identidade.logo ? '/marca/' + encodeURIComponent(identidade.logo) : null);
@@ -470,6 +583,17 @@
           <div><span class="p-pill" style="background:${identForm.corPrimaria};color:${contraste(identForm.corPrimaria)}">2º Ano B</span></div>
           <div style="display:flex;justify-content:flex-end"><span class="btn" style="background:${identForm.corPrimaria};color:${contraste(identForm.corPrimaria)}">${icone('check')} Entregue</span></div>
         </div></div>`;
+      // Prévia do login
+      const src = (novo, remover, atual) => novo || (!remover && atual ? '/marca/' + encodeURIComponent(atual) : null);
+      const llogo = src(identForm.loginLogoNovo, identForm.removerLoginLogo, identidade.loginLogo) || logoSrc;
+      const lfundo = src(identForm.loginFundoNovo, identForm.removerLoginFundo, identidade.loginFundo);
+      const pl = $('#previa-login');
+      pl.style.backgroundColor = identForm.loginCorFundo;
+      pl.style.backgroundImage = lfundo ? `url("${lfundo}")` : 'none';
+      pl.innerHTML = `<div class="pl-cartao">${llogo ? `<img src="${llogo}" alt="">` : `<span class="nome-linha">${esc(f.nomeEscola.value || 'Escola')}</span>`}
+        <div class="nome-linha" style="font-size:15px">${esc(f.loginTitulo.value || 'Bem-vindo')}</div>
+        ${f.loginMensagem.value ? `<div class="sub" style="font-size:11px">${esc(f.loginMensagem.value)}</div>` : ''}
+        <div class="pl-campo"></div><div class="pl-campo"></div><div class="pl-botao" style="background:${identForm.corPrimaria}"></div></div>`;
     };
     const syncCor = (nome, valor) => {
       if (!/^#[0-9a-f]{6}$/i.test(valor)) return;
@@ -477,26 +601,44 @@
       f[nome].value = identForm[nome]; $(`[data-hex=${nome}]`, f).value = identForm[nome];
       previa();
     };
-    for (const nome of ['corPrimaria', 'corDestaque']) {
+    for (const nome of ['corPrimaria', 'corDestaque', 'loginCorFundo']) {
       f[nome].oninput = () => syncCor(nome, f[nome].value);
       $(`[data-hex=${nome}]`, f).oninput = (e) => syncCor(nome, e.target.value.trim());
     }
-    f.nomeEscola.oninput = previa;
+    f.nomeEscola.oninput = previa; f.loginTitulo.oninput = previa; f.loginMensagem.oninput = previa;
+    // Upload genérico de imagem da identidade (logo do login, fundo)
+    const configurarUpload = (prefixo, chaveNovo, chaveRemover, tipo, vazio, estiloImg = '') => {
+      $(`#${prefixo}-arq`).onchange = async (e) => {
+        const arq = e.target.files[0]; if (!arq) return;
+        try { identForm[chaveNovo] = await ajustarImagem(arq, tipo); }
+        catch (err) { $('#ident-erro').textContent = err.message || `Não foi possível abrir "${arq.name}".`; e.target.value = ''; return; }
+        identForm[chaveRemover] = false;
+        $('#ident-erro').textContent = arq.size > LIMITE_KB * 1024 ? `Imagem ajustada de ${Math.ceil(arq.size / 1024)} KB para ${Math.ceil(bytesDataUrl(identForm[chaveNovo]) / 1024)} KB (limite 100 KB).` : '';
+        $(`#${prefixo}-area`).innerHTML = `<img src="${identForm[chaveNovo]}" alt="" style="${estiloImg}">`; $(`#${prefixo}-remover`).hidden = false; previa();
+        e.target.value = '';
+      };
+      $(`#${prefixo}-remover`).onclick = () => { identForm[chaveNovo] = null; identForm[chaveRemover] = true; $(`#${prefixo}-area`).innerHTML = `<span class="dica">${vazio}</span>`; $(`#${prefixo}-remover`).hidden = true; previa(); };
+    };
+    configurarUpload('llogo', 'loginLogoNovo', 'removerLoginLogo', 'logo', 'Usando a logo principal');
+    configurarUpload('lfundo', 'loginFundoNovo', 'removerLoginFundo', 'fundo', 'Sem imagem, usa a cor de fundo', 'max-height:100%;width:100%;object-fit:cover;border-radius:6px');
     $('#logo-arq').onchange = async (e) => {
       const arq = e.target.files[0]; if (!arq) return;
-      if (arq.size > 500 * 1024) return ($('#ident-erro').textContent = 'Logo acima de 500 KB. Reduza o arquivo.');
-      identForm.logoNovo = await arquivoParaDataUrl(arq); identForm.removerLogo = false;
+      try { identForm.logoNovo = await ajustarImagem(arq, 'logo'); } catch (err) { $('#ident-erro').textContent = err.message; e.target.value = ''; return; }
+      identForm.removerLogo = false; e.target.value = '';
       const img = await arquivoParaImg(arq);
       $('#ident-erro').textContent = img.naturalWidth && img.naturalWidth < 400 && !arq.type.includes('svg') ? `Aviso: logo com ${img.naturalWidth} px de largura pode ficar borrada na TV (recomendado ≥ 400 px).` : '';
       $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
     };
     $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
-    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#111111'); syncCor('corDestaque', '#ff5600'); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#111111'); syncCor('corDestaque', '#ff5600'); syncCor('loginCorFundo', '#f5f1ec'); };
     f.onsubmit = async (e) => {
       e.preventDefault(); $('#ident-erro').textContent = '';
       try {
         identidade = await api('PUT', '/api/identidade', { nomeEscola: f.nomeEscola.value, corPrimaria: identForm.corPrimaria, corDestaque: identForm.corDestaque,
-          logo: identForm.logoNovo || undefined, removerLogo: identForm.removerLogo });
+          logo: identForm.logoNovo || undefined, removerLogo: identForm.removerLogo,
+          loginTitulo: f.loginTitulo.value, loginMensagem: f.loginMensagem.value, loginCorFundo: identForm.loginCorFundo,
+          loginLogoNovo: identForm.loginLogoNovo || undefined, removerLoginLogo: identForm.removerLoginLogo,
+          loginFundoNovo: identForm.loginFundoNovo || undefined, removerLoginFundo: identForm.removerLoginFundo });
         aplicarMarca(identidade, 'Administração'); toast('Identidade salva. Os painéis abertos já foram atualizados.'); render();
       } catch (err) { $('#ident-erro').textContent = err.message; }
     };
@@ -504,11 +646,13 @@
   }
 
   async function render() {
-    document.querySelectorAll('#abas button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
+    document.querySelectorAll('#abas button').forEach((b) => { b.hidden = !pode(b.dataset.perm); b.classList.toggle('ativo', b.dataset.aba === aba); });
+    if (!aba) { $('#conteudo').innerHTML = `<div class="cartao"><h3 class="t-card-title" style="margin:0 0 8px">Sem acesso à administração</h3>
+      <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
     if (aba === 'identidade') montarIdentidade();
     // Buscas instantâneas (responsáveis, alunos, turmas)
-    const chave = { 'tab-resp': 'resp', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas' };
+    const chave = { 'tab-resp': 'resp', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
     document.querySelectorAll('[data-busca]').forEach((inp) => {
       const id = inp.dataset.busca;
       inp.oninput = () => { filtros[chave[id]] = inp.value; filtrarTabela(id); };
@@ -572,7 +716,7 @@
       async (f, ctx) => { const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor() };
         a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c); toast('Aluno salvo'); },
       (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
-        return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 150 * 1024 }) }; });
+        return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 95 * 1024 }) }; });
   }
 
   function formResp(r = { alunos: [], ativo: 1 }) {
@@ -613,7 +757,54 @@
           f.querySelectorAll('[name=alunos]').forEach((c) => c.onchange = contar);
           contar();
         }
-        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos ou boné. Padrão 3x4.' }) }; });
+        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos ou boné. Padrão 3x4. Comprimida para até 100 KB.' }) }; });
+  }
+
+  function formUsuario(u = { ativo: 1 }) {
+    abrirDialogo(`<h3>${u.id ? 'Editar' : 'Novo'} usuário</h3>
+      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(u.nome || '')}"></label>
+      <label class="l">Login<input class="campo" name="login" required value="${esc(u.login || '')}" autocomplete="off" placeholder="ex.: maria.silva"></label></div>
+      <div class="linha"><label class="l">Perfil de acesso<select class="campo" name="perfil_id" required><option value="">Selecione</option>
+        ${dadosUsuarios.perfis.map((p) => `<option value="${p.id}" ${u.perfil_id === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
+      <label class="l">${u.id ? 'Nova senha <span class="dica">deixe em branco para manter</span>' : 'Senha'}<input class="campo" type="password" name="senha" autocomplete="new-password" ${u.id ? '' : 'required'} minlength="6"></label></div>
+      ${u.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}> Ativo <span class="dica">Usuário inativo não consegue entrar</span></label>` : ''}`,
+      async (f) => {
+        const c = { nome: f.nome.value, login: f.login.value.trim(), perfil_id: Number(f.perfil_id.value), senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
+        u.id ? await api('PUT', `/api/usuarios/${u.id}`, c) : await api('POST', '/api/usuarios', c);
+        toast('Usuário salvo');
+        if (u.id === eu.id) eu = await api('GET', '/api/eu');
+      },
+      (f) => { if (u.id && u.id !== eu.id) botaoExcluir(f, `Excluir o usuário ${u.nome}? O histórico de entregas continua com o nome dele.`, `/api/usuarios/${u.id}`); });
+  }
+
+  function formPerfil(p = { permissoes: [] }) {
+    abrirDialogo(`<h3>${p.id ? 'Editar' : 'Novo'} perfil de acesso</h3>
+      <label class="l">Nome do perfil<input class="campo" name="nome" required value="${esc(p.nome || '')}" placeholder="Ex.: Coordenação"></label>
+      <div class="l">Permissões<div class="lista-alunos" style="max-height:none">
+        ${Object.entries(permissoesDisp).map(([k, desc]) => `<label><input type="checkbox" name="perm" value="${k}" ${p.permissoes.includes(k) ? 'checked' : ''}>
+          <span><b style="font-weight:500">${esc(ROTULO_PERM[k] || k)}</b> <span class="dica">${esc(desc)}</span></span></label>`).join('')}
+      </div></div>`,
+      async (f) => {
+        const c = { nome: f.nome.value, permissoes: [...f.querySelectorAll('[name=perm]:checked')].map((i) => i.value) };
+        p.id ? await api('PUT', `/api/perfis/${p.id}`, c) : await api('POST', '/api/perfis', c);
+        toast('Perfil salvo');
+        eu = await api('GET', '/api/eu');
+      },
+      (f) => { if (p.id) botaoExcluir(f, `Excluir o perfil ${p.nome}?`, `/api/perfis/${p.id}`); });
+  }
+
+  function formMinhaConta() {
+    abrirDialogo(`<h3>Minha conta</h3>
+      <div class="cartao" style="padding:var(--s-md)"><div class="nome-linha">${esc(eu.nome)}</div><div class="sub">Login ${esc(eu.login)} · Perfil ${esc(eu.perfil)}</div></div>
+      <label class="l">Senha atual<input class="campo" type="password" name="atual" required autocomplete="current-password"></label>
+      <div class="linha"><label class="l">Nova senha<input class="campo" type="password" name="nova" required minlength="6" autocomplete="new-password"></label>
+      <label class="l">Repita a nova senha<input class="campo" type="password" name="nova2" required minlength="6" autocomplete="new-password"></label></div>`,
+      async (f) => {
+        if (f.nova.value !== f.nova2.value) throw new Error('As senhas novas não conferem');
+        await api('POST', '/api/eu/senha', { atual: f.atual.value, nova: f.nova.value });
+        toast('Senha alterada');
+      });
+    $('#f-salvar').textContent = 'Alterar senha';
   }
 
   // -------- Ações --------
@@ -631,6 +822,11 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
+        case 'minha-conta': return formMinhaConta();
+        case 'novo-usuario': return formUsuario();
+        case 'edit-usuario': return formUsuario(dadosUsuarios.usuarios.find((u) => u.id === id));
+        case 'novo-perfil': return formPerfil();
+        case 'edit-perfil': return formPerfil(dadosUsuarios.perfis.find((p) => p.id === id));
         case 'nova-turma': return formTurma();
         case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
         case 'novo-aluno': return formAluno();
@@ -647,14 +843,19 @@
   });
 
   async function iniciar() {
+    eu = await api('GET', '/api/eu');
+    if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
+    const ordem = ['responsaveis', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios'];
+    const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
+    if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
     await carregar(); render(); status();
-    setInterval(status, 5000);
-    setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open && !document.activeElement?.matches('[data-busca]')) { await carregar().catch(() => {}); render(); } }, 10000);
+    timers.push(setInterval(status, 5000));
+    timers.push(setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open && !document.activeElement?.matches('[data-busca]')) { await carregar().catch(() => {}); render(); } }, 10000));
   }
 
   fetch('/api/identidade').then((r) => r.json()).then((i) => { identidade = i; aplicarMarca(i, 'Administração'); }).catch(() => {});
-  if (senha) api('GET', '/api/turmas').then(iniciar).catch(sair); else sair();
+  iniciar().catch(() => mostrarLogin());
 })();
 </script>
 </body>

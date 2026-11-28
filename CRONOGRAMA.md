@@ -19,7 +19,9 @@
 | 2 | Integração com o leitor (Digest, eventos em tempo real, cadastro de faces) | 28/11 – 02/12 | Concluído |
 | 3 | Administração (turmas, alunos, responsáveis, vínculos, fotos) | 28/11 – 03/12 | Concluído (MVP) |
 | 4 | Painel de exibição (TV da portaria) — fila com check manual | 28/11 – 03/12 | Concluído (MVP) |
-| 4b | Identidade visual configurável (tema, logo, cores) | 28/11 | Concluído |
+| 4b | Identidade visual configurável (tema, logo, cores, tela de login) | 28/11 | Concluído |
+| 4c | Usuários, perfis de acesso e rastreio de quem confirmou a entrega | 28/11 | Concluído |
+| 4d | Cadastro de dispositivos licenciado (token) | 28/11 – | Em andamento |
 | 5 | Resiliência offline (recuperação de eventos, fila de sincronização) | 28/11 – 05/12 | Em andamento |
 | 6 | Testes em campo com o equipamento real | 01/12 – 05/12 | Em andamento |
 | 7 | Segurança, LGPD, backup e instalação como serviço Windows | 08/12 – 12/12 | Pendente |
@@ -93,6 +95,22 @@
 - [x] Recomendações de logo na tela (SVG/PNG transparente, 4:1, mín. 400 × 100 px, até 500 KB)
 - [x] Contraste automático do texto sobre as cores escolhidas; painéis abertos atualizam na hora
 - [x] Padrões também configuráveis em `config.json` → `identidade`
+- [x] Tela de login personalizável: logo própria, título, mensagem, cor e imagem de fundo (com recomendações de dimensões)
+- [x] **Limite de 100 KB para toda imagem enviada** (fotos, logos, fundo): validado no servidor; o admin comprime/reduz automaticamente antes de enviar
+
+### Fase 4c — Usuários e perfis de acesso — concluída
+- [x] Login por usuário e senha no admin e no painel da TV (sessão por cookie HttpOnly, 30 dias deslizantes)
+- [x] Senhas com hash scrypt; logins sem diferenciar maiúsculas
+- [x] Perfis com permissões: ver fila, confirmar entrega, cadastros, histórico, leitor, identidade, usuários
+- [x] Perfis padrão: Administrador, Secretaria, Portaria (editáveis); criação de novos perfis
+- [x] Usuário inicial `admin` com a senha de `config.json` → `admin.senha`
+- [x] "Minha conta": troca da própria senha
+- [x] Abas e botões aparecem conforme as permissões; API bloqueia o que o perfil não pode (401/403)
+- [x] **Quem confirmou a entrega** fica gravado e aparece no painel, no histórico e nas exportações
+- [x] Proteções: não exclui o próprio usuário, não remove o último administrador, não exclui perfil em uso
+- [x] Desativar usuário ou trocar a senha derruba as sessões abertas
+- [x] Fotos de alunos/responsáveis só são servidas a usuários logados (LGPD)
+- [x] 33 verificações automatizadas de permissão executadas com sucesso
 
 ### Fase 5 — Resiliência offline — em andamento
 - [x] Tudo roda na rede local: sem internet, sem CDN
@@ -110,7 +128,8 @@
 - [ ] Medir tempo entre reconhecimento e exibição no painel (meta: < 1s)
 
 ### Fase 7 — Segurança, LGPD e implantação — pendente
-- [ ] Trocar senha padrão da administração e proteger fotos de alunos (acesso só na rede da escola)
+- [x] Login por usuário/perfil e fotos protegidas por sessão (Fase 4c)
+- [ ] Forçar troca da senha inicial do admin no primeiro acesso
 - [ ] Termo de consentimento (dados biométricos e fotos de menores — LGPD art. 11 e 14)
 - [ ] Rotina de backup do banco e das fotos
 - [ ] Instalar como serviço do Windows (inicia junto com o PC)
@@ -127,6 +146,7 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (5) | Usuários e perfis de acesso com login no admin e no painel; registro de quem confirmou cada entrega; tela de login personalizável. Próximo: cadastro de dispositivos licenciado. |
 | 28/11/2026 (4) | Buscas em Alunos, Turmas, Responsáveis e no vínculo de alunos; Histórico com filtros de período e exportação Excel/PDF. |
 | 28/11/2026 (3) | Identidade visual configurável (tema Intercom, logo, cores) e remoção dos emojis. Correções: formulário de login ficava visível após entrar; foto do aluno era descartada sem aviso quando o arquivo não podia ser lido (ex.: HEIC) — agora mostra erro e aceita só JPG/PNG/WEBP. |
 | 28/11/2026 (2) | Painel reformulado como **fila de retirada** com check manual na TV e observação opcional. Descoberto que o firmware não envia reconhecimentos pelo stream attach → leitura dos registros a cada 1,5s. Validado com reconhecimento facial real. |
