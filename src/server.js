@@ -4,68 +4,25 @@ import { join, extname, normalize, basename } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { config, RAIZ, DIR_FOTOS, DIR_EVENTOS } from './config.js';
 import { db } from './db.js';
-import { LeitorIntelbras } from './intelbras.js';
-import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, totalPaineis, montarRetirada,
+import { conectarPainel, processarAcesso, dePush, transmitir, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
-import { sincronizarResponsavel, sincronizarPendentes, recuperarEventos } from './sincronizacao.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
+import { PERM_LICENCIADOR, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
+import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
+  renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo } from './dispositivos.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
   '.json': 'application/json', '.ico': 'image/x-icon' };
 
-// ---------------- Leitor ----------------
-const leitor = config.leitor.habilitado ? new LeitorIntelbras(config.leitor) : null;
-const estadoLeitor = { conectado: false, erro: null, info: null, hora: null };
-
-function statusLeitor() {
-  return { habilitado: !!leitor, modo: config.leitor.modoEventos, ip: config.leitor.ip, ...estadoLeitor,
-    ultimoContato: leitor?.ultimoContato ?? null };
-}
-
-if (leitor) {
-  // Ao (re)conectar: lê info, acerta relógio e envia cadastros pendentes.
-  async function aoConectar() {
-    console.log('[leitor] conectado');
-    try { estadoLeitor.info = await leitor.info(); } catch {}
-    try { estadoLeitor.hora = await leitor.sincronizarHora(); if (estadoLeitor.hora.ajustado) console.log('[leitor] relógio ajustado', estadoLeitor.hora); } catch (e) { console.warn('[leitor] falha ao ajustar hora:', e.message); }
-    sincronizarPendentes(leitor);
-  }
-
-  function marcarConexao(ok, erro) {
-    if (ok) estadoLeitor.erro = null; else estadoLeitor.erro = erro;
-    if (ok === estadoLeitor.conectado) return;
-    estadoLeitor.conectado = ok;
-    if (ok) aoConectar(); else console.warn('[leitor] desconectado:', erro);
-    transmitir('leitor', statusLeitor());
-  }
-
-  // Fonte principal de eventos: consulta dos registros gravados no leitor.
-  // (O firmware 2025-06-18 não envia AccessControl pelo stream attach.)
-  let falhas = 0;
-  setInterval(async () => {
-    try {
-      const r = await recuperarEventos(leitor);
-      falhas = 0;
-      leitor.ultimoContato = new Date();
-      marcarConexao(true);
-      if (r.novos) console.log(`[leitor] ${r.novos} acesso(s) novo(s)`);
-    } catch (e) {
-      if (++falhas >= 3) marcarConexao(false, e.message);
-    }
-  }, config.leitor.intervaloConsultaMs);
-
-  // Stream attach mantido como canal complementar (outros firmwares enviam AccessControl por ele).
-  leitor.on('evento', (ev) => {
-    if (ev.code === 'AccessControl') processarAcesso(deStreamAttach(ev));
-  });
-  if (config.leitor.modoEventos === 'attach') leitor.iniciarStream();
-  setInterval(() => estadoLeitor.conectado && sincronizarPendentes(leitor), 60_000);
-}
+// ---------------- Dispositivos (leitores faciais licenciados) ----------------
+const statusLeitor = () => statusDispositivos();
+aoMudarStatus(() => transmitir('leitor', statusLeitor()));
+iniciarTodos();
 
 // ---------------- Utilidades HTTP ----------------
 function enviar(res, status, corpo, tipo = 'application/json; charset=utf-8') {
@@ -119,7 +76,7 @@ function apagarFoto(nome) {
 const rotas = [];
 /** Permissão exigida por padrão, conforme o recurso. `null` = basta estar logado. */
 function permissaoPadrao(metodo, padrao) {
-  if (/^\/api\/(turmas|alunos|responsaveis|simular)/.test(padrao)) return 'cadastros';
+  if (/^\/api\/(turmas|alunos|responsaveis|funcionarios|simular)/.test(padrao)) return 'cadastros';
   if (/^\/api\/(eventos|retiradas|relatorio)/.test(padrao)) return 'historico';
   if (padrao.startsWith('/api/leitor')) return 'leitor';
   if (/^\/api\/(usuarios|perfis|permissoes)/.test(padrao)) return 'usuarios';
@@ -184,12 +141,18 @@ rota('DELETE', '/api/alunos/:id', (req, p) => {
   return { ok: true };
 });
 
-// --- Responsáveis
-rota('GET', '/api/responsaveis', () => {
-  const lista = db.prepare("SELECT * FROM responsaveis WHERE sync_status <> 'remover' ORDER BY nome").all();
-  const vinc = db.prepare('SELECT aluno_id FROM responsavel_aluno WHERE responsavel_id = ?');
-  return lista.map((r) => ({ ...r, alunos: vinc.all(r.id).map((v) => v.aluno_id) }));
-});
+// --- Pessoas cadastradas no leitor: responsáveis (entram na fila) e funcionários (só acesso)
+const TIPOS_PESSOA = { responsaveis: 'responsavel', funcionarios: 'funcionario' };
+const erro400 = (msg) => Object.assign(new Error(msg), { status: 400 });
+
+/** Normaliza a lista de dispositivos com acesso: null = todos (inclusive futuros). */
+function lerDispositivosPermitidos(valor) {
+  if (valor === null || valor === undefined || valor === 'todos') return null;
+  if (!Array.isArray(valor)) throw erro400('Lista de dispositivos inválida');
+  const ids = [...new Set(valor.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) throw erro400('Selecione ao menos um dispositivo ou escolha "Todos os dispositivos"');
+  return JSON.stringify(ids);
+}
 
 function gravarVinculos(id, alunos = []) {
   db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(id);
@@ -197,56 +160,81 @@ function gravarVinculos(id, alunos = []) {
   for (const a of alunos) ins.run(id, Number(a));
 }
 
-function agendarSync(id) {
-  if (leitor) sincronizarResponsavel(leitor, id).catch((e) => console.warn(`[sync] responsável ${id}:`, e.message));
-}
+const agendarSync = (id) => sincronizarEmTodos(id);
 
-rota('POST', '/api/responsaveis', async (req) => {
-  const { nome, documento, telefone, parentesco, foto, alunos } = await lerJson(req);
-  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  if (!foto) throw Object.assign(new Error('Foto do responsável é obrigatória (usada no reconhecimento facial)'), { status: 400 });
-  const f = salvarFoto(foto, 'resp');
-  const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, foto) VALUES (?, ?, ?, ?, ?)')
-    .run(nome.trim(), documento || null, telefone || null, parentesco || null, f.nome);
-  const id = Number(r.lastInsertRowid);
-  gravarVinculos(id, alunos);
-  agendarSync(id);
-  return { id };
-});
-rota('PUT', '/api/responsaveis/:id', async (req, p) => {
-  const { nome, documento, telefone, parentesco, foto, alunos, ativo } = await lerJson(req);
-  const atual = db.prepare('SELECT * FROM responsaveis WHERE id = ?').get(p.id);
-  if (!atual) throw Object.assign(new Error('Responsável não encontrado'), { status: 404 });
-  let arq = atual.foto;
-  if (foto) {
-    const f = salvarFoto(foto, 'resp');
-    arq = f.nome; apagarFoto(atual.foto);
-  }
-  db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, foto = ?, ativo = ?, sync_status = 'pendente' WHERE id = ?")
-    .run(nome, documento || null, telefone || null, parentesco || null, arq, ativo === false ? 0 : 1, p.id);
-  if (alunos) gravarVinculos(Number(p.id), alunos);
-  agendarSync(Number(p.id));
-  return { ok: true };
-});
-rota('DELETE', '/api/responsaveis/:id', (req, p) => {
-  const r = db.prepare('SELECT foto FROM responsaveis WHERE id = ?').get(p.id);
-  if (!r) return { ok: true };
-  apagarFoto(r.foto);
-  if (leitor) {
-    // Marca para remoção; o registro só é apagado após remover do leitor (funciona offline).
-    db.prepare("UPDATE responsaveis SET sync_status = 'remover', foto = NULL WHERE id = ?").run(p.id);
-    db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(p.id);
+for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
+  const rotulo = tipo === 'responsavel' ? 'Responsável' : 'Funcionário';
+  const prefixoFoto = tipo === 'responsavel' ? 'resp' : 'func';
+  const obter = (id) => {
+    const r = db.prepare('SELECT * FROM responsaveis WHERE id = ? AND tipo = ?').get(id, tipo);
+    if (!r) throw Object.assign(new Error(`${rotulo} não encontrado`), { status: 404 });
+    return r;
+  };
+
+  rota('GET', `/api/${rotaBase}`, () => {
+    const lista = db.prepare("SELECT * FROM responsaveis WHERE sync_status <> 'remover' AND tipo = ? ORDER BY nome").all(tipo);
+    const vinc = db.prepare('SELECT aluno_id FROM responsavel_aluno WHERE responsavel_id = ?');
+    return lista.map((r) => ({ ...r, dispositivos: r.dispositivos ? JSON.parse(r.dispositivos) : null,
+      ...(tipo === 'responsavel' ? { alunos: vinc.all(r.id).map((v) => v.aluno_id) } : {}) }));
+  });
+
+  rota('POST', `/api/${rotaBase}`, async (req) => {
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos } = await lerJson(req);
+    if (!nome?.trim()) throw erro400('Nome obrigatório');
+    if (!foto) throw erro400('A foto do rosto é obrigatória (usada no reconhecimento facial)');
+    const disp = lerDispositivosPermitidos(dispositivos);
+    const f = salvarFoto(foto, prefixoFoto);
+    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp);
+    const id = Number(r.lastInsertRowid);
+    if (tipo === 'responsavel') gravarVinculos(id, alunos);
+    agendarSync(id);
+    return { id };
+  });
+
+  rota('PUT', `/api/${rotaBase}/:id`, async (req, p) => {
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos } = await lerJson(req);
+    const atual = obter(p.id);
+    if (!nome?.trim()) throw erro400('Nome obrigatório');
+    const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
+    let arq = atual.foto;
+    if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
+    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, sync_status = 'pendente' WHERE id = ?")
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, p.id);
+    if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
     agendarSync(Number(p.id));
-  } else {
-    db.prepare('DELETE FROM responsaveis WHERE id = ?').run(p.id);
-  }
-  return { ok: true };
-});
-rota('POST', '/api/responsaveis/:id/sincronizar', async (req, p) => {
-  if (!leitor) throw Object.assign(new Error('Leitor desabilitado na configuração'), { status: 400 });
-  await sincronizarResponsavel(leitor, Number(p.id));
-  return { ok: true };
-});
+    return { ok: true };
+  });
+
+  // Ativar/inativar rápido (inativo continua no leitor com validade vencida: o leitor nega o acesso).
+  rota('POST', `/api/${rotaBase}/:id/ativo`, async (req, p) => {
+    obter(p.id);
+    const { ativo } = await lerJson(req);
+    db.prepare("UPDATE responsaveis SET ativo = ?, sync_status = 'pendente' WHERE id = ?").run(ativo ? 1 : 0, p.id);
+    agendarSync(Number(p.id));
+    return { ok: true };
+  });
+
+  rota('DELETE', `/api/${rotaBase}/:id`, (req, p) => {
+    const r = obter(p.id);
+    apagarFoto(r.foto);
+    if (temDispositivoAtivo()) {
+      // Marca para remoção; o registro só é apagado após remover de todos os dispositivos (funciona offline).
+      db.prepare("UPDATE responsaveis SET sync_status = 'remover', foto = NULL WHERE id = ?").run(p.id);
+      db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(p.id);
+      agendarSync(Number(p.id));
+    } else {
+      db.prepare('DELETE FROM responsaveis WHERE id = ?').run(p.id);
+    }
+    return { ok: true };
+  });
+
+  rota('POST', `/api/${rotaBase}/:id/sincronizar`, async (req, p) => {
+    obter(p.id);
+    await sincronizarAgora(Number(p.id));
+    return { ok: true };
+  });
+}
 
 // --- Eventos / status
 rota('GET', '/api/eventos', (req) => consultarAcessos(lerFiltros(req.url)));
@@ -263,18 +251,27 @@ rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
 });
 rota('GET', '/api/status', () => ({ leitor: statusLeitor(), paineis: totalPaineis(),
   pendentes: db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").get().n }), { perm: null });
-rota('POST', '/api/leitor/recuperar', async () => {
-  if (!leitor) throw Object.assign(new Error('Leitor desabilitado'), { status: 400 });
-  return recuperarEventos(leitor);
-});
-rota('POST', '/api/leitor/hora', async () => {
-  if (!leitor) throw Object.assign(new Error('Leitor desabilitado'), { status: 400 });
-  return leitor.sincronizarHora(0);
-});
+rota('POST', '/api/leitor/:id/:acao', async (req, p) => acaoDispositivo(p.id, p.acao));
+
+// --- Dispositivos e licenças (escola)
+rota('GET', '/api/modelos', () => MODELOS_HOMOLOGADOS, { perm: 'dispositivos' });
+rota('GET', '/api/dispositivos', () => ({ dispositivos: listarDispositivos(), licencas: resumoLicencas() }), { perm: null });
+rota('POST', '/api/dispositivos', async (req) => criarDispositivo(await lerJson(req)), { perm: 'dispositivos' });
+rota('PUT', '/api/dispositivos/:id', async (req, p) => atualizarDispositivo(Number(p.id), await lerJson(req)), { perm: 'dispositivos' });
+rota('DELETE', '/api/dispositivos/:id', (req, p) => { excluirDispositivo(Number(p.id)); return { ok: true }; }, { perm: 'dispositivos' });
+rota('POST', '/api/dispositivos/testar', async (req) => testarConexao(await lerJson(req)), { perm: 'dispositivos' });
+rota('POST', '/api/dispositivos/:id/renovar', (req, p) => renovarLicenca(Number(p.id)), { perm: 'dispositivos' });
+rota('GET', '/api/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l) }), { perm: 'dispositivos' });
+rota('POST', '/api/licencas', async (req) => { const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor()); return l; }, { perm: 'dispositivos' });
+rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
+
+// --- Licenciador (acesso oculto)
+rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req)), { perm: PERM_LICENCIADOR });
+rota('GET', '/api/licenciador/tokens', () => listarTokensGerados(), { perm: PERM_LICENCIADOR });
 
 // --- Teste manual do painel (simula reconhecimento)
 rota('POST', '/api/simular/:id', (req, p) => {
-  if (!montarRetirada(Number(p.id))) throw Object.assign(new Error('Responsável não encontrado'), { status: 404 });
+  if (!db.prepare("SELECT 1 FROM responsaveis WHERE id = ? AND tipo = 'responsavel'").get(p.id)) throw Object.assign(new Error('Responsável não encontrado'), { status: 404 });
   return processarAcesso({ utc: Math.floor(Date.now() / 1000), userId: p.id, liberado: true, metodo: 15, erro: 0, origem: 'simulador' });
 });
 
@@ -402,6 +399,7 @@ const servidor = createServer(async (req, res) => {
     }
     if (caminho === '/') { res.writeHead(302, { Location: '/painel.html' }); return res.end(); }
     if (caminho === '/admin') return servirArquivo(res, join(PUBLIC, 'admin.html'));
+    if (caminho === '/licenciador') return servirArquivo(res, join(PUBLIC, 'licenciador.html'));
     const alvo = normalize(join(PUBLIC, caminho));
     if (!alvo.startsWith(PUBLIC)) return enviar(res, 403, { erro: 'proibido' });
     return servirArquivo(res, alvo);
@@ -416,5 +414,6 @@ servidor.listen(config.servidor.porta, config.servidor.host, () => {
   console.log(`\n  Painel:  http://localhost:${config.servidor.porta}/painel.html`);
   console.log(`  Admin:   http://localhost:${config.servidor.porta}/admin`);
   for (const ip of ips) console.log(`  Rede:    http://${ip}:${config.servidor.porta}/painel.html`);
-  console.log(`  Leitor:  ${leitor ? `${config.leitor.ip} (modo ${config.leitor.modoEventos})` : 'desabilitado'}\n`);
+  const s = statusDispositivos();
+  console.log(`  Dispositivos: ${s.total} cadastrado(s), ${s.ativos} ativo(s) com licença\n`);
 });

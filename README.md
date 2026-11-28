@@ -14,7 +14,7 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 
 ## Como rodar
 ```bash
-copy config.example.json config.json   # ajuste IP, usuário e senha do leitor e a senha do admin
+copy config.example.json config.json   # ajuste a senha inicial do admin
 npm start
 ```
 - **Painel (TV):** `http://<ip-do-pc>:3000/painel.html` — abra em tela cheia (F11) e clique em "Ativar som"
@@ -22,6 +22,7 @@ npm start
 - **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha` (troque em "Minha conta")
 
 ## Fluxo de uso
+0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
 1. **Turmas** → cadastre as salas
 2. **Alunos** → nome, turma e foto
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
@@ -32,6 +33,27 @@ npm start
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
+## Dispositivos e licenças
+- Cada leitor facial precisa de **1 licença** (token). Em **Admin → Dispositivos** aparecem as licenças liberadas, em uso, disponíveis e o próximo vencimento.
+- Excluir um dispositivo devolve a licença; licença vencida desativa o leitor até ser renovada com outro token.
+- Só aparecem os **modelos homologados** pela documentação Intelbras: SS 3531 MF Lite (validado em campo), SS 3541 MF Lite, SS 3532 MF, SS 3532 MF W, SS 3542 MF W, SS 5531 MF W, SS 5531 MF EX, SS 5541 MF W, SS 5532 MF W, SS 5542 MF W.
+- Vários leitores funcionam juntos; o nome do leitor aparece no painel e nos relatórios.
+
+**Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave.
+
+A chave de assinatura e o acesso do licenciador **não ficam no código**: ficam em `config.json` → `licenca` (fora do git).
+```bash
+npm run licenca:configurar -- <login> <senha>              # máquina do fornecedor (gera chave nova)
+npm run licenca:configurar -- <login> <senha> <segredo>    # instalação da escola (mesma chave do fornecedor)
+```
+Sem essa configuração a instalação não valida tokens nem tem acesso de licenciador.
+
+## Responsáveis e funcionários
+- **Funcionários** são cadastrados nos leitores (facial) mas **não entram na fila**.
+- **Inativar**: a pessoa continua no leitor com validade vencida, então o leitor nega o acesso; reativar devolve o acesso sem reenviar a foto.
+- **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
+- No Histórico, os acessos podem ser filtrados por responsáveis, funcionários, ambos ou não identificados, e por leitor.
+
 ## Usuários e perfis de acesso
 Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as permissões:
 
@@ -41,7 +63,8 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Confirmar entrega | Botão Entregue, observação e desfazer |
 | Cadastros | Responsáveis, alunos e turmas |
 | Histórico | Histórico e exportações |
-| Leitor | Ações do leitor facial |
+| Leitor | Ações dos leitores (relógio, buscar eventos) |
+| Dispositivos | Cadastrar dispositivos e inserir tokens de licença |
 | Identidade | Identidade visual |
 | Usuários | Usuários e perfis |
 
@@ -61,11 +84,11 @@ O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public
 ## Configuração (`config.json`)
 | Chave | Descrição |
 |---|---|
-| `leitor.ip/usuario/senha` | Acesso ao leitor (mesmo login da interface web) |
-| `leitor.modoEventos` | `attach` (padrão, recomendado) ou `push` (Servidor de Envio de Eventos, firmware ≥ 20250625) |
+| `leitor.caminhoPush` | Caminho do receptor push (Servidor de Envio de Eventos, firmware ≥ 20250625) |
 | `leitor.intervaloConsultaMs` | Intervalo de leitura dos acessos no leitor (padrão 1500 ms) |
 | `painel.janelaFilaMinutos` | Acessos mais antigos que isso (ex.: lidos após queda) vão só para o histórico, sem entrar na fila |
 | `admin.senha` | Senha inicial do usuário `admin` (usada só na primeira execução) |
+| `licenca.segredo / licenciadorLogin / licenciadorSenhaHash` | Licenciamento (gerado por `npm run licenca:configurar`; nunca publicar) |
 | `sessaoDias` | Duração da sessão de login (padrão 30 dias, renovada com o uso) |
 | `identidade.nomeEscola/corPrimaria/corDestaque` | Padrões da identidade (o que for salvo pelo admin tem prioridade) |
 
@@ -84,6 +107,9 @@ public/icones.js      ícones SVG e aplicação da marca
 src/identidade.js     identidade visual configurável
 src/relatorios.js     consultas do histórico e exportação
 src/auth.js           usuários, perfis, permissões e sessões
+src/licencas.js       tokens de licença e acesso do licenciador
+src/dispositivos.js   cadastro e conexões dos leitores (modelos homologados)
+public/licenciador.html  geração de tokens (fornecedor)
 src/xlsx.js           gerador de planilhas .xlsx (sem dependências)
 tools/simulador.js    simula um reconhecimento
 docs/intelbras/       documentação oficial (PDF)

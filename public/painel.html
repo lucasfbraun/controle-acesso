@@ -179,7 +179,7 @@
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b></span><span class="espera"></span></div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span><span class="espera"></span></div>
         ${f.criancas.length ? `<div class="rotulo">Vai retirar</div><div class="criancas">${f.criancas.map((c) => `
           <div class="crianca">${foto(c.foto, c.nome)}<div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div>`).join('')}</div>`
           : `<div class="sem-vinculo">${icone('alerta')} Nenhum aluno vinculado a este responsável</div>`}
@@ -245,9 +245,11 @@
   });
 
   function statusLeitor(s) {
-    const ok = s.habilitado && s.conectado;
+    const ok = !!s && s.ativos > 0 && s.conectados === s.ativos;
     document.getElementById('ponto-leitor').classList.toggle('ok', ok);
-    document.getElementById('txt-leitor').textContent = !s.habilitado ? 'Leitor desabilitado' : ok ? 'Leitor conectado' : 'Leitor desconectado';
+    const txt = document.getElementById('txt-leitor');
+    txt.textContent = !s ? 'Leitores desconectados' : !s.total ? 'Nenhum leitor cadastrado' : !s.ativos ? 'Nenhum leitor ativo' : `Leitores ${s.conectados}/${s.ativos}`;
+    txt.parentElement.title = s?.dispositivos?.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join(String.fromCharCode(10)) || '';
   }
 
   function conectar() {
@@ -256,7 +258,7 @@
     const ps = document.getElementById('ponto-servidor'), ts = document.getElementById('txt-servidor');
     es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; };
     es.onerror = async () => {
-      ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor({ habilitado: true, conectado: false });
+      ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor(null);
       // EventSource não informa o status HTTP: confere se a sessão ainda vale.
       const r = await fetch('/api/eu').catch(() => null);
       if (r && r.status === 401) { es.close(); mostrarLogin('Sessão expirada. Entre novamente.'); }

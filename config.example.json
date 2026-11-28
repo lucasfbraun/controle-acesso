@@ -4,14 +4,8 @@
     "host": "0.0.0.0"
   },
   "leitor": {
-    "habilitado": true,
-    "ip": "192.168.1.201",
-    "porta": 80,
-    "usuario": "admin",
-    "senha": "acesso1234",
-    "modoEventos": "attach",
-    "caminhoPush": "/notification",
-    "intervaloConsultaMs": 1500
+    "intervaloConsultaMs": 1500,
+    "caminhoPush": "/notification"
   },
   "painel": {
     "janelaFilaMinutos": 10
@@ -23,5 +17,11 @@
     "nomeEscola": "Retirada Escolar",
     "corPrimaria": "#111111",
     "corDestaque": "#ff5600"
-  }
+  },
+  "licenca": {
+    "segredo": "",
+    "licenciadorLogin": "",
+    "licenciadorSenhaHash": ""
+  },
+  "sessaoDias": 30
 }

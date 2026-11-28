@@ -1,76 +1,136 @@
-// Mantém os responsáveis cadastrados no leitor facial e recupera eventos perdidos.
+// Mantém os responsáveis cadastrados em cada leitor facial e lê os acessos gravados neles.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, getEstado, setEstado } from './db.js';
 import { DIR_FOTOS } from './config.js';
 import { processarAcesso, deRegistro } from './eventos.js';
 
-let rodando = false;
+// Situação de cada responsável em cada dispositivo.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS responsavel_dispositivo (
+    responsavel_id INTEGER NOT NULL,
+    dispositivo_id INTEGER NOT NULL,
+    status         TEXT NOT NULL,      -- ok | erro | removido
+    erro           TEXT,
+    em             TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (responsavel_id, dispositivo_id)
+  );
+`);
 
-/** Envia (ou remove) um responsável no leitor. Atualiza sync_status no banco. */
-export async function sincronizarResponsavel(leitor, id) {
-  const r = db.prepare('SELECT * FROM responsaveis WHERE id = ?').get(id);
+/** Dispositivos ativos com licença válida. */
+export function idsDispositivosAtivos() {
+  return db.prepare(`SELECT d.id FROM dispositivos d JOIN licencas l ON l.dispositivo_id = d.id
+                      WHERE d.ativo = 1 AND l.vencimento >= date('now','localtime')`).all().map((r) => r.id);
+}
+
+/** Recalcula a situação geral do responsável (coluna "Leitor" no admin) a partir de cada dispositivo. */
+export function atualizarAgregado(rid) {
+  const r = db.prepare('SELECT sync_status FROM responsaveis WHERE id = ?').get(rid);
   if (!r) return;
-  const marcar = (status, erro = null) =>
-    db.prepare("UPDATE responsaveis SET sync_status = ?, sync_erro = ?, sync_em = datetime('now','localtime') WHERE id = ?")
-      .run(status, erro, id);
+  const ativos = idsDispositivosAtivos();
+  const linhas = db.prepare(`SELECT rd.*, d.nome FROM responsavel_dispositivo rd LEFT JOIN dispositivos d ON d.id = rd.dispositivo_id
+                              WHERE rd.responsavel_id = ?`).all(rid);
+  const de = (id) => linhas.find((l) => l.dispositivo_id === id);
 
+  if (r.sync_status === 'remover') {
+    if (ativos.every((id) => de(id)?.status === 'removido')) {
+      db.prepare('DELETE FROM responsavel_dispositivo WHERE responsavel_id = ?').run(rid);
+      db.prepare('DELETE FROM responsaveis WHERE id = ?').run(rid);
+    }
+    return;
+  }
+  let status = 'pendente', erro = ativos.length ? null : 'Nenhum dispositivo ativo';
+  const comErro = ativos.map(de).filter((l) => l?.status === 'erro');
+  if (comErro.length) { status = 'erro'; erro = comErro.map((l) => `${l.nome}: ${l.erro}`).join(' | '); }
+  else if (ativos.length && ativos.every((id) => de(id)?.status === 'ok')) status = 'ok';
+  db.prepare("UPDATE responsaveis SET sync_status = ?, sync_erro = ?, sync_em = datetime('now','localtime') WHERE id = ?").run(status, erro, rid);
+}
+
+/** Após editar um responsável: todos os dispositivos precisam receber de novo. */
+export function marcarParaResincronizar(rid) {
+  db.prepare('DELETE FROM responsavel_dispositivo WHERE responsavel_id = ?').run(rid);
+  db.prepare("UPDATE responsaveis SET sync_status = CASE WHEN sync_status = 'remover' THEN 'remover' ELSE 'pendente' END WHERE id = ?").run(rid);
+  atualizarAgregado(rid);
+}
+
+/** Envia (ou remove) um responsável em um dispositivo. */
+export async function sincronizarResponsavel(leitor, dispositivoId, rid) {
+  const r = db.prepare('SELECT * FROM responsaveis WHERE id = ?').get(rid);
+  if (!r) return;
+  const marcar = (status, erro = null) => db.prepare(`
+      INSERT INTO responsavel_dispositivo (responsavel_id, dispositivo_id, status, erro, em) VALUES (?, ?, ?, ?, datetime('now','localtime'))
+      ON CONFLICT(responsavel_id, dispositivo_id) DO UPDATE SET status = excluded.status, erro = excluded.erro, em = excluded.em`)
+    .run(rid, dispositivoId, status, erro);
+  // Acesso por dispositivo: NULL = todos; senão, lista de ids permitidos.
+  const permitidos = r.dispositivos ? JSON.parse(r.dispositivos) : null;
+  const temAcesso = !permitidos || permitidos.includes(dispositivoId);
   try {
-    if (r.sync_status === 'remover' || !r.ativo) {
-      await leitor.removerUsuario(id);
-      if (r.sync_status === 'remover') db.prepare('DELETE FROM responsaveis WHERE id = ?').run(id);
-      else marcar('ok');
+    if (r.sync_status === 'remover' || !temAcesso) {
+      await leitor.removerUsuario(rid);
+      marcar(r.sync_status === 'remover' ? 'removido' : 'ok'); // sem acesso: estado desejado é "ausente"
       return;
     }
-    await leitor.salvarUsuario({ userId: id, nome: r.nome });
+    // Inativo: continua no leitor com validade vencida (o leitor nega e registra a tentativa).
+    await leitor.salvarUsuario({ userId: rid, nome: r.nome, inativo: !r.ativo });
     if (r.foto && existsSync(join(DIR_FOTOS, r.foto))) {
-      await leitor.salvarFace(id, readFileSync(join(DIR_FOTOS, r.foto)).toString('base64'));
+      await leitor.salvarFace(rid, readFileSync(join(DIR_FOTOS, r.foto)).toString('base64'));
     }
     marcar('ok');
   } catch (e) {
-    marcar(r.sync_status === 'remover' ? 'remover' : 'erro', e.message);
+    marcar('erro', e.message);
     throw e;
+  } finally {
+    atualizarAgregado(rid);
   }
 }
 
-/** Reenvia tudo que está pendente/erro. Chamado periodicamente e quando o leitor reconecta. */
-export async function sincronizarPendentes(leitor) {
-  if (rodando) return;
-  rodando = true;
+const rodando = new Set();
+/** Envia ao dispositivo tudo que ele ainda não tem (ou precisa remover). */
+export async function sincronizarPendentes(leitor, dispositivoId) {
+  if (rodando.has(dispositivoId)) return;
+  rodando.add(dispositivoId);
   try {
-    const ids = db.prepare("SELECT id FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").all();
+    const ids = db.prepare(`
+      SELECT r.id FROM responsaveis r
+       WHERE (r.sync_status = 'remover' AND NOT EXISTS (SELECT 1 FROM responsavel_dispositivo rd WHERE rd.responsavel_id = r.id AND rd.dispositivo_id = ? AND rd.status = 'removido'))
+          OR (r.sync_status <> 'remover' AND NOT EXISTS (SELECT 1 FROM responsavel_dispositivo rd WHERE rd.responsavel_id = r.id AND rd.dispositivo_id = ? AND rd.status = 'ok'))`)
+      .all(dispositivoId, dispositivoId);
     for (const { id } of ids) {
-      try { await sincronizarResponsavel(leitor, id); } catch { /* fica para a próxima rodada */ }
+      try { await sincronizarResponsavel(leitor, dispositivoId, id); } catch { /* fica para a próxima rodada */ }
     }
   } finally {
-    rodando = false;
+    rodando.delete(dispositivoId);
   }
+}
+
+/** Recalcula a situação de todos (ex.: dispositivo adicionado, removido ou com licença vencida). */
+export function atualizarTodosAgregados() {
+  for (const { id } of db.prepare('SELECT id FROM responsaveis').all()) atualizarAgregado(id);
 }
 
 /**
- * Lê os acessos gravados no leitor (recordFinder) desde o último já processado.
- * É a fonte principal de eventos: chamada a cada ~1,5s e também cobre períodos
- * em que o servidor ficou desligado ou a rede caiu.
+ * Lê os acessos gravados no dispositivo (recordFinder) desde o último já processado.
+ * Fonte principal de eventos (~1,5s); também cobre períodos com servidor desligado ou rede fora.
  */
-let consultando = false;
-export async function recuperarEventos(leitor) {
-  if (consultando) return { encontrados: 0, novos: 0 };
-  consultando = true;
-  try { return await _recuperar(leitor); } finally { consultando = false; }
-}
-
-async function _recuperar(leitor) {
-  const agora = Math.floor(Date.now() / 1000);
-  const desde = Number(getEstado('ultimo_utc_recuperado', agora - 3600 * 12));
-  const registros = await leitor.buscarAcessos(desde, agora + 3600);
-  let novos = 0;
-  let maior = desde;
-  for (const rec of registros) {
-    const ev = deRegistro(rec);
-    if (!ev.utc) continue;
-    if (processarAcesso(ev).novo) novos++;
-    maior = Math.max(maior, ev.utc);
+const consultando = new Set();
+export async function recuperarEventos(leitor, dispositivoId) {
+  if (consultando.has(dispositivoId)) return null; // consulta anterior ainda em andamento (não indica conexão)
+  consultando.add(dispositivoId);
+  try {
+    const chave = `ultimo_utc:${dispositivoId}`;
+    const agora = Math.floor(Date.now() / 1000);
+    const desde = Number(getEstado(chave, agora - 3600 * 12));
+    const registros = await leitor.buscarAcessos(desde, agora + 3600);
+    let novos = 0, maior = desde;
+    for (const rec of registros) {
+      const ev = deRegistro(rec);
+      if (!ev.utc) continue;
+      if (processarAcesso({ ...ev, dispositivoId }).novo) novos++;
+      maior = Math.max(maior, ev.utc);
+    }
+    setEstado(chave, maior);
+    return { encontrados: registros.length, novos };
+  } finally {
+    consultando.delete(dispositivoId);
   }
-  setEstado('ultimo_utc_recuperado', maior);
-  return { encontrados: registros.length, novos };
 }

@@ -10,6 +10,7 @@ export const PERMISSOES = {
   cadastros: 'Cadastrar responsáveis, alunos e turmas',
   historico: 'Ver histórico e exportar relatórios',
   leitor: 'Operar o leitor facial (relógio, recuperar eventos, reenviar)',
+  dispositivos: 'Cadastrar dispositivos e inserir tokens de licença',
   identidade: 'Alterar a identidade visual',
   usuarios: 'Gerenciar usuários e perfis de acesso',
 };
@@ -43,6 +44,11 @@ db.exec(`
   );
 `);
 
+// Migração: colunas de usuário/perfil oculto (licenciador).
+for (const [tabela, col] of [['usuarios', 'oculto'], ['perfis', 'oculto']]) {
+  if (!db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+}
+
 // Migração: quem confirmou a entrega na fila.
 const colunasFila = db.prepare('PRAGMA table_info(fila_retirada)').all().map((c) => c.name);
 if (!colunasFila.includes('entregue_por')) db.exec('ALTER TABLE fila_retirada ADD COLUMN entregue_por INTEGER');
@@ -53,8 +59,17 @@ if (!db.prepare('SELECT 1 FROM perfis LIMIT 1').get()) {
   const ins = db.prepare('INSERT INTO perfis (nome, permissoes) VALUES (?, ?)');
   for (const p of PERFIS_PADRAO) ins.run(p.nome, JSON.stringify(p.permissoes));
 }
-if (!db.prepare('SELECT 1 FROM usuarios LIMIT 1').get()) {
-  const adm = db.prepare("SELECT id FROM perfis WHERE nome = 'Administrador'").get() || db.prepare('SELECT id FROM perfis LIMIT 1').get();
+// Migração: perfis que gerenciam usuários ganham a permissão nova de dispositivos (uma vez).
+if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_dispositivos'").get()) {
+  for (const p of db.prepare("SELECT id, permissoes FROM perfis WHERE oculto = 0 AND permissoes LIKE '%\"usuarios\"%'").all()) {
+    const lista = JSON.parse(p.permissoes);
+    if (!lista.includes('dispositivos')) db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...lista, 'dispositivos']), p.id);
+  }
+  db.prepare("INSERT INTO estado (chave, valor) VALUES ('mig_perm_dispositivos', '1')").run();
+}
+
+if (!db.prepare('SELECT 1 FROM usuarios WHERE oculto = 0 LIMIT 1').get()) {
+  const adm = db.prepare("SELECT id FROM perfis WHERE nome = 'Administrador'").get() || db.prepare('SELECT id FROM perfis WHERE oculto = 0 LIMIT 1').get();
   db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id) VALUES (?, ?, ?, ?)')
     .run('Administrador', 'admin', hashSenha(config.admin.senha), adm.id);
   console.log("[auth] usuário inicial criado: login 'admin' com a senha de config.json (admin.senha). Troque após entrar.");
@@ -131,19 +146,20 @@ const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 export function listarUsuarios() {
   return db.prepare(`SELECT u.id, u.nome, u.login, u.ativo, u.perfil_id, p.nome AS perfil, u.criado_em, u.ultimo_acesso
-                       FROM usuarios u JOIN perfis p ON p.id = u.perfil_id ORDER BY u.nome`).all();
+                       FROM usuarios u JOIN perfis p ON p.id = u.perfil_id WHERE u.oculto = 0 ORDER BY u.nome`).all();
 }
 
 function contarAdminsAtivos(excetoUsuarioId = 0) {
   return db.prepare(`SELECT COUNT(*) AS n FROM usuarios u JOIN perfis p ON p.id = u.perfil_id
-                      WHERE u.ativo = 1 AND u.id <> ? AND p.permissoes LIKE '%"usuarios"%'`).get(excetoUsuarioId).n;
+                      WHERE u.ativo = 1 AND u.oculto = 0 AND u.id <> ? AND p.permissoes LIKE '%"usuarios"%'`).get(excetoUsuarioId).n;
 }
 
 export function salvarUsuario(id, { nome, login: lg, senha, perfil_id, ativo }) {
   if (!nome?.trim()) throw erro('Nome obrigatório');
   if (!/^[a-z0-9._-]{3,40}$/i.test(lg || '')) throw erro('Login deve ter 3 a 40 caracteres (letras, números, ponto, hífen ou _)');
-  const perfil = db.prepare('SELECT * FROM perfis WHERE id = ?').get(perfil_id);
+  const perfil = db.prepare('SELECT * FROM perfis WHERE id = ? AND oculto = 0').get(perfil_id);
   if (!perfil) throw erro('Selecione um perfil');
+  if (id && db.prepare('SELECT 1 FROM usuarios WHERE id = ? AND oculto = 1').get(id)) throw erro('Usuário não encontrado', 404);
   const dup = db.prepare('SELECT id FROM usuarios WHERE login = ? AND id <> ?').get(lg, id || 0);
   if (dup) throw erro('Já existe um usuário com este login');
   const ativoN = ativo === false ? 0 : 1;
@@ -163,6 +179,7 @@ export function salvarUsuario(id, { nome, login: lg, senha, perfil_id, ativo }) 
 }
 
 export function excluirUsuario(id, atual) {
+  if (db.prepare('SELECT 1 FROM usuarios WHERE id = ? AND oculto = 1').get(id)) throw erro('Usuário não encontrado', 404);
   if (Number(id) === atual.id) throw erro('Você não pode excluir o próprio usuário');
   if (contarAdminsAtivos(id) === 0) throw erro('Este é o último usuário com permissão de gerenciar usuários');
   db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
@@ -176,11 +193,12 @@ export function trocarMinhaSenha(usuarioId, atual, nova) {
 }
 
 export function listarPerfis() {
-  return db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM usuarios u WHERE u.perfil_id = p.id) AS total_usuarios FROM perfis p ORDER BY p.nome`)
+  return db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM usuarios u WHERE u.perfil_id = p.id) AS total_usuarios FROM perfis p WHERE p.oculto = 0 ORDER BY p.nome`)
     .all().map((p) => ({ ...p, permissoes: JSON.parse(p.permissoes) }));
 }
 
 export function salvarPerfil(id, { nome, permissoes = [] }) {
+  if (id && db.prepare('SELECT 1 FROM perfis WHERE id = ? AND oculto = 1').get(id)) throw erro('Perfil não encontrado', 404);
   if (!nome?.trim()) throw erro('Nome do perfil obrigatório');
   const validas = permissoes.filter((p) => p in PERMISSOES);
   const dup = db.prepare('SELECT id FROM perfis WHERE nome = ? AND id <> ?').get(nome.trim(), id || 0);
@@ -199,6 +217,7 @@ export function salvarPerfil(id, { nome, permissoes = [] }) {
 }
 
 export function excluirPerfil(id) {
+  if (db.prepare('SELECT 1 FROM perfis WHERE id = ? AND oculto = 1').get(id)) throw erro('Perfil não encontrado', 404);
   const n = db.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE perfil_id = ?').get(id).n;
   if (n) throw erro(`Perfil em uso por ${n} usuário(s). Mude o perfil deles antes de excluir.`);
   db.prepare('DELETE FROM perfis WHERE id = ?').run(id);

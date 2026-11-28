@@ -21,7 +21,8 @@
 | 4 | Painel de exibição (TV da portaria) — fila com check manual | 28/11 – 03/12 | Concluído (MVP) |
 | 4b | Identidade visual configurável (tema, logo, cores, tela de login) | 28/11 | Concluído |
 | 4c | Usuários, perfis de acesso e rastreio de quem confirmou a entrega | 28/11 | Concluído |
-| 4d | Cadastro de dispositivos licenciado (token) | 28/11 – | Em andamento |
+| 4d | Dispositivos licenciados (token), vários leitores | 28/11 | Concluído |
+| 4e | Funcionários, inativação e acesso por dispositivo | 28/11 | Concluído (validar negação em campo) |
 | 5 | Resiliência offline (recuperação de eventos, fila de sincronização) | 28/11 – 05/12 | Em andamento |
 | 6 | Testes em campo com o equipamento real | 01/12 – 05/12 | Em andamento |
 | 7 | Segurança, LGPD, backup e instalação como serviço Windows | 08/12 – 12/12 | Pendente |
@@ -112,6 +113,26 @@
 - [x] Fotos de alunos/responsáveis só são servidas a usuários logados (LGPD)
 - [x] 33 verificações automatizadas de permissão executadas com sucesso
 
+### Fase 4d — Dispositivos licenciados — concluída
+- [x] Acesso do licenciador `lucasfbraun` (oculto, não editável pela escola) em `/licenciador`
+- [x] Geração de tokens com quantidade, vencimento (atalhos +6 meses/+1/+2 anos) e cliente; histórico dos gerados
+- [x] Token assinado (HMAC-SHA256), funciona em qualquer instalação com a mesma chave; 1 token = 1 licença = 1 dispositivo; uso único
+- [x] Chave de assinatura e acesso do licenciador fora do código (`config.json` → `licenca`, via `npm run licenca:configurar`)
+- [x] Admin → Dispositivos: licenças liberadas, em uso, disponíveis e próximo vencimento; inserir/remover tokens
+- [x] Cadastro de dispositivo: nome, local, modelo (só os 10 homologados da documentação), IP, porta, usuário, senha
+- [x] "Testar conexão": confere login e lê modelo, número de série e firmware; avisa modelo divergente
+- [x] Excluir dispositivo libera a licença; licença vencida desativa o dispositivo; "Renovar licença" com token novo
+- [x] Vários leitores ao mesmo tempo: cada pessoa é enviada a todos os leitores com acesso; reconhecimentos de qualquer leitor entram na mesma fila (com o nome do leitor)
+- [x] Leitor deixa de ser configurado no `config.json` (agora é cadastrado e licenciado no admin)
+- [x] 34 verificações automatizadas com o leitor real
+
+### Fase 4e — Funcionários, inativação e acesso por dispositivo — concluída
+- [x] Cadastro de funcionários (nome, cargo, documento, telefone, foto); vão para os leitores, mas **não entram na fila**
+- [x] Inativar/ativar responsáveis e funcionários: a pessoa continua no leitor com validade vencida (o leitor nega o acesso); reativar não reenvia a foto
+- [x] Dispositivos com acesso por pessoa: "Todos" (inclui futuros) ou seleção; nos demais a pessoa é removida
+- [x] Relatórios: coluna e filtro por **leitor**; acessos com coluna e filtro por **tipo** (responsáveis, funcionários, ambos, não identificados); Excel/PDF com os filtros aplicados
+- [ ] Teste de campo: confirmar que pessoa inativa é negada pelo leitor ao passar o rosto
+
 ### Fase 5 — Resiliência offline — em andamento
 - [x] Tudo roda na rede local: sem internet, sem CDN
 - [x] Fila de sincronização: cadastros feitos com o leitor offline são enviados quando ele volta
@@ -146,6 +167,7 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (6) | Dispositivos licenciados por token (acesso do licenciador), vários leitores, funcionários, inativação no leitor, acesso por dispositivo, filtros por leitor e tipo nos relatórios. Leitor real migrado para o cadastro de dispositivos (licença até 28/11/2027). |
 | 28/11/2026 (5) | Usuários e perfis de acesso com login no admin e no painel; registro de quem confirmou cada entrega; tela de login personalizável. Próximo: cadastro de dispositivos licenciado. |
 | 28/11/2026 (4) | Buscas em Alunos, Turmas, Responsáveis e no vínculo de alunos; Histórico com filtros de período e exportação Excel/PDF. |
 | 28/11/2026 (3) | Identidade visual configurável (tema Intercom, logo, cores) e remoção dos emojis. Correções: formulário de login ficava visível após entrar; foto do aluno era descartada sem aviso quando o arquivo não podia ser lido (ex.: HEIC) — agora mostra erro e aceita só JPG/PNG/WEBP. |

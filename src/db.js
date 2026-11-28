@@ -78,6 +78,15 @@ db.exec(`
   );
 `);
 
+// Migração: pessoas cadastradas no leitor podem ser responsáveis ou funcionários;
+// cada uma define em quais dispositivos tem acesso (NULL = todos, inclusive futuros).
+{
+  const cols = db.prepare('PRAGMA table_info(responsaveis)').all().map((c) => c.name);
+  if (!cols.includes('tipo')) db.exec("ALTER TABLE responsaveis ADD COLUMN tipo TEXT NOT NULL DEFAULT 'responsavel'");
+  if (!cols.includes('cargo')) db.exec('ALTER TABLE responsaveis ADD COLUMN cargo TEXT');
+  if (!cols.includes('dispositivos')) db.exec('ALTER TABLE responsaveis ADD COLUMN dispositivos TEXT');
+}
+
 export function getEstado(chave, padrao = null) {
   const r = db.prepare('SELECT valor FROM estado WHERE chave = ?').get(chave);
   return r ? r.valor : padrao;

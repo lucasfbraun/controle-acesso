@@ -45,8 +45,10 @@ export function montarRetirada(responsavelId) {
 // A fila é do dia: itens "aguardando" de hoje + entregues de hoje (para desfazer).
 export function listarFila() {
   const itens = db.prepare(`
-    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao, f.entregue_por_nome
+    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao, f.entregue_por_nome, d.nome AS dispositivo
       FROM fila_retirada f
+ LEFT JOIN eventos e ON e.id = f.evento_id
+ LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
      WHERE date(f.chegada) = date('now','localtime')
   ORDER BY f.chegada, f.id`).all();
   const montar = (f) => ({ ...f, ...montarRetirada(f.responsavel_id) });
@@ -94,10 +96,11 @@ const METODO_FACE = new Set([15, 44]);
  * Registra um evento de acesso e, se for um responsável liberado e recente, coloca na fila do painel.
  * @returns {{novo:boolean, exibido:boolean}}
  */
-export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, fotoBase64 }) {
+export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, fotoBase64, dispositivoId = null }) {
   const uid = userId ? String(userId) : null;
   const responsavelId = uid && /^\d+$/.test(uid) ? Number(uid) : null;
-  const existe = responsavelId && db.prepare('SELECT 1 FROM responsaveis WHERE id = ?').get(responsavelId);
+  const pessoa = responsavelId && db.prepare('SELECT tipo FROM responsaveis WHERE id = ?').get(responsavelId);
+  const existe = !!pessoa;
 
   let fotoEvento = null;
   if (fotoBase64) {
@@ -105,9 +108,9 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
     try { writeFileSync(join(DIR_EVENTOS, fotoEvento), Buffer.from(fotoBase64, 'base64')); } catch { fotoEvento = null; }
   }
 
-  const r = db.prepare(`INSERT OR IGNORE INTO eventos (utc, user_id, responsavel_id, liberado, metodo, erro, origem, foto_evento)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(utc, uid, existe ? responsavelId : null, liberado ? 1 : 0, metodo ?? null, erro ?? null, origem, fotoEvento);
+  const r = db.prepare(`INSERT OR IGNORE INTO eventos (utc, user_id, responsavel_id, liberado, metodo, erro, origem, foto_evento, dispositivo_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(utc, uid, existe ? responsavelId : null, liberado ? 1 : 0, metodo ?? null, erro ?? null, origem, fotoEvento, dispositivoId);
   const novo = r.changes > 0;
   if (!novo) return { novo: false, exibido: false };
 
@@ -115,7 +118,8 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   const idadeSeg = Date.now() / 1000 - utc;
   const recente = idadeSeg < config.painel.janelaFilaMinutos * 60;
 
-  if (liberado && existe && recente) {
+  // Só responsáveis entram na fila; funcionários ficam apenas no histórico de acessos.
+  if (liberado && existe && recente && pessoa.tipo === 'responsavel') {
     const quando = idadeSeg > 0 && idadeSeg < 86400 ? new Date(utc * 1000) : new Date();
     const f = adicionarNaFila(responsavelId, Number(r.lastInsertRowid), quando);
     if (f.novo) transmitir('chegada', { filaId: f.id, metodoFace: METODO_FACE.has(metodo) });

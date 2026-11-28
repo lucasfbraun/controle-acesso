@@ -123,7 +123,8 @@ export class LeitorIntelbras extends EventEmitter {
   }
 
   // ---- Usuários e faces --------------------------------------------------
-  usuarioPayload({ userId, nome }) {
+  /** inativo: mantém o usuário e a face no leitor, mas com validade vencida (o leitor nega o acesso). */
+  usuarioPayload({ userId, nome, inativo = false }) {
     return {
       UserID: String(userId),
       UserName: nome.slice(0, 32),
@@ -131,8 +132,8 @@ export class LeitorIntelbras extends EventEmitter {
       Authority: 2,
       Doors: [0],
       TimeSections: [255],
-      ValidFrom: '2020-01-01 00:00:00',
-      ValidTo: '2037-12-31 23:59:59',
+      ValidFrom: inativo ? '2000-01-01 00:00:00' : '2020-01-01 00:00:00',
+      ValidTo: inativo ? '2000-01-02 00:00:00' : '2037-12-31 23:59:59',
     };
   }
 

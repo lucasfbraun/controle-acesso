@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licenciamento</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/tema.css">
+<link rel="stylesheet" href="/identidade.css" id="css-identidade">
+<script src="/icones.js"></script>
+<style>
+  header { border-bottom: 1px solid var(--hairline); }
+  .topo { max-width: 1000px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-md); }
+  .topo h1 { margin: 0; font-size: 18px; font-weight: 500; }
+  .topo .usuario { margin-left: auto; display: flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--ink-muted); }
+  main { max-width: 1000px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(--s-md); display: grid; gap: var(--s-xl); }
+  h2 { margin: 0 0 var(--s-md); font-size: 24px; font-weight: 500; letter-spacing: -0.4px; }
+  form.gerar { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: var(--s-md); align-items: end; }
+  form.gerar label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  .atalhos { display: flex; gap: var(--s-xxs); flex-wrap: wrap; margin-top: 6px; }
+  .atalhos .btn { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  .acoes-form { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--s-xs); align-items: center; }
+  .erro-txt { color: var(--erro); font-size: 14px; margin-right: auto; }
+  .token { display: flex; gap: var(--s-sm); align-items: center; padding: var(--s-sm) 0; border-bottom: 1px solid var(--hairline-soft); }
+  .token code { flex: 1; min-width: 0; font-family: var(--fonte-mono); font-size: 13px; word-break: break-all; background: var(--canvas); padding: 8px 10px; border-radius: var(--r-md); }
+  .tabela { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); overflow: hidden; font-size: 14px; }
+  .tabela th, .tabela td { text-align: left; padding: var(--s-sm) var(--s-md); border-bottom: 1px solid var(--hairline-soft); }
+  .tabela th { font-size: 13px; color: var(--ink-muted); font-weight: 500; }
+  .tabela tr:last-child td { border-bottom: 0; }
+  .aviso { font-size: 13px; color: var(--ink-muted); }
+  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translateX(-50%); background: var(--inverse-canvas); color: var(--inverse-ink); padding: var(--s-sm) var(--s-lg); border-radius: var(--r-md); opacity: 0; transition: .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media (max-width: 760px) { form.gerar { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="tela-login" class="tela-login" hidden>
+  <form class="cartao login-cartao" id="form-login">
+    <div class="login-logo"><span class="nome-escola">Licenciamento</span></div>
+    <p class="login-msg">Acesso restrito ao fornecedor para gerar tokens de licença de dispositivos.</p>
+    <label>Usuário<input class="campo" id="login-usuario" autocomplete="username" required></label>
+    <label>Senha<input class="campo" type="password" id="login-senha" autocomplete="current-password" required></label>
+    <div class="erro-txt" id="login-erro"></div>
+    <button class="btn btn-primario">Entrar</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header><div class="topo"><h1>Licenciamento de dispositivos</h1>
+    <div class="usuario"></div></div></header>
+  <main>
+    <section class="cartao">
+      <h2>Gerar tokens</h2>
+      <form class="gerar" id="form-gerar">
+        <label>Cliente / escola <span class="dica" style="font-weight:400;color:var(--ink-muted)">opcional, fica gravado no token</span>
+          <input class="campo" name="cliente" maxlength="60" placeholder="Ex.: Colégio Sol - unidade centro"></label>
+        <label>Quantidade<input class="campo" name="quantidade" type="number" min="1" max="100" value="1" required></label>
+        <label>Vencimento<input class="campo" name="vencimento" type="date" required>
+          <div class="atalhos"><button type="button" class="btn btn-terciario" data-meses="6">+6 meses</button>
+            <button type="button" class="btn btn-terciario" data-meses="12">+1 ano</button>
+            <button type="button" class="btn btn-terciario" data-meses="24">+2 anos</button></div></label>
+        <div class="acoes-form"><span class="erro-txt" id="gerar-erro"></span><button class="btn btn-primario">Gerar</button></div>
+      </form>
+      <div id="gerados"></div>
+      <p class="aviso">Cada token libera 1 dispositivo até o vencimento e só pode ser inserido uma vez. Envie ao cliente para inserir em Admin → Dispositivos → Inserir token.</p>
+    </section>
+
+    <section>
+      <h2>Tokens gerados nesta instalação</h2>
+      <table class="tabela" id="historico"></table>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtD = (s) => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
+  const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2500); };
+
+  async function api(metodo, url, corpo) {
+    const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && url !== '/api/login') { mostrarLogin(); throw new Error('Sessão expirada'); }
+    if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+    return j;
+  }
+
+  async function copiar(texto) {
+    try { await navigator.clipboard.writeText(texto); }
+    catch { const ta = Object.assign(document.createElement('textarea'), { value: texto }); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    toast('Copiado');
+  }
+
+  function mostrarLogin(msg = '') {
+    $('#app').hidden = true; $('#tela-login').hidden = false; $('#login-erro').textContent = msg;
+    setTimeout(() => $('#login-usuario').focus(), 50);
+  }
+
+  async function historico() {
+    const lista = await api('GET', '/api/licenciador/tokens');
+    $('#historico').innerHTML = `<tr><th>Token</th><th>Cliente</th><th>Vencimento</th><th>Gerado em</th><th></th></tr>`
+      + (lista.map((t) => `<tr><td><code>${esc(t.id)}</code>${t.utilizado_aqui ? ' <span class="selo">inserido nesta instalação</span>' : ''}</td>
+          <td>${esc(t.cliente || '—')}</td><td>${fmtD(t.vencimento)}</td><td class="sub">${esc(t.gerado_em)}</td>
+          <td style="text-align:right"><button class="btn btn-secundario" data-copiar="${esc(t.token)}">Copiar</button></td></tr>`).join('')
+      || '<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:24px">Nenhum token gerado ainda.</td></tr>');
+  }
+
+  async function iniciar() {
+    const r = await fetch('/api/eu');
+    if (r.status === 401) return mostrarLogin();
+    const eu = await r.json();
+    if (!eu.permissoes.includes('licencas.gerar')) return mostrarLogin('Este usuário não tem acesso ao licenciamento.');
+    $('#tela-login').hidden = true; $('#app').hidden = false;
+    $('.topo .usuario').innerHTML = `${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
+    $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); mostrarLogin(); };
+    const f = $('#form-gerar');
+    if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
+    f.vencimento.min = new Date().toLocaleDateString('sv-SE');
+    await historico();
+  }
+
+  $('#form-login').onsubmit = async (e) => {
+    e.preventDefault(); $('#login-erro').textContent = '';
+    try { await api('POST', '/api/login', { login: $('#login-usuario').value, senha: $('#login-senha').value }); $('#login-senha').value = ''; iniciar(); }
+    catch (err) { $('#login-erro').textContent = err.message; }
+  };
+
+  document.querySelectorAll('[data-meses]').forEach((b) => b.onclick = () => {
+    const d = new Date(); d.setMonth(d.getMonth() + Number(b.dataset.meses)); $('#form-gerar').vencimento.value = d.toLocaleDateString('sv-SE');
+  });
+
+  $('#form-gerar').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#gerar-erro').textContent = '';
+    try {
+      const tokens = await api('POST', '/api/licenciador/tokens', { cliente: f.cliente.value, quantidade: Number(f.quantidade.value), vencimento: f.vencimento.value });
+      $('#gerados').innerHTML = `<h3 class="t-card-title" style="margin:var(--s-lg) 0 var(--s-xs)">${tokens.length} token(s) gerado(s), válidos até ${fmtD(tokens[0].vencimento)}</h3>`
+        + tokens.map((t) => `<div class="token"><code>${esc(t.token)}</code><button class="btn btn-secundario" data-copiar="${esc(t.token)}">Copiar</button></div>`).join('')
+        + (tokens.length > 1 ? `<div style="display:flex;justify-content:flex-end;margin-top:var(--s-sm)"><button class="btn btn-primario" data-copiar="${esc(tokens.map((t) => t.token).join('\n'))}">Copiar todos</button></div>` : '');
+      historico();
+    } catch (err) { $('#gerar-erro').textContent = err.message; }
+  };
+
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-copiar]'); if (b) copiar(b.dataset.copiar); });
+  iniciar();
+})();
+</script>
+</body>
+</html>

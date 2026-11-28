@@ -9,7 +9,13 @@
 <script src="/icones.js"></script>
 <style>
   header { position: sticky; top: 0; z-index: 5; background: var(--canvas); border-bottom: 1px solid var(--hairline); }
-  .topo { max-width: 1200px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-lg); flex-wrap: wrap; }
+  .topo { max-width: 1280px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-md); }
+  .topo .marca { flex: none; }
+  nav { flex-wrap: nowrap !important; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { white-space: nowrap; flex: none; }
+  #status { flex: none; }
+  @media (max-width: 760px) { .topo { flex-wrap: wrap; padding-top: var(--s-xs); padding-bottom: var(--s-xs); } nav { order: 3; width: 100%; } }
   .topo .marca img { height: 36px; }
   .topo .marca .nome-escola { font-size: 18px; }
   nav { display: flex; gap: var(--s-xxs); flex-wrap: wrap; background: var(--surface-2); padding: var(--s-xxs); border-radius: var(--r-pill); }
@@ -118,10 +124,11 @@
       <div class="marca" data-marca></div>
       <nav id="abas">
         <button data-aba="responsaveis" data-perm="cadastros">Responsáveis</button>
+        <button data-aba="funcionarios" data-perm="cadastros">Funcionários</button>
         <button data-aba="alunos" data-perm="cadastros">Alunos</button>
         <button data-aba="turmas" data-perm="cadastros">Turmas</button>
         <button data-aba="eventos" data-perm="historico">Histórico</button>
-        <button data-aba="leitor" data-perm="leitor">Leitor</button>
+        <button data-aba="leitor" data-perm="dispositivos|leitor">Dispositivos</button>
         <button data-aba="identidade" data-perm="identidade">Identidade visual</button>
         <button data-aba="usuarios" data-perm="usuarios">Usuários</button>
       </nav>
@@ -139,19 +146,20 @@
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let eu = null; // usuário logado { nome, login, perfil, permissoes }
-  const pode = (perm) => !!eu && eu.permissoes.includes(perm);
-  let dados = { turmas: [], alunos: [], responsaveis: [] };
+  const pode = (perm) => !!eu && String(perm).split('|').some((p) => eu.permissoes.includes(p));
+  let dados = { turmas: [], alunos: [], responsaveis: [], funcionarios: [], dispositivos: [] };
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { resp: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  const filtros = { resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
   let historicoAtual = { ret: [], ev: [] };
   let dadosUsuarios = { usuarios: [], perfis: [] };
+  let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
   let permissoesDisp = {};
   const ROTULO_PERM = { 'painel.ver': 'Ver fila', 'painel.entregar': 'Confirmar entrega', cadastros: 'Cadastros', historico: 'Histórico',
     leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários' };
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
-  const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca }).toString();
+  const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '' }).toString();
 
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
   function filtrarTabela(id) {
@@ -169,7 +177,7 @@
 
   // -------- Exportação --------
   async function baixarExcel(tipo) {
-    const extra = tipo === 'retiradas' ? `&status=${filtros.status}` : `&resultado=${filtros.resultado}`;
+    const extra = tipo === 'retiradas' ? `&status=${filtros.status}` : `&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
     const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
@@ -191,16 +199,17 @@
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
       resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div></div>`;
-      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Situação', 'Entregue por', 'Espera', 'Observação'];
-      linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—',
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Observação'];
+      linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
         f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`, f.observacao || '']);
     } else {
       titulo = 'Relatório de acessos no leitor facial';
-      cab = ['Data', 'Hora', 'Pessoa', 'Resultado', 'Origem'];
-      linhas = historicoAtual.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'),
-        e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.origem]);
+      cab = ['Data', 'Hora', 'Pessoa', 'Tipo', 'Resultado', 'Leitor'];
+      linhas = historicoAtual.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'), { responsavel: 'Responsável', funcionario: 'Funcionário' }[e.tipo_pessoa] || '—',
+        e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
     }
-    const filtrosTxt = [filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+    const nomeLeitorFiltro = filtros.dispositivo ? (dados.dispositivos.find((d) => String(d.id) === String(filtros.dispositivo))?.nome || '') : '';
+    const filtrosTxt = [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`, tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
       @page { size: A4 ${tipo === 'retiradas' ? 'landscape' : 'portrait'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
@@ -343,15 +352,16 @@
   // -------- Dados --------
   async function carregar() {
     if (!pode('cadastros')) return;
-    const [turmas, alunos, responsaveis] = await Promise.all([api('GET', '/api/turmas'), api('GET', '/api/alunos'), api('GET', '/api/responsaveis')]);
-    dados = { turmas, alunos, responsaveis };
+    const [turmas, alunos, responsaveis, funcionarios, disp] = await Promise.all([api('GET', '/api/turmas'), api('GET', '/api/alunos'),
+      api('GET', '/api/responsaveis'), api('GET', '/api/funcionarios'), api('GET', '/api/dispositivos')]);
+    dados = { turmas, alunos, responsaveis, funcionarios, dispositivos: disp.dispositivos };
   }
 
   async function status() {
     try {
       const s = await fetch('/api/status').then((r) => r.json());
       const l = s.leitor;
-      $('#status').innerHTML = `<span><span class="ponto ${l.conectado ? 'ok' : ''}"></span>Leitor ${l.habilitado ? (l.conectado ? 'conectado' : 'offline') : 'desabilitado'}</span>
+      $('#status').innerHTML = `<span title="${esc(l.dispositivos.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join('\n'))}"><span class="ponto ${l.ativos && l.conectados === l.ativos ? 'ok' : ''}"></span>${l.total ? `Leitores ${l.conectados}/${l.ativos}` : 'Nenhum leitor'}</span>
         <span class="extra">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
         <span class="extra">${s.paineis} painel(is)</span>
         <button class="btn btn-terciario" data-acao="minha-conta" title="Minha conta: ${esc(eu?.nome || '')}">${icone('usuario')} <span class="nome-usuario">${esc(eu?.nome || '')}</span></button>
@@ -361,6 +371,10 @@
 
   const foto = (arq) => arq ? `<img class="mini" src="/fotos/${encodeURIComponent(arq)}" alt="" onerror="this.outerHTML='<span class=&quot;mini&quot;></span>'">` : '<span class="mini"></span>';
   const syncTag = (r) => ({ ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
+  const acessoTxt = (p) => !p.dispositivos ? '<span class="sub">Todos</span>'
+    : p.dispositivos.map((id) => dados.dispositivos.find((d) => d.id === id)?.nome).filter(Boolean).map((n) => `<span class="selo">${esc(n)}</span>`).join(' ') || '<span class="sub">Nenhum</span>';
+  const botaoAtivo = (p, rota) => `<button class="btn btn-secundario" data-acao="alternar-ativo" data-rota="${rota}" data-id="${p.id}" data-ativo="${p.ativo ? 0 : 1}"
+    title="${p.ativo ? 'Inativar: o leitor passa a negar o acesso' : 'Reativar o acesso no leitor'}">${p.ativo ? 'Inativar' : 'Ativar'}</button>`;
   const vazio = (n, msg) => `<tr><td colspan="${n}" class="vazio-td">${msg}</td></tr>`;
 
   // -------- Telas --------
@@ -370,15 +384,31 @@
       const lista = dados.responsaveis;
       return `<div class="barra"><h2>Responsáveis</h2><input class="campo" type="search" data-busca="tab-resp" placeholder="Buscar responsável ou aluno" value="${esc(filtros.resp)}">
         <button class="btn btn-primario" data-acao="novo-resp">Novo responsável</button></div>
-        <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th>Leitor</th><th></th></tr>
-        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.map((id) => aluno(id)?.nome)].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo">Inativo</span>'}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+        <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.map((id) => aluno(id)?.nome)].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td class="esconde-m">${esc(r.parentesco || '')}</td>
           <td>${r.alunos.map((id) => { const a = aluno(id); return a ? `<span class="selo">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="sub">Nenhum</span>'}</td>
+          <td class="esconde-m">${acessoTxt(r)}</td>
           <td>${syncTag(r)}</td>
           <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="simular" data-id="${r.id}" title="Simular reconhecimento no painel" aria-label="Testar">${icone('testar')}</button>
             <button class="btn btn-secundario btn-icone" data-acao="sync" data-id="${r.id}" title="Reenviar ao leitor" aria-label="Reenviar">${icone('sincronizar')}</button>
-            <button class="btn btn-secundario" data-acao="edit-resp" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum responsável cadastrado.')}
-        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum responsável encontrado.</td></tr>
+            ${botaoAtivo(r, 'responsaveis')}
+            <button class="btn btn-secundario" data-acao="edit-resp" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(7, 'Nenhum responsável cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum responsável encontrado.</td></tr>
+        </table>`;
+    },
+    funcionarios() {
+      return `<div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
+        <button class="btn btn-primario" data-acao="novo-func">Novo funcionário</button></div>
+        <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
+        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
+          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+          <td>${esc(r.cargo || '—')}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
+          <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
+            ${botaoAtivo(r, 'funcionarios')}
+            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum funcionário cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
         </table>`;
     },
     alunos() {
@@ -410,8 +440,9 @@
       const qs = queryHistorico();
       const [ret, ev] = await Promise.all([
         api('GET', `/api/retiradas?${qs}&status=${filtros.status}`),
-        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&limite=2000`),
+        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=2000`),
       ]);
+      const leitores = (await api('GET', '/api/dispositivos')).dispositivos;
       historicoAtual = { ret, ev };
       const entregues = ret.filter((f) => f.status === 'entregue');
       const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
@@ -425,7 +456,9 @@
             <button type="button" class="btn btn-terciario" data-periodo="hoje">Hoje</button>
             <button type="button" class="btn btn-terciario" data-periodo="7">7 dias</button>
             <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
-          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno ou observação" value="${esc(filtros.busca)}"></label>
+          <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
+            ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Pessoa, aluno, cargo ou observação" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
         </form>
 
@@ -442,42 +475,85 @@
             <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
           </div>
-          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
+          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
             <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
             <td>${esc(f.alunos || '—')}</td>
+            <td class="esconde-m">${esc(f.dispositivo || '—')}</td>
             <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
             <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
             <td class="esconde-m">${f.espera_min ?? ''} min</td>
-            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 8 : 7, 'Nenhuma retirada no período.')}
+            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 9 : 8, 'Nenhuma retirada no período.')}
           </table>
         </div>
 
         <div class="secao">
           <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Acessos no leitor</h3>
+            <select class="campo" id="f-tipo" style="max-width:190px"><option value="">Responsáveis e funcionários</option>
+              <option value="responsavel" ${filtros.tipo === 'responsavel' ? 'selected' : ''}>Só responsáveis</option>
+              <option value="funcionario" ${filtros.tipo === 'funcionario' ? 'selected' : ''}>Só funcionários</option>
+              <option value="nao_identificado" ${filtros.tipo === 'nao_identificado' ? 'selected' : ''}>Não identificados</option></select>
             <select class="campo" id="f-resultado" style="max-width:170px"><option value="">Todos</option>
               <option value="liberado" ${filtros.resultado === 'liberado' ? 'selected' : ''}>Liberados</option>
               <option value="negado" ${filtros.resultado === 'negado' ? 'selected' : ''}>Negados</option></select>
             <button class="btn btn-secundario" data-exportar="acessos" data-formato="xlsx">${icone('planilha')} Excel</button>
             <button class="btn btn-secundario" data-exportar="acessos" data-formato="pdf">${icone('documento')} PDF</button>
-            <button class="btn btn-terciario" data-acao="recuperar">Buscar no leitor</button></div>
-          <table class="tabela"><tr><th>Data/hora</th><th>Pessoa</th><th>Resultado</th><th class="esconde-m">Origem</th></tr>
-          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'))}</td>
+            ${pode('leitor') ? '<button class="btn btn-terciario" data-acao="recuperar">Buscar nos dispositivos</button>' : ''}</div>
+          <table class="tabela"><tr><th>Data/hora</th><th>Pessoa</th><th>Tipo</th><th>Resultado</th><th class="esconde-m">Leitor</th></tr>
+          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'))}${e.cargo ? `<div class="sub">${esc(e.cargo)}</div>` : ''}</td>
+            <td>${e.tipo_pessoa === 'funcionario' ? '<span class="selo">Funcionário</span>' : e.tipo_pessoa === 'responsavel' ? '<span class="selo">Responsável</span>' : '<span class="sub">—</span>'}</td>
             <td>${e.liberado ? '<span class="selo selo-ok">Liberado</span>' : `<span class="selo selo-erro">Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
-            <td class="esconde-m">${esc(e.origem)}</td></tr>`).join('') || vazio(4, 'Nenhum acesso no período.')}
+            <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(5, 'Nenhum acesso no período.')}
           </table>
           ${ev.length >= 2000 ? '<p class="dica">Mostrando os 2000 mais recentes. Use a exportação para o período completo.</p>' : ''}
         </div>`;
     },
     async leitor() {
-      const s = (await fetch('/api/status').then((r) => r.json())).leitor;
-      return `<div class="barra"><h2>Leitor facial</h2><button class="btn btn-secundario" data-acao="hora">Acertar relógio</button><button class="btn btn-secundario" data-acao="recuperar">Recuperar eventos</button></div>
-        <div class="cards">
-          <div class="cartao"><div class="t-eyebrow">Conexão</div><div class="valor"><span class="ponto ${s.conectado ? 'ok' : ''}"></span>${s.habilitado ? (s.conectado ? 'Conectado' : 'Desconectado') : 'Desabilitado'}</div><div class="sub">${esc(s.erro || '')}</div></div>
-          <div class="cartao"><div class="t-eyebrow">Endereço</div><div class="valor">${esc(s.ip)}</div><div class="sub">Modo ${esc(s.modo)}</div></div>
-          <div class="cartao"><div class="t-eyebrow">Modelo</div><div class="valor">${esc(s.info?.modelo || '—')}</div><div class="sub">${esc(s.info?.firmware || '')}</div></div>
-          <div class="cartao"><div class="t-eyebrow">Último contato</div><div class="valor">${s.ultimoContato ? new Date(s.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</div></div>
-        </div>`;
+      const gerencia = pode('dispositivos');
+      const [{ dispositivos, licencas: res }, lic, modelos] = await Promise.all([
+        api('GET', '/api/dispositivos'),
+        gerencia ? api('GET', '/api/licencas') : Promise.resolve({ licencas: [] }),
+        gerencia ? api('GET', '/api/modelos') : Promise.resolve([]),
+      ]);
+      dadosDispositivos = { dispositivos, modelos, resumo: res };
+      const fmtD = (s) => s ? s.split('-').reverse().join('/') : '—';
+      const diasAte = (s) => Math.ceil((new Date(s + 'T23:59:59') - new Date()) / 86400000);
+      const SIT = { conectado: '<span class="selo selo-ok">Conectado</span>', desconectado: '<span class="selo selo-erro">Desconectado</span>',
+        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença vencida</span>' };
+      const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', vencida: '<span class="selo selo-erro">Vencida</span>' };
+      const venc = res.proximoVencimento ? diasAte(res.proximoVencimento) : null;
+      return `<div class="barra"><h2>Dispositivos</h2>
+          ${gerencia ? `<button class="btn btn-secundario" data-acao="inserir-token">Inserir token</button>
+          <button class="btn btn-primario" data-acao="novo-dispositivo" ${res.disponiveis ? '' : 'disabled title="Sem licenças disponíveis. Insira um token."'}>Novo dispositivo</button>` : ''}</div>
+        <div class="resumo">
+          <div class="cartao"><div class="t-eyebrow">Licenças liberadas</div><div class="num">${res.total}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Em uso</div><div class="num">${res.emUso}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Disponíveis</div><div class="num" style="${res.disponiveis ? '' : 'color:var(--ink-subtle)'}">${res.disponiveis}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Próximo vencimento</div><div class="num" style="font-size:22px">${fmtD(res.proximoVencimento)}</div>
+            ${venc !== null ? `<div class="sub" style="${venc <= 30 ? 'color:var(--alerta)' : ''}">${venc === 0 ? 'vence hoje' : `em ${venc} dia(s)`}</div>` : ''}</div>
+        </div>
+        ${res.vencidas ? `<p class="dica" style="color:var(--erro);margin:0 0 var(--s-md)">${res.vencidas} licença(s) vencida(s). Dispositivos com licença vencida param de enviar reconhecimentos para a fila.</p>` : ''}
+        <table class="tabela"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th><th class="esconde-m">Licença até</th><th class="esconde-m">Último contato</th><th></th></tr>
+        ${dispositivos.map((d) => `<tr><td><div class="nome-linha">${esc(d.nome)}</div><div class="sub">${esc(d.local || '')}${d.serial ? ` · S/N ${esc(d.serial)}` : ''}</div></td>
+          <td>${esc(d.modelo)}<div class="sub">${esc(d.firmware || '')}</div></td>
+          <td class="esconde-m">${esc(d.ip)}${d.porta !== 80 ? ':' + d.porta : ''}</td>
+          <td>${SIT[d.situacao] || ''}${d.erro && d.situacao === 'desconectado' ? `<div class="sub" title="${esc(d.erro)}">${esc(d.erro.slice(0, 40))}</div>` : ''}</td>
+          <td class="esconde-m">${d.licenca ? fmtD(d.licenca.vencimento) : '—'}</td>
+          <td class="esconde-m sub">${d.ultimoContato ? new Date(d.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</td>
+          <td class="acoes">
+            ${d.situacao === 'licenca_vencida' && gerencia ? `<button class="btn btn-primario" data-acao="renovar" data-id="${d.id}" ${res.disponiveis ? '' : 'disabled title="Insira um token novo"'}>Renovar licença</button>` : ''}
+            ${pode('leitor') && d.conectado ? `<button class="btn btn-secundario btn-icone" data-acao="hora" data-id="${d.id}" title="Acertar relógio" aria-label="Acertar relógio">${icone('relogio')}</button>
+              <button class="btn btn-secundario btn-icone" data-acao="recuperar" data-id="${d.id}" title="Buscar acessos no dispositivo" aria-label="Recuperar eventos">${icone('sincronizar')}</button>` : ''}
+            ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
+          || vazio(7, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}
+        </table>
+        ${gerencia ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Licenças</h3></div>
+        <table class="tabela"><tr><th>Licença</th><th>Vencimento</th><th>Situação</th><th>Dispositivo</th><th class="esconde-m">Inserida em</th><th></th></tr>
+        ${lic.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}</td><td>${fmtD(l.vencimento)}</td>
+          <td>${SITL[l.situacao]}</td><td>${esc(l.dispositivo || '—')}</td><td class="esconde-m sub">${esc(l.inserido_em)}</td>
+          <td class="acoes">${l.situacao !== 'em_uso' ? `<button class="btn btn-perigo" data-acao="remover-licenca" data-id="${esc(l.id)}">Remover</button>` : ''}</td></tr>`).join('')
+          || vazio(6, 'Nenhum token inserido. Solicite tokens de licença ao fornecedor.')}
+        </table></div>` : ''}`;
     },
     async usuarios() {
       const [usuarios, perfis] = await Promise.all([api('GET', '/api/usuarios'), api('GET', '/api/perfis')]);
@@ -652,7 +728,7 @@
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
     if (aba === 'identidade') montarIdentidade();
     // Buscas instantâneas (responsáveis, alunos, turmas)
-    const chave = { 'tab-resp': 'resp', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
+    const chave = { 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
     document.querySelectorAll('[data-busca]').forEach((inp) => {
       const id = inp.dataset.busca;
       inp.oninput = () => { filtros[chave[id]] = inp.value; filtrarTabela(id); };
@@ -664,15 +740,17 @@
     // Histórico: período, atalhos, situação/resultado
     const ff = $('#form-filtros');
     if (ff) {
-      ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); render(); };
+      ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; render(); };
+      ff.dispositivo.onchange = () => ff.requestSubmit();
       ff.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
         const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
         filtros.fim = iso(hoje);
         filtros.inicio = b.dataset.periodo === 'hoje' ? iso(hoje)
           : b.dataset.periodo === '7' ? iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6))
           : iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
-        filtros.busca = ff.busca.value.trim(); render();
+        filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; render();
       });
+      $('#f-tipo').onchange = (e) => { filtros.tipo = e.target.value; render(); };
       $('#f-status').onchange = (e) => { filtros.status = e.target.value; render(); };
       $('#f-resultado').onchange = (e) => { filtros.resultado = e.target.value; render(); };
     }
@@ -719,7 +797,49 @@
         return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 95 * 1024 }) }; });
   }
 
-  function formResp(r = { alunos: [], ativo: 1 }) {
+  /** Bloco "Dispositivos com acesso" para responsáveis e funcionários. */
+  function blocoDispositivos(p) {
+    const todos = !p.dispositivos;
+    return `<div class="l">Dispositivos com acesso
+      <div class="lista-alunos" style="max-height:none">
+        <label><input type="radio" name="acesso" value="todos" ${todos ? 'checked' : ''}> Todos os dispositivos <span class="dica">inclui os que forem cadastrados depois</span></label>
+        <label><input type="radio" name="acesso" value="selecionar" ${todos ? '' : 'checked'}> Somente os selecionados</label>
+        <div id="lista-disp" style="padding-left:24px" ${todos ? 'hidden' : ''}>
+          ${dados.dispositivos.map((d) => `<label><input type="checkbox" name="disp" value="${d.id}" ${p.dispositivos?.includes(d.id) ? 'checked' : ''}> ${esc(d.nome)} <span class="dica">${esc(d.local || d.modelo)}</span></label>`).join('')
+            || '<span class="dica">Nenhum dispositivo cadastrado.</span>'}
+        </div></div></div>`;
+  }
+  const lerDispositivosForm = (f) => f.querySelector('[name=acesso]:checked')?.value === 'selecionar'
+    ? [...f.querySelectorAll('[name=disp]:checked')].map((i) => Number(i.value)) : null;
+  const ligarDispositivosForm = (f) => f.querySelectorAll('[name=acesso]').forEach((r) => r.onchange = () => { $('#lista-disp', f).hidden = r.value !== 'selecionar' || !r.checked; });
+  const campoAtivo = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo
+    <span class="dica">Inativo continua cadastrado no leitor, mas o acesso é negado</span></label>`;
+
+  function formFunc(r = { ativo: 1, dispositivos: null }) {
+    abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
+      <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
+      <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" value="${esc(r.cargo || '')}" placeholder="Professor(a), portaria, limpeza"></label></div>
+      <datalist id="cargos"><option>Professor(a)<option>Coordenação<option>Direção<option>Secretaria<option>Portaria<option>Limpeza<option>Cozinha<option>Manutenção</datalist>
+      <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
+      <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      <div class="l">Foto do rosto <span class="dica">Enviada aos leitores</span><div id="f-foto"></div></div>
+      ${blocoDispositivos(r)}
+      ${campoAtivo(r)}`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+          ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f) };
+        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
+        r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
+        toast('Funcionário salvo. Enviando aos leitores.');
+      },
+      (f) => {
+        if (r.id) botaoExcluir(f, 'Excluir funcionário? Ele também será removido dos leitores.', `/api/funcionarios/${r.id}`);
+        ligarDispositivosForm(f);
+        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos ou boné. Padrão 3x4. Comprimida para até 100 KB.' }) };
+      });
+  }
+
+  function formResp(r = { alunos: [], ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} responsável</h3>
       <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <label class="l">Parentesco<input class="campo" name="parentesco" list="parentescos" value="${esc(r.parentesco || '')}" placeholder="Mãe, pai, avó, motorista"></label></div>
@@ -734,15 +854,17 @@
           .map((a) => `<label data-txt="${esc([a.nome, a.turma].join(' ').toLowerCase())}"><input type="checkbox" name="alunos" value="${a.id}" ${r.alunos.includes(a.id) ? 'checked' : ''}>${esc(a.nome)} <span class="dica">${esc(a.turma || '')}</span></label>`).join('')
           || '<span class="dica">Cadastre alunos primeiro.</span>'}
           <span class="dica" id="alunos-nenhum" hidden>Nenhum aluno encontrado.</span></div></div>
-      ${r.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${r.ativo ? 'checked' : ''}> Ativo <span class="dica">Desmarque para bloquear no leitor</span></label>` : ''}`,
+      ${blocoDispositivos(r)}
+      ${campoAtivo(r)}`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
-          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo ? f.ativo.checked : true };
+          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f) };
         if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
         toast('Responsável salvo. Enviando ao leitor.');
       },
       (f) => { if (r.id) botaoExcluir(f, 'Excluir responsável? Ele também será removido do leitor.', `/api/responsaveis/${r.id}`);
+        ligarDispositivosForm(f);
         // Pesquisa na lista de alunos do vínculo (marcados aparecem primeiro)
         const busca = $('#busca-alunos', f);
         const contar = () => { const n = f.querySelectorAll('[name=alunos]:checked').length; const m = $('#marcados', f); if (m) m.textContent = n ? `${n} aluno(s) selecionado(s)` : 'Nenhum aluno selecionado'; };
@@ -793,6 +915,55 @@
       (f) => { if (p.id) botaoExcluir(f, `Excluir o perfil ${p.nome}?`, `/api/perfis/${p.id}`); });
   }
 
+  function formToken() {
+    abrirDialogo(`<h3>Inserir token de licença</h3>
+      <p class="muted" style="margin:0;font-size:14px">Cada token libera 1 dispositivo até a data de vencimento definida pelo fornecedor. Um token só pode ser usado uma vez.</p>
+      <label class="l">Token<textarea class="campo" name="token" rows="3" required placeholder="CA1-..." style="font-family:var(--fonte-mono);font-size:13px;resize:vertical"></textarea></label>`,
+      async (f) => {
+        const l = await api('POST', '/api/licencas', { token: f.token.value });
+        toast(`Licença liberada até ${l.vencimento.split('-').reverse().join('/')}`);
+      });
+    $('#f-salvar').textContent = 'Inserir';
+  }
+
+  function formDispositivo(d = { porta: 80, usuario: 'admin', ativo: 1 }) {
+    const modelos = dadosDispositivos.modelos;
+    abrirDialogo(`<h3>${d.id ? 'Editar' : 'Novo'} dispositivo</h3>
+      ${d.id ? '' : `<p class="muted" style="margin:0;font-size:14px">Ao salvar, 1 licença será utilizada (${dadosDispositivos.resumo.disponiveis} disponível(is)).</p>`}
+      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(d.nome || '')}" placeholder="Ex.: Portaria principal"></label>
+      <label class="l">Local <span class="dica">opcional</span><input class="campo" name="local" value="${esc(d.local || '')}" placeholder="Ex.: Entrada da Rua A"></label></div>
+      <label class="l">Modelo <span class="dica">somente modelos homologados</span><select class="campo" name="modelo" required><option value="">Selecione o modelo</option>
+        ${modelos.map((m) => `<option ${d.modelo === m.modelo ? 'selected' : ''} value="${esc(m.modelo)}">${esc(m.modelo)}${m.validadoEmCampo ? ' (validado em campo)' : ''}</option>`).join('')}</select></label>
+      <div class="linha"><label class="l">Endereço IP<input class="campo" name="ip" required value="${esc(d.ip || '')}" placeholder="192.168.1.201" inputmode="decimal"></label>
+      <label class="l">Porta HTTP<input class="campo" name="porta" type="number" min="1" max="65535" required value="${d.porta || 80}"></label></div>
+      <div class="linha"><label class="l">Usuário do dispositivo<input class="campo" name="usuario" required value="${esc(d.usuario || '')}" autocomplete="off"></label>
+      <label class="l">Senha do dispositivo ${d.id ? '<span class="dica">deixe em branco para manter</span>' : ''}<input class="campo" name="senha" type="password" ${d.id ? '' : 'required'} autocomplete="new-password"></label></div>
+      <div class="cartao" style="padding:var(--s-md);display:flex;gap:var(--s-md);align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-secundario" id="btn-testar">${icone('sincronizar')} Testar conexão</button>
+        <span class="sub" id="teste-res">Confere usuário e senha e lê modelo, número de série e firmware.</span></div>
+      ${d.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${d.ativo ? 'checked' : ''}> Ativo <span class="dica">Desmarque para pausar (a licença continua reservada)</span></label>` : ''}`,
+      async (f) => {
+        const c = { nome: f.nome.value, local: f.local.value, modelo: f.modelo.value, ip: f.ip.value.trim(), porta: Number(f.porta.value),
+          usuario: f.usuario.value, senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
+        d.id ? await api('PUT', `/api/dispositivos/${d.id}`, c) : await api('POST', '/api/dispositivos', c);
+        toast(d.id ? 'Dispositivo atualizado' : 'Dispositivo cadastrado. Enviando responsáveis.');
+      },
+      (f) => {
+        if (d.id) botaoExcluir(f, `Excluir o dispositivo ${d.nome}? A licença volta a ficar disponível para outro dispositivo.`, `/api/dispositivos/${d.id}`);
+        $('#btn-testar', f).onclick = async (e) => {
+          const out = $('#teste-res', f); e.currentTarget.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
+          try {
+            const r = await api('POST', '/api/dispositivos/testar', { id: d.id, ip: f.ip.value.trim(), porta: Number(f.porta.value), usuario: f.usuario.value, senha: f.senha.value || undefined, modelo: f.modelo.value });
+            out.innerHTML = `<b style="color:var(--sucesso)">Conectado:</b> ${esc(r.modelo)} · S/N ${esc(r.serial || '—')} · ${esc(r.firmware)}`
+              + (!r.homologado ? '<br><span style="color:var(--erro)">Este modelo não está na lista de homologados.</span>'
+                : !r.confere ? `<br><span style="color:var(--alerta)">O modelo informado é diferente do equipamento (${esc(r.modelo)}).</span>` : '');
+            if (r.homologado && !f.modelo.value) f.modelo.value = modelos.find((m) => m.modelo.toLowerCase() === r.modelo.toLowerCase())?.modelo || '';
+          } catch (err) { out.innerHTML = `<span style="color:var(--erro)">Falha: ${esc(err.message)}</span>`; }
+          finally { e.currentTarget.disabled = false; }
+        };
+      });
+  }
+
   function formMinhaConta() {
     abrirDialogo(`<h3>Minha conta</h3>
       <div class="cartao" style="padding:var(--s-md)"><div class="nome-linha">${esc(eu.nome)}</div><div class="sub">Login ${esc(eu.login)} · Perfil ${esc(eu.perfil)}</div></div>
@@ -834,9 +1005,28 @@
         case 'novo-resp': return formResp();
         case 'edit-resp': return formResp(dados.responsaveis.find((r) => r.id === id));
         case 'simular': await api('POST', `/api/simular/${id}`); return toast('Enviado para a fila do painel');
-        case 'sync': b.disabled = true; await api('POST', `/api/responsaveis/${id}/sincronizar`); toast('Sincronizado com o leitor'); await carregar(); return render();
-        case 'recuperar': { const r = await api('POST', '/api/leitor/recuperar'); toast(`${r.encontrados} registro(s) no leitor, ${r.novos} novo(s)`); return render(); }
-        case 'hora': { const r = await api('POST', '/api/leitor/hora'); toast(r.ajustado ? 'Relógio do leitor ajustado' : 'Relógio já está correto'); return render(); }
+        case 'sync': b.disabled = true; await api('POST', `/api/${b.dataset.rota || 'responsaveis'}/${id}/sincronizar`); toast('Enviado aos leitores conectados'); await carregar(); return render();
+        case 'alternar-ativo': {
+          const ativar = b.dataset.ativo === '1';
+          if (!ativar && !confirm('Inativar? A pessoa continua cadastrada, mas os leitores passam a negar o acesso.')) return;
+          await api('POST', `/api/${b.dataset.rota}/${id}/ativo`, { ativo: ativar });
+          toast(ativar ? 'Reativado. Atualizando os leitores.' : 'Inativado. Atualizando os leitores.'); await carregar(); return render();
+        }
+        case 'novo-func': return formFunc();
+        case 'edit-func': return formFunc(dados.funcionarios.find((r) => r.id === id));
+        case 'recuperar': {
+          const ids = id ? [id] : (await api('GET', '/api/dispositivos')).dispositivos.filter((d) => d.conectado).map((d) => d.id);
+          if (!ids.length) { toast('Nenhum dispositivo conectado'); return; }
+          let enc = 0, nov = 0;
+          for (const i of ids) { const r = await api('POST', `/api/leitor/${i}/recuperar`); enc += r.encontrados; nov += r.novos; }
+          toast(`${enc} registro(s) lido(s), ${nov} novo(s)`); return render();
+        }
+        case 'hora': { const r = await api('POST', `/api/leitor/${id}/hora`); toast(r.ajustado ? 'Relógio do dispositivo ajustado' : 'Relógio já está correto'); return render(); }
+        case 'inserir-token': return formToken();
+        case 'novo-dispositivo': return formDispositivo();
+        case 'edit-dispositivo': return formDispositivo(dadosDispositivos.dispositivos.find((d) => d.id === id));
+        case 'renovar': await api('POST', `/api/dispositivos/${id}/renovar`); toast('Licença renovada'); return render();
+        case 'remover-licenca': if (confirm('Remover esta licença? O token não poderá ser inserido de novo.')) { await api('DELETE', `/api/licencas/${b.dataset.id}`); toast('Licença removida'); } return render();
       }
     } catch (err) { toast('Erro: ' + err.message); await carregar().catch(() => {}); render(); }
     finally { b.disabled = false; }
@@ -846,7 +1036,7 @@
     eu = await api('GET', '/api/eu');
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
-    const ordem = ['responsaveis', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios'];
+    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios'];
     const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
     if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
     await carregar(); render(); status();
