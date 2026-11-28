@@ -4,13 +4,14 @@ import { join, extname, normalize, basename } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { config, RAIZ, DIR_FOTOS, DIR_EVENTOS } from './config.js';
 import { db } from './db.js';
-import { conectarPainel, processarAcesso, dePush, transmitir, totalPaineis, montarRetirada,
+import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
-import { PERM_LICENCIADOR, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
+import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
+import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
   renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo } from './dispositivos.js';
 
@@ -23,6 +24,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const statusLeitor = () => statusDispositivos();
 aoMudarStatus(() => transmitir('leitor', statusLeitor()));
 iniciarTodos();
+iniciarAgendador();
 
 // ---------------- Utilidades HTTP ----------------
 function enviar(res, status, corpo, tipo = 'application/json; charset=utf-8') {
@@ -264,6 +266,34 @@ rota('POST', '/api/dispositivos/:id/renovar', (req, p) => renovarLicenca(Number(
 rota('GET', '/api/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l) }), { perm: 'dispositivos' });
 rota('POST', '/api/licencas', async (req) => { const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor()); return l; }, { perm: 'dispositivos' });
 rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
+
+// --- Backup (escola: configurar e gerar; licenciador: importar)
+rota('GET', '/api/backup', () => ({ config: obterConfigBackup(), backups: listarBackups() }), { perm: 'backup' });
+rota('PUT', '/api/backup', async (req) => salvarConfigBackup(await lerJson(req)), { perm: 'backup' });
+rota('POST', '/api/backup/agora', () => fazerBackup({ motivo: 'manual' }), { perm: 'backup' });
+rota('POST', '/api/backup/verificar-pasta', async (req) => verificarPasta((await lerJson(req)).pasta), { perm: 'backup' });
+rota('GET', '/api/backup/pastas', (req) => listarPastas(new URL(req.url, 'http://x').searchParams.get('caminho') || ''), { perm: 'backup' });
+rota('GET', '/api/backup/baixar/:arquivo', (req, p, res) => {
+  const caminho = caminhoBackup(decodeURIComponent(p.arquivo));
+  const buf = readFileSync(caminho);
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${basename(caminho)}"`, 'Content-Length': buf.length });
+  res.end(buf);
+  return undefined;
+}, { perm: 'backup' });
+
+/** Importação: arquivo enviado (corpo binário) ou um backup da pasta configurada; senha no cabeçalho X-Senha-Backup (base64). */
+async function rotaImportar(req) {
+  const senha = Buffer.from(String(req.headers['x-senha-backup'] || ''), 'base64').toString('utf8');
+  const arquivo = new URL(req.url, 'http://x').searchParams.get('arquivo');
+  const buf = arquivo ? readFileSync(caminhoBackup(arquivo)) : await lerCorpo(req, 1024 * 1024 * 1024);
+  const r = await importarBackup(buf, senha);
+  garantirLicenciador();
+  iniciarTodos();
+  transmitirFila();
+  return r;
+}
+rota('POST', '/api/licenciador/importar', rotaImportar, { perm: PERM_LICENCIADOR });
+rota('GET', '/api/licenciador/backups', () => ({ pasta: obterConfigBackup().pasta, backups: listarBackups() }), { perm: PERM_LICENCIADOR });
 
 // --- Licenciador (acesso oculto)
 rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req)), { perm: PERM_LICENCIADOR });

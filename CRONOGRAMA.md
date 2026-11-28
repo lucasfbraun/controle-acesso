@@ -23,6 +23,7 @@
 | 4c | Usuários, perfis de acesso e rastreio de quem confirmou a entrega | 28/11 | Concluído |
 | 4d | Dispositivos licenciados (token), vários leitores | 28/11 | Concluído |
 | 4e | Funcionários, inativação e acesso por dispositivo | 28/11 | Concluído (validar negação em campo) |
+| 4f | Backup criptografado agendado e importação pelo licenciador | 28/11 | Concluído |
 | 5 | Resiliência offline (recuperação de eventos, fila de sincronização) | 28/11 – 05/12 | Em andamento |
 | 6 | Testes em campo com o equipamento real | 01/12 – 05/12 | Em andamento |
 | 7 | Segurança, LGPD, backup e instalação como serviço Windows | 08/12 – 12/12 | Pendente |
@@ -134,6 +135,19 @@
 - [x] Relatórios: coluna e filtro por **leitor**; acessos com coluna e filtro por **tipo** (responsáveis, funcionários, ambos, não identificados); Excel/PDF com os filtros aplicados
 - [ ] Teste de campo: confirmar que pessoa inativa é negada pelo leitor ao passar o rosto
 
+### Fase 4f — Backup — concluída
+- [x] Aba Backup no admin: backup automático diário, semanal ou a cada N horas; pasta de destino nesta máquina (com navegador de pastas e verificação de escrita); quantidade a manter
+- [x] "Fazer backup agora", lista dos backups da pasta e download
+- [x] Conteúdo: banco (cópia consistente com `VACUUM INTO`), fotos, logos, fotos de eventos e identidade
+- [x] Criptografia AES-256-GCM; chave protegida por RSA cuja chave privada só abre com a senha de backup
+  - o servidor faz backups automáticos **sem guardar a senha**; o arquivo é ilegível e à prova de adulteração
+  - chaves geradas por `npm run backup:configurar -- <senha>` e guardadas no `config.json` (fora do git)
+- [x] Licenciador: importar banco (arquivo enviado ou backup da pasta) somente com a senha de descriptografia
+- [x] Antes de importar, backup de segurança automático do estado atual; após importar, todas as sessões são encerradas
+- [x] Permissão nova "Backup" (perfis administradores recebem automaticamente)
+- [x] 26 verificações automatizadas (senha errada, arquivo adulterado, restauração de dados e fotos, retenção, permissões)
+- [x] Mensagens de recusa de foto traduzidas a partir da tabela de códigos da Intelbras e exibidas na lista
+
 ### Fase 5 — Resiliência offline — em andamento
 - [x] Tudo roda na rede local: sem internet, sem CDN
 - [x] Fila de sincronização: cadastros feitos com o leitor offline são enviados quando ele volta
@@ -153,7 +167,7 @@
 - [x] Login por usuário/perfil e fotos protegidas por sessão (Fase 4c)
 - [ ] Forçar troca da senha inicial do admin no primeiro acesso
 - [ ] Termo de consentimento (dados biométricos e fotos de menores — LGPD art. 11 e 14)
-- [ ] Rotina de backup do banco e das fotos
+- [x] Rotina de backup do banco e das fotos (Fase 4f)
 - [ ] Instalar como serviço do Windows (inicia junto com o PC)
 - [ ] IP fixo para leitor e servidor; documentação de instalação
 
@@ -168,6 +182,7 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (7) | Licenciador com acesso total; backup criptografado com agendamento e pasta configurável; importação de banco pelo licenciador com senha; mensagens de recusa de foto detalhadas. |
 | 28/11/2026 (6) | Dispositivos licenciados por token (acesso do licenciador), vários leitores, funcionários, inativação no leitor, acesso por dispositivo, filtros por leitor e tipo nos relatórios. Leitor real migrado para o cadastro de dispositivos (licença até 28/11/2027). |
 | 28/11/2026 (5) | Usuários e perfis de acesso com login no admin e no painel; registro de quem confirmou cada entrega; tela de login personalizável. Próximo: cadastro de dispositivos licenciado. |
 | 28/11/2026 (4) | Buscas em Alunos, Turmas, Responsáveis e no vínculo de alunos; Histórico com filtros de período e exportação Excel/PDF. |

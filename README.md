@@ -54,6 +54,19 @@ Sem essa configuração a instalação não valida tokens nem tem acesso de lice
 - **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
 - No Histórico, os acessos podem ser filtrados por responsáveis, funcionários, ambos ou não identificados, e por leitor.
 
+## Backup
+Aba **Backup** do admin: backup automático (diário, semanal ou a cada N horas), pasta de destino nesta máquina, quantos manter, backup imediato e download.
+
+- O arquivo (`.cabk`) contém banco, fotos, logos e identidade, **criptografado** (AES-256-GCM). Só abre com a senha de backup.
+- O servidor não guarda a senha: ele usa uma chave pública; a chave privada vai protegida pela senha dentro de cada backup.
+- **Importar** é exclusivo do licenciador (`/licenciador` → Importar banco de dados), informando a senha. Antes de importar é feito um backup de segurança do estado atual.
+
+Configuração inicial (uma vez por instalação):
+```bash
+npm run backup:configurar -- <senha>
+```
+Grave a senha em local seguro: sem ela nenhum backup pode ser restaurado.
+
 ## Usuários e perfis de acesso
 Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as permissões:
 
@@ -65,6 +78,7 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Histórico | Histórico e exportações |
 | Leitor | Ações dos leitores (relógio, buscar eventos) |
 | Dispositivos | Cadastrar dispositivos e inserir tokens de licença |
+| Backup | Configurar e executar backups |
 | Identidade | Identidade visual |
 | Usuários | Usuários e perfis |
 
@@ -89,6 +103,7 @@ O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public
 | `painel.janelaFilaMinutos` | Acessos mais antigos que isso (ex.: lidos após queda) vão só para o histórico, sem entrar na fila |
 | `admin.senha` | Senha inicial do usuário `admin` (usada só na primeira execução) |
 | `licenca.segredo / licenciadorLogin / licenciadorSenhaHash` | Licenciamento (gerado por `npm run licenca:configurar`; nunca publicar) |
+| `backup.chavePublica / chavePrivada` | Chaves de backup (geradas por `npm run backup:configurar`; a privada é protegida pela senha) |
 | `sessaoDias` | Duração da sessão de login (padrão 30 dias, renovada com o uso) |
 | `identidade.nomeEscola/corPrimaria/corDestaque` | Padrões da identidade (o que for salvo pelo admin tem prioridade) |
 
@@ -108,6 +123,7 @@ src/identidade.js     identidade visual configurável
 src/relatorios.js     consultas do histórico e exportação
 src/auth.js           usuários, perfis, permissões e sessões
 src/licencas.js       tokens de licença e acesso do licenciador
+src/backup.js         backup criptografado, agendamento e importação
 src/dispositivos.js   cadastro e conexões dos leitores (modelos homologados)
 public/licenciador.html  geração de tokens (fornecedor)
 src/xlsx.js           gerador de planilhas .xlsx (sem dependências)

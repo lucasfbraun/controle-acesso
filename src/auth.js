@@ -11,6 +11,7 @@ export const PERMISSOES = {
   historico: 'Ver histórico e exportar relatórios',
   leitor: 'Operar o leitor facial (relógio, recuperar eventos, reenviar)',
   dispositivos: 'Cadastrar dispositivos e inserir tokens de licença',
+  backup: 'Configurar e executar backups do banco de dados',
   identidade: 'Alterar a identidade visual',
   usuarios: 'Gerenciar usuários e perfis de acesso',
 };
@@ -60,6 +61,15 @@ if (!db.prepare('SELECT 1 FROM perfis LIMIT 1').get()) {
   for (const p of PERFIS_PADRAO) ins.run(p.nome, JSON.stringify(p.permissoes));
 }
 // Migração: perfis que gerenciam usuários ganham a permissão nova de dispositivos (uma vez).
+// Migração: perfis que gerenciam usuários ganham a permissão de backup (uma vez).
+if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_backup'").get()) {
+  for (const p of db.prepare("SELECT id, permissoes FROM perfis WHERE oculto = 0 AND permissoes LIKE '%\"usuarios\"%'").all()) {
+    const lista = JSON.parse(p.permissoes);
+    if (!lista.includes('backup')) db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...lista, 'backup']), p.id);
+  }
+  db.prepare("INSERT INTO estado (chave, valor) VALUES ('mig_perm_backup', '1')").run();
+}
+
 if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_dispositivos'").get()) {
   for (const p of db.prepare("SELECT id, permissoes FROM perfis WHERE oculto = 0 AND permissoes LIKE '%\"usuarios\"%'").all()) {
     const lista = JSON.parse(p.permissoes);

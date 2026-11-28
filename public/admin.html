@@ -131,6 +131,7 @@
         <button data-aba="leitor" data-perm="dispositivos|leitor">Dispositivos</button>
         <button data-aba="identidade" data-perm="identidade">Identidade visual</button>
         <button data-aba="usuarios" data-perm="usuarios">Usuários</button>
+        <button data-aba="backup" data-perm="backup">Backup</button>
       </nav>
       <div id="status"></div>
     </div>
@@ -157,7 +158,7 @@
   let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
   let permissoesDisp = {};
   const ROTULO_PERM = { 'painel.ver': 'Ver fila', 'painel.entregar': 'Confirmar entrega', cadastros: 'Cadastros', historico: 'Histórico',
-    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários' };
+    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários', dispositivos: 'Dispositivos', backup: 'Backup' };
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '' }).toString();
 
@@ -371,7 +372,7 @@
   }
 
   const foto = (arq) => arq ? `<img class="mini" src="/fotos/${encodeURIComponent(arq)}" alt="" onerror="this.outerHTML='<span class=&quot;mini&quot;></span>'">` : '<span class="mini"></span>';
-  const syncTag = (r) => ({ ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
+  const syncTag = (r) => ({ ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span><div class="sub" style="color:var(--erro);max-width:260px">${esc((r.sync_erro || '').replace(/^[^:]+: Foto não aceita: /, 'Foto recusada: ').replace(/\. Use foto.*$/, ''))}</div>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
   const acessoTxt = (p) => !p.dispositivos ? '<span class="sub">Todos</span>'
     : p.dispositivos.map((id) => dados.dispositivos.find((d) => d.id === id)?.nome).filter(Boolean).map((n) => `<span class="selo">${esc(n)}</span>`).join(' ') || '<span class="sub">Nenhum</span>';
   const botaoAtivo = (p, rota) => `<button class="btn btn-secundario" data-acao="alternar-ativo" data-rota="${rota}" data-id="${p.id}" data-ativo="${p.ativo ? 0 : 1}"
@@ -580,6 +581,51 @@
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-perfil" data-id="${p.id}">Editar</button></td></tr>`).join('')}
         </table></div>`;
     },
+    async backup() {
+      const { config: c, backups } = await api('GET', '/api/backup');
+      const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+      const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
+      const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      return `<div class="barra"><h2>Backup</h2>
+          <button class="btn btn-primario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'}>Fazer backup agora</button></div>
+        ${c.configurado ? '' : `<div class="cartao" style="border-color:var(--erro);margin-bottom:var(--s-md)"><b>Backup não configurado nesta instalação.</b>
+          <div class="sub">No servidor, execute <code>npm run backup:configurar -- &lt;senha&gt;</code> e reinicie a aplicação.</div></div>`}
+        <div class="resumo" style="grid-template-columns:repeat(3,1fr)">
+          <div class="cartao"><div class="t-eyebrow">Último backup</div><div class="num" style="font-size:20px">${quando(c.ultimo)}</div>
+            ${c.ultimoErro ? `<div class="sub" style="color:var(--erro)">${esc(c.ultimoErro)}</div>` : ''}</div>
+          <div class="cartao"><div class="t-eyebrow">Próximo backup</div><div class="num" style="font-size:20px">${c.ativo ? quando(c.proximo) : 'Automático desligado'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Backups na pasta</div><div class="num" style="font-size:20px">${backups.length}</div><div class="sub">mantendo os ${c.manter} mais recentes</div></div>
+        </div>
+        <form class="cartao" id="form-backup" style="display:grid;gap:var(--s-md)">
+          <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight:500"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Backup automático</label>
+          <div class="linha">
+            <label class="l">Periodicidade<select class="campo" name="periodicidade">
+              <option value="diario" ${c.periodicidade === 'diario' ? 'selected' : ''}>Diário</option>
+              <option value="semanal" ${c.periodicidade === 'semanal' ? 'selected' : ''}>Semanal</option>
+              <option value="intervalo" ${c.periodicidade === 'intervalo' ? 'selected' : ''}>A cada N horas</option></select></label>
+            <div class="linha" style="gap:var(--s-sm)">
+              <label class="l" data-mostrar="diario semanal">Horário<input class="campo" type="time" name="hora" value="${c.hora}"></label>
+              <label class="l" data-mostrar="semanal">Dia<select class="campo" name="diaSemana">${DIAS.map((d, i) => `<option value="${i}" ${c.diaSemana === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+              <label class="l" data-mostrar="intervalo">A cada (horas)<input class="campo" type="number" min="1" max="168" name="intervaloHoras" value="${c.intervaloHoras}"></label>
+            </div>
+          </div>
+          <div class="l">Pasta de destino <span class="dica">nesta máquina (servidor)</span>
+            <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap"><input class="campo" name="pasta" value="${esc(c.pasta)}" style="flex:1;min-width:260px;font-family:var(--fonte-mono);font-size:14px">
+              <button type="button" class="btn btn-secundario" data-acao="escolher-pasta">Escolher pasta</button>
+              <button type="button" class="btn btn-terciario" data-acao="verificar-pasta">Verificar</button></div>
+            <span class="dica" id="pasta-res">Use um disco diferente do sistema ou uma pasta sincronizada (ex.: pendrive, HD externo, OneDrive) para proteger contra falhas do computador.</span></div>
+          <label class="l" style="max-width:260px">Manter os últimos<input class="campo" type="number" min="1" max="365" name="manter" value="${c.manter}"><span class="dica">backups mais antigos são apagados</span></label>
+          <p class="dica" style="margin:0">Os backups são criptografados. Só podem ser abertos com a senha de descriptografia, pelo licenciador.</p>
+          <div class="erro-txt" id="backup-erro"></div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primario">Salvar configuração</button></div>
+        </form>
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Backups na pasta</h3></div>
+        <table class="tabela"><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr>
+        ${backups.map((b) => `<tr><td><code style="font-size:13px">${esc(b.arquivo)}</code></td><td>${quando(b.criadoEm)}</td><td>${kb(b.tamanho)}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="baixar-backup" data-arquivo="${esc(b.arquivo)}">Baixar</button></td></tr>`).join('')
+          || vazio(4, 'Nenhum backup nesta pasta ainda.')}
+        </table></div>`;
+    },
     identidade() {
       const i = identidade;
       return `<div class="barra"><h2>Identidade visual</h2></div>
@@ -728,6 +774,19 @@
       <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
     if (aba === 'identidade') montarIdentidade();
+    const fb = $('#form-backup');
+    if (fb) {
+      const mostrar = () => fb.querySelectorAll('[data-mostrar]').forEach((el) => { el.hidden = !el.dataset.mostrar.split(' ').includes(fb.periodicidade.value); });
+      fb.periodicidade.onchange = mostrar; mostrar();
+      fb.onsubmit = async (e) => {
+        e.preventDefault(); $('#backup-erro').textContent = '';
+        try {
+          await api('PUT', '/api/backup', { ativo: fb.ativo.checked, periodicidade: fb.periodicidade.value, hora: fb.hora.value, diaSemana: Number(fb.diaSemana.value),
+            intervaloHoras: Number(fb.intervaloHoras.value), pasta: fb.pasta.value, manter: Number(fb.manter.value) });
+          toast('Configuração de backup salva'); render();
+        } catch (err) { $('#backup-erro').textContent = err.message; }
+      };
+    }
     // Buscas instantâneas (responsáveis, alunos, turmas)
     const chave = { 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
     document.querySelectorAll('[data-busca]').forEach((inp) => {
@@ -965,6 +1024,46 @@
       });
   }
 
+  async function escolherPasta(atual) {
+    const dlg = $('#dlg'), form = $('#dlg-form');
+    let caminho = atual || '';
+    const desenhar = async (c) => {
+      let r;
+      try { r = await api('GET', `/api/backup/pastas?caminho=${encodeURIComponent(c)}`); }
+      catch (err) { toast(err.message); if (c) return desenhar(''); return; }
+      caminho = r.caminho;
+      form.innerHTML = `<h3>Escolher pasta</h3>
+        <div class="campo" style="font-family:var(--fonte-mono);font-size:13px;min-height:auto">${esc(r.caminho || 'Unidades deste computador')}</div>
+        <div class="lista-alunos" style="max-height:340px">
+          ${r.pai !== null ? `<label data-ir="${esc(r.pai)}" style="cursor:pointer">.. <span class="dica">voltar</span></label>` : ''}
+          ${(r.atalhos || []).map((a) => `<label data-ir="${esc(a.caminho)}" style="cursor:pointer"><b style="font-weight:500">${esc(a.nome)}</b> <span class="dica">${esc(a.caminho)}</span></label>`).join('')}
+          ${r.pastas.map((p) => `<label data-ir="${esc(p.caminho)}" style="cursor:pointer">${esc(p.nome)}</label>`).join('') || '<span class="dica">Sem subpastas.</span>'}
+        </div>
+        <label class="l">Nova subpasta <span class="dica">opcional, criada ao confirmar</span><input class="campo" name="nova" placeholder="Ex.: Backups Retirada"></label>
+        <div class="rodape"><button type="button" class="btn btn-secundario" data-fechar>Cancelar</button>
+          <button class="btn btn-primario" ${r.caminho ? '' : 'disabled'}>Usar esta pasta</button></div>`;
+      form.querySelectorAll('[data-ir]').forEach((el) => el.onclick = () => desenhar(el.dataset.ir));
+      $('[data-fechar]', form).onclick = () => dlg.close();
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const nova = form.nova.value.trim();
+        const destino = nova ? `${caminho.replace(/[\\/]$/, '')}${caminho.includes('\\') ? '\\' : '/'}${nova}` : caminho;
+        try { const v = await api('POST', '/api/backup/verificar-pasta', { pasta: destino }); $('#form-backup').pasta.value = v.caminho; dlg.close(); toast('Pasta selecionada. Clique em Salvar configuração.'); }
+        catch (err) { toast(err.message); }
+      };
+    };
+    await desenhar(caminho);
+    if (!dlg.open) dlg.showModal();
+  }
+
+  async function baixarBackup(arquivo) {
+    const r = await fetch(`/api/backup/baixar/${encodeURIComponent(arquivo)}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao baixar');
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: arquivo });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
   function formMinhaConta() {
     abrirDialogo(`<h3>Minha conta</h3>
       <div class="cartao" style="padding:var(--s-md)"><div class="nome-linha">${esc(eu.nome)}</div><div class="sub">Login ${esc(eu.login)} · Perfil ${esc(eu.perfil)}</div></div>
@@ -994,6 +1093,10 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
+        case 'backup-agora': { b.disabled = true; toast('Gerando backup…'); const r = await api('POST', '/api/backup/agora'); toast(`Backup criado: ${r.arquivo}`); return render(); }
+        case 'escolher-pasta': return escolherPasta($('#form-backup').pasta.value);
+        case 'verificar-pasta': { const v = await api('POST', '/api/backup/verificar-pasta', { pasta: $('#form-backup').pasta.value }); $('#pasta-res').innerHTML = `<span style="color:var(--sucesso)">Pasta OK (com permissão de escrita): ${esc(v.caminho)}</span>`; return; }
+        case 'baixar-backup': return baixarBackup(b.dataset.arquivo);
         case 'minha-conta': return formMinhaConta();
         case 'novo-usuario': return formUsuario();
         case 'edit-usuario': return formUsuario(dadosUsuarios.usuarios.find((u) => u.id === id));
@@ -1037,7 +1140,7 @@
     eu = await api('GET', '/api/eu');
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
-    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios'];
+    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup'];
     const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
     if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
     await carregar(); render(); status();

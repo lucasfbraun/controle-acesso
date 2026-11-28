@@ -142,8 +142,10 @@ function iniciar(d) {
 
 /** Inicia as conexões de todos os dispositivos ativos e licenciados. */
 export function iniciarTodos() {
+  for (const id of [...conexoes.keys()]) parar(id); // permite reiniciar (ex.: após importar backup)
   for (const d of db.prepare('SELECT * FROM dispositivos').all()) iniciar(d);
   atualizarTodosAgregados();
+  ouvintes.status();
 }
 
 const obter = (id) => {

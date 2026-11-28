@@ -51,7 +51,8 @@ if (!colsUsuarios.includes('oculto')) db.exec('ALTER TABLE usuarios ADD COLUMN o
 const colsPerfis = db.prepare('PRAGMA table_info(perfis)').all().map((c) => c.name);
 if (!colsPerfis.includes('oculto')) db.exec('ALTER TABLE perfis ADD COLUMN oculto INTEGER NOT NULL DEFAULT 0');
 
-{
+/** Garante o perfil e o usuário do licenciador (no início e após importar um backup). */
+export function garantirLicenciador() {
   let perfil = db.prepare("SELECT id FROM perfis WHERE nome = 'Licenciador' AND oculto = 1").get();
   if (!perfil) {
     const r = db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Licenciador', ?, 1)").run(PERMISSOES_LICENCIADOR());
@@ -71,6 +72,7 @@ if (!colsPerfis.includes('oculto')) db.exec('ALTER TABLE perfis ADD COLUMN ocult
       .run(LICENCIADOR.nome, LICENCIADOR.login, LICENCIADOR.senhaHash, perfil.id);
   }
 }
+garantirLicenciador();
 
 // ---------------- Tokens ----------------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');

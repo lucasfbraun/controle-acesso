@@ -30,6 +30,12 @@
   .aviso { font-size: 13px; color: var(--ink-muted); }
   #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translateX(-50%); background: var(--inverse-canvas); color: var(--inverse-ink); padding: var(--s-sm) var(--s-lg); border-radius: var(--r-md); opacity: 0; transition: .2s; pointer-events: none; }
   #toast.on { opacity: 1; }
+  form.importar { display: grid; gap: var(--s-md); max-width: 640px; }
+  form.importar label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+  form.importar .origem { display: flex; gap: var(--s-lg); flex-wrap: wrap; }
+  form.importar .origem label { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .resultado { margin-top: var(--s-md); padding: var(--s-md); border-radius: var(--r-md); background: #e3f6e9; font-size: 14px; }
+  .resultado ul { margin: 6px 0 0; padding-left: 18px; }
   @media (max-width: 760px) { form.gerar { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -63,6 +69,23 @@
       </form>
       <div id="gerados"></div>
       <p class="aviso">Cada token libera 1 dispositivo até o vencimento e só pode ser inserido uma vez. Envie ao cliente para inserir em Admin → Dispositivos → Inserir token.</p>
+    </section>
+
+    <section class="cartao">
+      <h2>Importar banco de dados</h2>
+      <p class="aviso" style="margin-top:-8px">Restaura um backup (.cabk) desta ou de outra instalação. <b>Todos os dados atuais serão substituídos</b>
+        (cadastros, fotos, histórico, usuários, dispositivos e licenças). Antes de importar, um backup de segurança do estado atual é gerado automaticamente.</p>
+      <form id="form-importar" class="importar">
+        <div class="origem">
+          <label><input type="radio" name="origem" value="arquivo" checked> Enviar arquivo</label>
+          <label><input type="radio" name="origem" value="pasta"> Backup da pasta configurada <span class="aviso" id="pasta-bk"></span></label>
+        </div>
+        <label data-origem="arquivo">Arquivo de backup<input class="campo" type="file" name="arquivo" accept=".cabk"></label>
+        <label data-origem="pasta" hidden>Backup<select class="campo" name="backupPasta"></select></label>
+        <label>Senha de descriptografia<input class="campo" type="password" name="senha" autocomplete="off" required></label>
+        <div class="acoes-form"><span class="erro-txt" id="importar-erro"></span><button class="btn btn-primario" id="btn-importar">Importar</button></div>
+      </form>
+      <div id="importar-res"></div>
     </section>
 
     <section>
@@ -120,7 +143,45 @@
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
     f.vencimento.min = new Date().toLocaleDateString('sv-SE');
     await historico();
+    await carregarBackupsPasta();
   }
+
+  async function carregarBackupsPasta() {
+    try {
+      const r = await api('GET', '/api/licenciador/backups');
+      $('#pasta-bk').textContent = `(${r.pasta})`;
+      $('#form-importar').backupPasta.innerHTML = r.backups.map((b) => `<option value="${esc(b.arquivo)}">${esc(b.arquivo)} · ${new Date(b.criadoEm).toLocaleString('pt-BR')}</option>`).join('')
+        || '<option value="">Nenhum backup na pasta</option>';
+    } catch {}
+  }
+
+  const base64Utf8 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const fi = $('#form-importar');
+  fi.querySelectorAll('[name=origem]').forEach((r) => r.onchange = () => fi.querySelectorAll('[data-origem]').forEach((el) => { el.hidden = el.dataset.origem !== fi.origem.value; }));
+  fi.onsubmit = async (e) => {
+    e.preventDefault(); $('#importar-erro').textContent = ''; $('#importar-res').innerHTML = '';
+    const daPasta = fi.origem.value === 'pasta';
+    const arquivo = fi.arquivo.files[0];
+    if (!daPasta && !arquivo) return ($('#importar-erro').textContent = 'Selecione o arquivo de backup');
+    if (daPasta && !fi.backupPasta.value) return ($('#importar-erro').textContent = 'Nenhum backup na pasta');
+    if (!confirm('Importar este backup? TODOS os dados atuais serão substituídos. Um backup de segurança será gerado antes.')) return;
+    const btn = $('#btn-importar'); btn.disabled = true; btn.textContent = 'Importando…';
+    try {
+      const url = '/api/licenciador/importar' + (daPasta ? `?arquivo=${encodeURIComponent(fi.backupPasta.value)}` : '');
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Senha-Backup': base64Utf8(fi.senha.value) },
+        body: daPasta ? undefined : await arquivo.arrayBuffer() });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Falha ao importar');
+      fi.reset(); fi.querySelectorAll('[data-origem]').forEach((el) => { el.hidden = el.dataset.origem !== 'arquivo'; });
+      const itens = Object.entries(j.resumo || {}).filter(([t]) => ['responsaveis', 'alunos', 'turmas', 'usuarios', 'dispositivos', 'licencas', 'eventos', 'fila_retirada'].includes(t))
+        .map(([t, n]) => `<li>${esc({ responsaveis: 'Responsáveis e funcionários', alunos: 'Alunos', turmas: 'Turmas', usuarios: 'Usuários', dispositivos: 'Dispositivos', licencas: 'Licenças', eventos: 'Acessos', fila_retirada: 'Retiradas' }[t])}: ${n}</li>`).join('');
+      $('#importar-res').innerHTML = `<div class="resultado"><b>Backup importado.</b> Gerado em ${new Date(j.criadoEm).toLocaleString('pt-BR')}${j.escola ? ` · ${esc(j.escola)}` : ''}.
+        <ul>${itens}</ul>${j.backupSeguranca ? `<div style="margin-top:6px">Backup de segurança do estado anterior: <code>${esc(j.backupSeguranca)}</code></div>` : ''}
+        <div style="margin-top:6px">Todas as sessões foram encerradas. Entre novamente.</div></div>`;
+      setTimeout(() => mostrarLogin('Backup importado. Entre novamente.'), 6000);
+    } catch (err) { $('#importar-erro').textContent = err.message; }
+    finally { btn.disabled = false; btn.textContent = 'Importar'; }
+  };
 
   $('#form-login').onsubmit = async (e) => {
     e.preventDefault(); $('#login-erro').textContent = '';

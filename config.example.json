@@ -23,5 +23,9 @@
     "licenciadorLogin": "",
     "licenciadorSenhaHash": ""
   },
-  "sessaoDias": 30
+  "sessaoDias": 30,
+  "backup": {
+    "chavePublica": "",
+    "chavePrivada": ""
+  }
 }

@@ -58,11 +58,34 @@ export function parseParte(parte) {
 /** Mensagem amigável para falhas de cadastro de face (códigos observados no SS 3531 MF Lite). */
 export function traduzirErroFace(msg) {
   const codigo = /FailCodes":\[(\d+)/.exec(msg)?.[1];
+  // Códigos da tabela "Parâmetros Retornados em Requisições" (docs/intelbras) + observados em campo.
   const conhecidos = {
-    286064900: 'o leitor não conseguiu detectar um rosto válido na foto',
+    286064900: 'imagem inválida ou sem rosto detectável',
+    286064921: 'não foi possível extrair as características do rosto',
+    286064925: 'esta foto já está cadastrada',
+    286064926: 'formato de imagem inválido',
+    288686080: 'a imagem excede o tamanho permitido',
+    288686082: 'não foi possível extrair as características do rosto',
+    288686083: 'esta foto já está cadastrada',
+    288686084: 'limite de fotos do leitor atingido',
+    288686085: 'formato de imagem inválido',
+    288686086: 'nenhum rosto foi detectado na foto',
+    288686087: 'há mais de um rosto na foto',
+    288686088: 'não foi possível abrir a imagem',
+    288686090: 'qualidade da foto abaixo do recomendado',
+    288686091: 'este rosto já está cadastrado para outra pessoa',
+    288686092: 'o rosto não está de frente (ângulo excessivo)',
+    288686093: 'o rosto está muito perto ou muito longe (proporção do rosto na foto fora do limite)',
+    288686094: 'a foto está clara demais (superexposta)',
+    288686095: 'a foto está escura demais (subexposta)',
+    288686096: 'iluminação desigual no rosto',
+    288686097: 'baixa confiança na detecção do rosto',
+    288686098: 'rosto mal alinhado na foto',
+    288686099: 'o rosto está parcialmente coberto (óculos, boné, máscara ou mão)',
+    288686104: 'a foto está incompleta',
   };
   const motivo = conhecidos[codigo] || `o leitor recusou a foto${codigo ? ` (código ${codigo})` : ''}`;
-  return `Foto não aceita: ${motivo}. Use foto 3x4 nítida, rosto de frente, fundo neutro, sem óculos/boné.`;
+  return `Foto não aceita: ${motivo}. Use foto 3x4 nítida, rosto de frente ocupando cerca de metade da imagem, fundo neutro, sem óculos/boné.`;
 }
 
 export class LeitorIntelbras extends EventEmitter {
