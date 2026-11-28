@@ -596,7 +596,7 @@
       const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
       const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
       return `<div class="barra"><h2>Backup</h2>
-          <button class="btn btn-primario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'}>Fazer backup agora</button></div>
+          <button class="btn btn-primario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'} title="Gera um backup imediatamente na pasta configurada">Executar agora</button></div>
         ${c.configurado ? '' : `<div class="cartao" style="border-color:var(--erro);margin-bottom:var(--s-md)"><b>Backup não configurado nesta instalação.</b>
           <div class="sub">No servidor, execute <code>npm run backup:configurar -- &lt;senha&gt;</code> e reinicie a aplicação.</div></div>`}
         <div class="resumo" style="grid-template-columns:repeat(3,1fr)">
@@ -626,7 +626,9 @@
           <label class="l" style="max-width:260px">Manter os últimos<input class="campo" type="number" min="1" max="365" name="manter" value="${c.manter}"><span class="dica">backups mais antigos são apagados</span></label>
           <p class="dica" style="margin:0">Os backups são criptografados. Só podem ser abertos com a senha de descriptografia, pelo licenciador.</p>
           <div class="erro-txt" id="backup-erro"></div>
-          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primario">Salvar configuração</button></div>
+          <div style="display:flex;justify-content:flex-end;gap:var(--s-xs)">
+            <button type="button" class="btn btn-secundario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'}>Executar agora</button>
+            <button class="btn btn-primario">Salvar configuração</button></div>
         </form>
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Backups na pasta</h3></div>
         <table class="tabela"><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr>
@@ -1104,7 +1106,12 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
-        case 'backup-agora': { b.disabled = true; toast('Gerando backup…'); const r = await api('POST', '/api/backup/agora'); toast(`Backup criado: ${r.arquivo}`); return render(); }
+        case 'backup-agora': {
+          document.querySelectorAll('[data-acao=backup-agora]').forEach((x) => { x.disabled = true; x.textContent = 'Executando…'; });
+          toast('Executando backup…');
+          const r = await api('POST', '/api/backup/agora');
+          toast(`Backup concluído: ${r.arquivo} (${Math.ceil(r.tamanho / 1024)} KB)`); return render();
+        }
         case 'escolher-pasta': return escolherPasta($('#form-backup').pasta.value);
         case 'verificar-pasta': { const v = await api('POST', '/api/backup/verificar-pasta', { pasta: $('#form-backup').pasta.value }); $('#pasta-res').innerHTML = `<span style="color:var(--sucesso)">Pasta OK (com permissão de escrita): ${esc(v.caminho)}</span>`; return; }
         case 'baixar-backup': return baixarBackup(b.dataset.arquivo);

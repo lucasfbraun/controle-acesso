@@ -10,6 +10,7 @@ HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e 
 |---|---|---|
 | Modelo | `GET /cgi-bin/magicBox.cgi?action=getDeviceType` → `type=SS 3531 MF Lite` | Sim |
 | Firmware | `GET /cgi-bin/magicBox.cgi?action=getSoftwareVersion` | Sim |
+| Número de série | `GET /cgi-bin/magicBox.cgi?action=getSerialNo` → `sn=OBZ0009400521` | Sim |
 | Ler hora | `GET /cgi-bin/global.cgi?action=getCurrentTime` → `result=2026-11-28 13:49:13` | Sim |
 | Definir hora | `GET /cgi-bin/global.cgi?action=setCurrentTime&time=yyyy-MM-dd%20HH:mm:ss` | Sim |
 | Modo do equipamento | `GET /cgi-bin/configManager.cgi?action=getConfig&name=Intelbras_ModeCfg` → `DeviceMode=0` (StandAlone) | Sim |
@@ -22,6 +23,27 @@ HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e 
 | Remover face | `GET /cgi-bin/AccessFace.cgi?action=removeMulti&UserIDList[0]=ID` | Sim |
 | Eventos tempo real | `GET /cgi-bin/eventManager.cgi?action=attach&codes=[All]&heartbeat=5` (stream) | Sim (heartbeat) |
 | Eventos gravados | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=<utc>&EndTime=<utc>` | Sim |
+
+## Inativar sem remover (validade)
+Para bloquear uma pessoa mantendo usuário e face no leitor, a aplicação regrava o usuário com
+`ValidFrom: 2000-01-01 00:00:00` e `ValidTo: 2000-01-02 00:00:00`; para reativar, volta a `2020-01-01`/`2037-12-31`.
+Validado: o leitor grava as datas (`ValidDateStart`/`ValidDateEnd` no `recordFinder ... AccessControlCard`).
+O campo `IsValid` retornado vem `false` até para usuários ativos e reconhecidos — não serve como indicador.
+A negação do acesso pelo leitor ao passar o rosto ainda precisa ser confirmada em campo.
+
+## Códigos de recusa de face (FailCodes)
+Tabela completa em "Parâmetros Retornados em Requisições". Os mais comuns no cadastro de foto:
+
+| Código | Significado |
+|---|---|
+| 288686086 | Nenhum rosto detectado |
+| 288686087 | Mais de um rosto |
+| 288686091 | Rosto já cadastrado para outra pessoa |
+| 288686092 | Rosto fora do ângulo (não frontal) |
+| 288686093 | Proporção do rosto fora do limite (muito perto/longe) — observado em campo |
+| 288686094 / 288686095 | Foto clara / escura demais |
+| 288686099 | Rosto coberto (óculos, boné, máscara) |
+| 286064900 | Imagem inválida — observado ao enviar imagem sem rosto |
 
 ## Foto do rosto (PhotoData)
 - JPEG em Base64, **máx. 100KB**, entre 150×300 e 600×1200 px, altura ≤ 2× largura
@@ -50,7 +72,8 @@ Code=AccessControl;action=Pulse;index=0;data={ "UserID" : "1", "Status" : 1, "Me
 ## Atenção: comportamento real do firmware 2025-06-18
 O stream `attach` **envia apenas Heartbeat** — reconhecimentos faciais (AccessControl) **não chegam por ele**,
 embora fiquem gravados em `AccessControlCardRec`. Por isso a aplicação consulta o `recordFinder` a cada 1,5s
-(`StartTime` = último registro processado; ~0,3s por consulta). Campos observados num reconhecimento real:
+(`StartTime` = último registro processado; ~0,3s por consulta). O código do stream `attach` permanece em
+`src/intelbras.js`, mas **não é usado** pela aplicação. Campos observados num reconhecimento real:
 `CreateTime` (epoch UTC real, igual a `CreateTimeRealUTC`), `UserID=1`, `Status=1`, `Method=15`, `ErrorCode=0`.
 Rosto desconhecido: `Status=0`, `ErrorCode=16`, `UserID` vazio.
 
