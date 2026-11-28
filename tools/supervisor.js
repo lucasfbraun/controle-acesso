@@ -1,12 +1,31 @@
 // Supervisor do servidor: inicia src/server.js, reinicia se ele cair e grava logs com rotação.
 // Usado pelo serviço do Windows (npm run servico:instalar), mas pode rodar sozinho: npm run supervisor
 import { spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, statSync, renameSync, existsSync, unlinkSync } from 'node:fs';
+import { createWriteStream, mkdirSync, statSync, renameSync, existsSync, unlinkSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DIR_LOGS = join(process.env.DIR_DADOS || join(RAIZ, 'data'), 'logs');
+const DIR_DADOS = process.env.DIR_DADOS || join(RAIZ, 'data');
+const DIR_LOGS = join(DIR_DADOS, 'logs');
+
+// Trava: só um supervisor por instalação (atalho de inicialização, área de trabalho e serviço podem coexistir).
+const ARQ_TRAVA = join(DIR_DADOS, 'supervisor.pid');
+{
+  mkdirSync(DIR_DADOS, { recursive: true });
+  if (existsSync(ARQ_TRAVA)) {
+    const pid = Number(readFileSync(ARQ_TRAVA, 'utf8'));
+    let vivo = false;
+    try { process.kill(pid, 0); vivo = true; } catch (e) { vivo = e.code === 'EPERM'; } // EPERM: existe, mas é de outro usuário (ex.: serviço)
+    if (pid && pid !== process.pid && vivo) {
+      console.log(`O servidor já está em execução (supervisor PID ${pid}). Nada a fazer.`);
+      process.exit(0);
+    }
+  }
+  writeFileSync(ARQ_TRAVA, String(process.pid));
+  const liberar = () => { try { if (Number(readFileSync(ARQ_TRAVA, 'utf8')) === process.pid) unlinkSync(ARQ_TRAVA); } catch {} };
+  process.on('exit', liberar);
+}
 const ARQ_LOG = join(DIR_LOGS, 'servidor.log');
 const TAM_MAX = 5 * 1024 * 1024; // 5 MB por arquivo
 const MANTER = 5;                 // servidor.log.1 ... .5

@@ -24,4 +24,11 @@ if (!existsSync(caminho)) {
 }
 
 export const config = mesclar(PADRAO, local);
+
+/** Lê um JSON de dados; se estiver corrompido, avisa no log e usa o padrão (em vez de derrubar a tela). */
+export function lerJsonSeguro(caminho, padrao = {}) {
+  if (!existsSync(caminho)) return padrao;
+  try { return JSON.parse(readFileSync(caminho, 'utf8')); }
+  catch (e) { console.warn(`[config] ${caminho} está corrompido (${e.message}); usando valores padrão.`); return padrao; }
+}
 if (process.env.PORTA) config.servidor.porta = Number(process.env.PORTA);

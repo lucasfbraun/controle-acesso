@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, getEstado, setEstado } from './db.js';
-import { DIR_DADOS, DIR_EVENTOS } from './config.js';
+import { DIR_DADOS, DIR_EVENTOS, lerJsonSeguro } from './config.js';
 
 const ARQ = join(DIR_DADOS, 'retencao.json');
 const PADRAO = { mesesHistorico: 12, diasFotosEventos: 30 };
@@ -19,7 +19,7 @@ function dataLimite(meses) {
 }
 
 export function obterRetencao() {
-  const c = { ...PADRAO, ...(existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : {}) };
+  const c = { ...PADRAO, ...lerJsonSeguro(ARQ) };
   return {
     ...c,
     limiteHistorico: dataLimite(c.mesesHistorico),
@@ -37,7 +37,7 @@ export function textoPolitica(c = obterRetencao()) {
 }
 
 export function salvarRetencao({ mesesHistorico, diasFotosEventos }) {
-  const c = { ...PADRAO, ...(existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : {}) };
+  const c = { ...PADRAO, ...lerJsonSeguro(ARQ) };
   if (mesesHistorico !== undefined) {
     const n = Number(mesesHistorico);
     if (!Number.isInteger(n) || n < 1 || n > 60) throw erro('Histórico: de 1 a 60 meses');

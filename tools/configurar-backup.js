@@ -10,7 +10,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateKeyPairSync } from 'node:crypto';
 
-const [senha] = process.argv.slice(2);
+// Também aceita BK_SENHA no ambiente (usado pelo instalar.bat).
+const [senha = process.env.BK_SENHA] = process.argv.slice(2);
 if (!senha || senha.length < 8) {
   console.error('Uso: npm run backup:configurar -- <senha>   (mínimo 8 caracteres)');
   process.exit(1);

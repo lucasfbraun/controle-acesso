@@ -59,12 +59,25 @@ export function garantirLicenciador() {
     perfil = { id: Number(r.lastInsertRowid) };
   }
   db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(PERMISSOES_LICENCIADOR(), perfil.id);
-  if (!LICENCIADOR || !SEGREDO) {
-    // Sem configuração: nenhum acesso de licenciador ativo nesta instalação.
-    db.prepare('UPDATE usuarios SET ativo = 0 WHERE perfil_id = ? AND oculto = 1').run(perfil.id);
+  const configurado = LICENCIADOR && SEGREDO;
+
+  // Só o login configurado agora pode existir como licenciador: qualquer outro usuário oculto
+  // (login antigo, ou vindo de um backup de outra instalação) é removido, junto com suas sessões.
+  for (const o of db.prepare('SELECT id, login FROM usuarios WHERE oculto = 1').all()) {
+    if (configurado && o.login.toLowerCase() === LICENCIADOR.login.toLowerCase()) continue;
+    db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').run(o.id);
+    db.prepare('DELETE FROM usuarios WHERE id = ?').run(o.id);
+    console.log(`[licença] acesso de licenciador "${o.login}" revogado (não corresponde à configuração atual).`);
   }
-  const u = LICENCIADOR && SEGREDO && db.prepare('SELECT id FROM usuarios WHERE login = ?').get(LICENCIADOR.login);
-  if (!LICENCIADOR || !SEGREDO) { /* nada a criar */ } else if (u) {
+  if (!configurado) return;
+
+  const u = db.prepare('SELECT id, oculto FROM usuarios WHERE login = ?').get(LICENCIADOR.login);
+  if (u && !u.oculto) {
+    // Nunca transforma um usuário da escola em licenciador.
+    console.warn(`[licença] o login "${LICENCIADOR.login}" já pertence a um usuário da escola; o acesso de licenciador NÃO foi criado. Use outro login em licenca.licenciadorLogin.`);
+    return;
+  }
+  if (u) {
     db.prepare('UPDATE usuarios SET nome = ?, senha_hash = ?, perfil_id = ?, ativo = 1, oculto = 1, trocar_senha = 0 WHERE id = ?')
       .run(LICENCIADOR.nome, LICENCIADOR.senhaHash, perfil.id, u.id);
   } else {

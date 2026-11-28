@@ -220,6 +220,12 @@ export function renovarLicenca(id) {
 /** Testa a conexão com os dados informados (antes ou depois de salvar). */
 export async function testarConexao({ id, ip, porta, usuario, senha, modelo }) {
   const salvo = id ? obter(id) : null;
+  if (!salvo && (!ip || !usuario || !senha)) throw erro('Informe IP, usuário e senha para testar');
+  try { return await testar(salvo, { ip, porta, usuario, senha, modelo }); }
+  catch (e) { if (e.status) throw e; throw erro(`Não foi possível conectar: ${e.cause?.code || e.message}`); }
+}
+
+async function testar(salvo, { ip, porta, usuario, senha, modelo }) {
   const leitor = new LeitorIntelbras({ ip: ip || salvo?.ip, porta: Number(porta || salvo?.porta || 80), usuario: usuario || salvo?.usuario, senha: senha || (salvo ? decifrar(salvo.senha) : undefined) });
   const info = await leitor.info();
   const sn = parseChaveValor(await leitor.req('magicBox.cgi?action=getSerialNo')).sn || null;

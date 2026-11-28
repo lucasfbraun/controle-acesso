@@ -180,7 +180,7 @@
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
   function filtrarTabela(id) {
     const tab = document.getElementById(id); if (!tab) return;
-    const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const norm = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ª/g, 'a').replace(/º|°/g, 'o').toLowerCase();
     const termo = norm(($(`[data-busca="${id}"]`)?.value || '').trim());
     const turma = $(`[data-busca-turma="${id}"]`)?.value ?? '';
     const sit = $(`[data-busca-sit="${id}"]`)?.value ?? '';
@@ -466,7 +466,7 @@
       const qs = queryHistorico();
       const [ret, ev] = await Promise.all([
         api('GET', `/api/retiradas?${queryRetiradas()}`),
-        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=2000`),
+        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=5000`),
       ]);
       const opcoes = await api('GET', '/api/historico/opcoes');
       const leitores = opcoes.leitores;
@@ -552,7 +552,7 @@
             <td>${e.liberado ? '<span class="selo selo-ok">Liberado</span>' : `<span class="selo selo-erro">Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
             <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(5, 'Nenhum acesso no período.')}
           </table>
-          ${ev.length >= 2000 ? '<p class="dica">Mostrando os 2000 mais recentes. Use a exportação para o período completo.</p>' : ''}
+          ${ev.length >= 5000 ? '<p class="dica" style="color:var(--alerta)">Mostrando os 5000 mais recentes (limite da tela e das exportações). Refine o período ou os filtros.</p>' : ''}
         </div>`;
     },
     async leitor() {
@@ -696,7 +696,8 @@
       const u = d.ultimo;
       const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
       const SEL = { ok: '<span class="selo selo-ok">OK</span>', alerta: '<span class="selo selo-alerta">Atenção</span>', erro: '<span class="selo selo-erro">Problema</span>',
-        passou: '<span class="selo selo-ok">Passou</span>', falhou: '<span class="selo selo-erro">Falhou</span>', sem_teste: '<span class="selo">Sem teste</span>' };
+        passou: '<span class="selo selo-ok">Passou</span>', falhou: '<span class="selo selo-erro">Falhou</span>', sem_teste: '<span class="selo">Sem teste</span>',
+        pulado: '<span class="selo selo-alerta">Pulado</span>', manual: '<span class="selo" title="Validada manualmente (veja docs/FUNCIONALIDADES.md)">Validação manual</span>' };
       const cobertas = d.funcionalidades.filter((f) => f.testes > 0).length;
       const modulos = [...new Set(d.funcionalidades.map((f) => f.modulo))];
       const v = verificacaoAtual;
@@ -718,8 +719,8 @@
           ${[...v.itens].sort((a, b) => ({ erro: 0, alerta: 1, ok: 2 }[a.status] - { erro: 0, alerta: 1, ok: 2 }[b.status])).map((i) => `<tr><td>${SEL[i.status]}</td><td class="nome-linha">${esc(i.nome)}</td><td class="sub">${esc(i.detalhe)}</td><td class="esconde-m"><code>${esc(i.funcionalidade)}</code></td></tr>`).join('')}
           </table></div>` : ''}
         ${u && u.falhou ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0;color:var(--erro)">Testes que falharam</h3></div>
-          <table class="tabela"><tr><th>Teste</th><th>Erro</th></tr>${u.testes.filter((t) => !t.ok).map((t) => `<tr><td class="nome-linha">${esc(t.nome)}</td><td class="sub">${esc(t.erro || '')}</td></tr>`).join('')}</table></div>` : ''}
-        ${u && !u.total ? `<div class="secao cartao" style="border-color:var(--erro)"><b>Os testes não puderam ser executados.</b><pre style="white-space:pre-wrap;font-size:12px">${esc(u.saidaResumida || '')}</pre></div>` : ''}
+          <table class="tabela"><tr><th>Teste</th><th>Erro</th></tr>${u.testes.filter((t) => !t.ok && !t.todo).map((t) => `<tr><td class="nome-linha">${esc(t.nome)}</td><td class="sub">${esc(t.erro || '')}</td></tr>`).join('')}</table></div>` : ''}
+        ${u && (!u.total || u.execucaoComErro) ? `<div class="secao cartao" style="border-color:var(--erro)"><b>${u.tempoEsgotado ? 'Os testes passaram do tempo limite e foram encerrados.' : !u.total ? 'Os testes não puderam ser executados.' : `A execução terminou com erro (código ${u.codigoSaida}) — algum arquivo de teste pode não ter rodado.`}</b><pre style="white-space:pre-wrap;font-size:12px">${esc(u.saidaResumida || '')}</pre></div>` : ''}
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Mapa de funcionalidades</h3>
           <input class="campo" type="search" data-busca="tab-func-mapa" placeholder="Buscar funcionalidade" value="${esc(filtros.mapa || '')}"></div>
           <table class="tabela" id="tab-func-mapa"><tr><th>Código</th><th>Funcionalidade</th><th class="esconde-m">Onde</th><th class="esconde-m">Permissão</th><th>Testes</th><th>Resultado</th></tr>
@@ -732,7 +733,7 @@
           </table></div>
         ${u && u.total ? `<details class="secao"><summary class="t-card-title" style="cursor:pointer">Todos os testes da última execução (${u.total})</summary>
           <table class="tabela" style="margin-top:var(--s-sm)"><tr><th>Teste</th><th>Resultado</th><th>Tempo</th></tr>
-          ${u.testes.map((t) => `<tr><td>${esc(t.nome)}</td><td>${t.ok ? SEL.passou : SEL.falhou}</td><td class="sub">${t.duracaoMs ?? '—'} ms</td></tr>`).join('')}</table></details>` : ''}`;
+          ${u.testes.map((t) => `<tr><td style="padding-left:${12 + (t.nivel || 0) * 4}px">${esc(t.nome)}</td><td>${t.pulado ? SEL.pulado : t.ok ? SEL.passou : SEL.falhou}</td><td class="sub">${t.duracaoMs ?? '—'} ms</td></tr>`).join('')}</table></details>` : ''}`;
     },
     identidade() {
       const i = identidade;
@@ -1206,6 +1207,14 @@
   document.addEventListener('click', async (e) => {
     const ex = e.target.closest('[data-exportar]');
     if (ex) {
+      // Exporta exatamente o que está no formulário: se algo foi alterado sem clicar em Filtrar, aplica antes.
+      const ff = $('#form-filtros');
+      if (ff) {
+        const antes = JSON.stringify(filtros);
+        Object.assign(filtros, { inicio: ff.inicio.value || filtros.inicio, fim: ff.fim.value || filtros.fim, busca: ff.busca.value.trim(), dispositivo: ff.dispositivo.value,
+          turmaH: ff.turmaH.value, entreguePor: ff.entreguePor.value, horaInicio: ff.horaInicio.value, horaFim: ff.horaFim.value, esperaMin: ff.esperaMin.value });
+        if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
+      }
       if (ex.dataset.formato === 'pdf') return gerarPdf(ex.dataset.exportar);
       ex.disabled = true;
       try { await baixarExcel(ex.dataset.exportar); toast('Planilha gerada'); } catch (err) { toast('Erro: ' + err.message); } finally { ex.disabled = false; }

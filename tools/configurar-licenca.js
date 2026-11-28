@@ -11,7 +11,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scryptSync, randomBytes } from 'node:crypto';
 
-const [login, senha, segredoInformado] = process.argv.slice(2);
+// Também aceita LIC_LOGIN / LIC_SENHA / LIC_SEGREDO no ambiente (usado pelo instalar.bat).
+const [login = process.env.LIC_LOGIN, senha = process.env.LIC_SENHA, segredoInformado = process.env.LIC_SEGREDO || undefined] = process.argv.slice(2);
 if (!login || !senha) {
   console.error('Uso: npm run licenca:configurar -- <login> <senha> [segredo existente]');
   process.exit(1);

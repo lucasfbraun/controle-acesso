@@ -8,7 +8,8 @@ for (const d of [DIR_DADOS, DIR_FOTOS, DIR_EVENTOS]) mkdirSync(d, { recursive: t
 export const db = new DatabaseSync(join(DIR_DADOS, 'escola.db'));
 
 /** Normaliza texto para busca: sem acentos e em minúsculas ("João" → "joao"). */
-export const normalizar = (s) => (s == null ? '' : String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+export const normalizar = (s) => (s == null ? '' : String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/ª/g, 'a').replace(/º|°/g, 'o').replace(/ß/g, 'ss').toLowerCase());
 db.function('sem_acento', { deterministic: true }, (s) => (s == null ? null : normalizar(s)));
 
 db.exec(`

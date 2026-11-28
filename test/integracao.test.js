@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { scryptSync, randomBytes, generateKeyPairSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { lerZip } from './util-zip.js';
+import { utimesSync, mkdirSync } from 'node:fs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = mkdtempSync(join(tmpdir(), 'retirada-teste-'));
@@ -134,6 +136,13 @@ test('[F06] licenciador alcança todas as rotas e todos os dados', async () => {
     assert.notEqual(s, 401, `GET ${r.rota}`);
   }
   assert.ok(!(await adm('GET', '/api/usuarios')).corpo.some((u) => u.login === 'licenciador'), 'oculto para a escola');
+  // a escola não edita nem exclui o licenciador
+  assert.equal((await adm('PUT', `/api/usuarios/${eu.id}`, { nome: 'x', login: 'licenciador', perfil_id: ids.portaria })).status, 404);
+  assert.equal((await adm('DELETE', `/api/usuarios/${eu.id}`)).status, 404);
+  assert.equal((await adm('PUT', `/api/perfis/${eu.perfilId}`, { nome: 'Licenciador', permissoes: [] })).status, 404);
+  // a escola não fica sem gestor de usuários por causa do licenciador oculto
+  assert.equal((await adm('PUT', `/api/perfis/${ids.perfilAdmin}`, { nome: 'Administrador', permissoes: ['painel.ver'] })).status, 400);
+  ids.licenciador = eu.id;
 });
 
 test('[F07] turmas', async () => {
@@ -174,14 +183,15 @@ test('[F11] [F12] inativar e acesso por dispositivo', async () => {
   assert.equal((await adm('GET', '/api/funcionarios')).corpo[0].ativo, 0);
   await adm('POST', `/api/funcionarios/${ids.func}/ativo`, { ativo: true });
   assert.equal((await adm('PUT', `/api/funcionarios/${ids.func}`, { nome: 'Professora', ativo: true, dispositivos: [] })).status, 400, 'seleção vazia recusada');
-  await adm('PUT', `/api/funcionarios/${ids.func}`, { nome: 'Professora', ativo: true, dispositivos: [999] });
-  assert.deepEqual((await adm('GET', '/api/funcionarios')).corpo[0].dispositivos, [999]);
+  assert.equal((await adm('PUT', `/api/funcionarios/${ids.func}`, { nome: 'Professora', ativo: true, dispositivos: [999] })).status, 400, 'dispositivo inexistente recusado');
   await adm('PUT', `/api/funcionarios/${ids.func}`, { nome: 'Professora', ativo: true, dispositivos: null });
   assert.equal((await adm('GET', '/api/funcionarios')).corpo[0].dispositivos, null, '"todos" = null');
 });
 
-test('[F18] [F19] fila de retirada, entrega, observação e desfazer', async () => {
+test('[F18] [F19] [F34] fila de retirada, entrega, observação e desfazer', async () => {
   await adm('POST', `/api/simular/${ids.resp}`);
+  await new Promise((r) => setTimeout(r, 1100));
+  await adm('POST', `/api/simular/${ids.resp}`); // passou de novo: não duplica
   const fila = (await port('GET', '/api/fila')).corpo;
   assert.equal(fila.aguardando.length, 1);
   assert.equal(fila.aguardando[0].criancas[0].turma, '2º Ano B');
@@ -202,9 +212,13 @@ test('[F20] atualização em tempo real (SSE)', async () => {
   assert.equal(r.status, 200);
   const leitor = r.body.getReader();
   let texto = '';
-  while (!texto.includes('event: fila')) texto += new TextDecoder().decode((await leitor.read()).value);
-  ctrl.abort();
+  const ler = async (cond) => { while (!cond(texto)) texto += new TextDecoder().decode((await leitor.read()).value); };
+  await ler((t) => t.includes('event: fila'));
   assert.match(texto, /event: leitor/);
+  const antes = texto.length;
+  await adm('POST', `/api/simular/${ids.resp2}`); // muda a fila: o painel recebe na hora
+  await ler((t) => t.slice(antes).includes('event: fila'));
+  ctrl.abort();
 });
 
 test('[F17] receptor push de eventos (/notification)', async () => {
@@ -225,6 +239,13 @@ test('[F21] [F22] histórico com filtros e exportação', async () => {
   const acessos = (await adm('GET', `/api/eventos?tipo=responsavel&inicio=${hoje}`)).corpo;
   assert.ok(acessos.length >= 1 && acessos.every((a) => a.tipo_pessoa === 'responsavel'));
   assert.equal((await adm('GET', `/api/eventos?tipo=funcionario&inicio=${hoje}`)).corpo.length, 0);
+  const utc = Math.floor(Date.now() / 1000) - 5;
+  await fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: utc, UserID: '', Status: 0, Method: 15, ErrorCode: 16 } }] }) });
+  const negados = (await adm('GET', `/api/eventos?inicio=${hoje}&resultado=negado`)).corpo;
+  assert.ok(negados.length >= 1 && negados.every((a) => a.liberado === 0), 'filtro resultado negado');
+  assert.equal((await adm('GET', `/api/eventos?inicio=${hoje}&tipo=nao_identificado`)).corpo.length, negados.length, 'não identificados');
+  assert.equal((await adm('GET', `/api/eventos?inicio=${hoje}&dispositivo=999`)).corpo.length, 0, 'filtro por leitor');
   for (const tipo of ['retiradas', 'acessos']) {
     const x = await adm('GET', `/api/relatorio/${tipo}.xlsx?inicio=${hoje}`);
     assert.equal(x.status, 200);
@@ -340,4 +361,117 @@ test('[F30] diagnóstico: mapa de funcionalidades e verificação do sistema', a
   const v = (await adm('POST', '/api/diagnostico/verificar')).corpo;
   assert.ok(v.itens.some((i) => i.nome === 'Integridade do banco de dados' && i.status === 'ok'));
   assert.ok(v.itens.some((i) => i.nome === 'Termos de consentimento' && i.status === 'alerta'), 'aponta pessoa sem termo');
+});
+
+// ---------------- Testes adicionados após a validação independente ----------------
+const reentrar = async () => {
+  await adm('POST', '/api/login', { login: 'admin', senha: 'senha-admin-2' });
+  await lic('POST', '/api/login', { login: 'licenciador', senha: SENHA_LIC });
+  await port('POST', '/api/login', { login: 'porteiro', senha: 'porteiro2' });
+};
+
+test('[F32] busca: curingas, aspas soltas, limites e validação de filtros', async () => {
+  await reentrar();
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  await adm('POST', '/api/turmas', { nome: '5ª Série' });
+  const t5 = (await adm('GET', '/api/turmas')).corpo.find((t) => t.nome === '5ª Série').id;
+  await adm('POST', '/api/alunos', { nome: 'Bia 50% Silva', turma_id: t5 });
+  const bia = (await adm('GET', '/api/alunos')).corpo.find((a) => a.nome.startsWith('Bia')).id;
+  const r = (await adm('POST', '/api/responsaveis', { nome: "Ana d'Ávila", foto: FOTO, alunos: [bia] })).corpo;
+  await adm('POST', `/api/simular/${r.id}`);
+  const ret = async (q) => (await adm('GET', `/api/retiradas?inicio=${hoje}&${q}`));
+  const n = async (q) => (await ret(q)).corpo.length;
+  const total = await n('');
+  assert.ok(total >= 2);
+  assert.equal(await n('busca=%25'), 1, '% é texto, não curinga: só encontra quem tem "%" (Bia 50% Silva)');
+  assert.equal(await n('busca=_'), 0, '_ é texto, não curinga');
+  assert.equal(await n(`busca=${encodeURIComponent('50%')}`), 1, '"50%" encontra o texto literal');
+  assert.equal(await n(`busca=${encodeURIComponent('"bia')}`), 1, 'aspas não fechadas são ignoradas');
+  assert.equal(await n(`busca=${encodeURIComponent('""')}`), total, 'aspas vazias não filtram');
+  assert.equal(await n(`busca=${encodeURIComponent("d'avila")}`), 1, 'apóstrofo e acento');
+  assert.equal(await n('busca=5a'), 1, '"5a" encontra "5ª"');
+  assert.equal((await ret(`busca=${encodeURIComponent(Array(21).fill('a').join(' '))}`)).status, 400, 'mais de 20 termos');
+  assert.equal((await ret('horaInicio=25:00')).status, 400, 'horário inválido');
+  assert.equal(await n('horaInicio=0:00'), total, 'horário H:MM aceito');
+  assert.equal((await adm('GET', '/api/retiradas?inicio=2026-02-30')).status, 400, 'data inexistente');
+  assert.equal((await ret('limite=1.5')).status, 200, 'limite fracionário não quebra');
+  assert.equal((await ret('limite=-1')).status, 400, 'limite negativo');
+  assert.equal((await ret('status=xyz')).status, 400, 'situação inválida');
+  assert.equal((await adm('GET', `/api/retiradas?fim=${hoje}`)).corpo.length, total, 'só "fim" = aquele dia');
+  const agora = new Date(); const hh = (d) => d.toTimeString().slice(0, 5);
+  const ini = hh(new Date(agora.getTime() + 60 * 60000)), fim = hh(new Date(agora.getTime() + 30 * 60000));
+  if (ini > fim) assert.equal(await n(`horaInicio=${ini}&horaFim=${fim}`), total, 'faixa que atravessa a meia-noite inclui o horário atual');
+  assert.equal(await n('entreguePor=porteiro'), 1, 'entregue por sem diferenciar maiúsculas');
+});
+
+test('[F33] operação dos leitores', async () => {
+  assert.equal((await adm('POST', '/api/dispositivos/testar', {})).status, 400, 'testar sem dados');
+  const t = await adm('POST', '/api/dispositivos/testar', { ip: '192.0.2.10', usuario: 'admin', senha: 'x' });
+  assert.equal(t.status, 400, 'leitor inexistente retorna erro claro');
+  const tokens = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).corpo;
+  await adm('POST', '/api/licencas', { token: tokens[0].token });
+  const disp = { nome: 'Leitor 2', modelo: 'SS 3531 MF Lite', ip: '192.0.2.11', porta: 80, usuario: 'admin', senha: 'x' };
+  const d = (await adm('POST', '/api/dispositivos', disp)).corpo;
+  assert.equal((await adm('POST', `/api/dispositivos/${d.id}/renovar`)).status, 400, 'renovar com licença válida');
+  await adm('PUT', `/api/dispositivos/${d.id}`, { ...disp, senha: undefined, ativo: false });
+  assert.equal((await adm('GET', '/api/dispositivos')).corpo.dispositivos.find((x) => x.id === d.id).situacao, 'pausado');
+  assert.equal((await adm('POST', `/api/leitor/${d.id}/hora`)).status, 400, 'ação em leitor pausado');
+  ids.disp2 = d.id;
+});
+
+test('[F35] barra de status', async () => {
+  const s = (await port('GET', '/api/status')).corpo;
+  assert.ok('leitor' in s && 'paineis' in s && 'pendentes' in s);
+  assert.equal(s.leitor.total, 1);
+  assert.equal((await anon('GET', '/api/status')).status, 401);
+});
+
+test('[F25] [F36] backup: retenção, download, pastas e importação pela pasta', async () => {
+  const pasta2 = join(TMP, 'backups2');
+  await adm('PUT', '/api/backup', { pasta: pasta2, manter: 1 });
+  await adm('POST', '/api/backup/agora');
+  await new Promise((r) => setTimeout(r, 1100));
+  const b2 = (await adm('POST', '/api/backup/agora')).corpo;
+  assert.deepEqual(readdirSync(pasta2), [b2.arquivo], 'mantém só a cópia mais recente');
+  const dl = await adm('GET', `/api/backup/baixar/${encodeURIComponent(b2.arquivo)}`);
+  assert.equal(dl.status, 200);
+  assert.equal(dl.corpo.subarray(0, 5).toString(), 'CABK1');
+  assert.equal((await adm('GET', '/api/backup/baixar/..%2Fconfig.json')).status >= 400, true);
+  assert.ok((await adm('GET', '/api/backup/pastas')).corpo.pastas.length > 0);
+  assert.equal((await adm('POST', '/api/backup/verificar-pasta', { pasta: join(TMP, 'nova-pasta') })).status, 200);
+  const lista = (await lic('GET', '/api/licenciador/backups')).corpo;
+  assert.equal(lista.backups.length, 1);
+  const imp = await lic('POST', `/api/licenciador/importar?arquivo=${encodeURIComponent(b2.arquivo)}`, undefined, { 'X-Senha-Backup': b64(SENHA_BACKUP) });
+  assert.equal(imp.status, 200, 'importar backup da pasta configurada');
+  await reentrar();
+});
+
+test('[F27] [F37] retenção nos relatórios e fotos de eventos', async () => {
+  const dirEv = join(DADOS, 'eventos');
+  mkdirSync(dirEv, { recursive: true });
+  writeFileSync(join(dirEv, 'ev-antigo.jpg'), Buffer.from('x'));
+  writeFileSync(join(dirEv, 'ev-novo.jpg'), Buffer.from('x'));
+  const velho = (Date.now() - 60 * 86400000) / 1000;
+  utimesSync(join(dirEv, 'ev-antigo.jpg'), velho, velho);
+  assert.equal((await anon('GET', '/eventos-fotos/ev-novo.jpg')).status, 401, 'foto de evento exige login');
+  assert.equal((await lic('GET', '/eventos-fotos/ev-novo.jpg')).status, 200);
+  const r = (await adm('PUT', '/api/retencao', { mesesHistorico: 12, diasFotosEventos: 30 })).corpo;
+  assert.ok(r.ultimoResultado.fotos >= 1);
+  assert.ok(!existsSync(join(dirEv, 'ev-antigo.jpg')) && existsSync(join(dirEv, 'ev-novo.jpg')), 'só a foto antiga é eliminada');
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  const x = await adm('GET', `/api/relatorio/acessos.xlsx?inicio=${hoje}`);
+  const planilha = lerZip(x.corpo)['xl/worksheets/sheet1.xml'];
+  assert.match(planilha, /Política de retenção \(LGPD\)/, 'política explícita no Excel');
+});
+
+test('[F06] licenciador acessa fotos, logos, SSE e downloads', async () => {
+  const foto = (await lic('GET', '/api/responsaveis')).corpo.find((r) => r.foto)?.foto;
+  if (foto) assert.equal((await lic('GET', `/fotos/${foto}`)).status, 200);
+  await lic('PUT', '/api/identidade', { logo: FOTO });
+  const logo = (await lic('GET', '/api/identidade')).corpo.logo;
+  assert.equal((await lic('GET', `/marca/${logo}`)).status, 200);
+  const ctrl = new AbortController();
+  const s = await fetch(B + '/api/painel/stream', { headers: { Cookie: lic.cookie() }, signal: ctrl.signal });
+  assert.equal(s.status, 200); ctrl.abort();
+  for (const tipo of ['retiradas', 'acessos']) assert.equal((await lic('GET', `/api/relatorio/${tipo}.xlsx`)).status, 200);
 });

@@ -234,7 +234,7 @@ export function salvarPerfil(id, { nome, permissoes = [] }) {
   if (id) {
     if (!validas.includes('usuarios')) {
       const restantes = db.prepare(`SELECT COUNT(*) AS n FROM usuarios u JOIN perfis p ON p.id = u.perfil_id
-                                     WHERE u.ativo = 1 AND p.id <> ? AND p.permissoes LIKE '%"usuarios"%'`).get(id).n;
+                                     WHERE u.ativo = 1 AND u.oculto = 0 AND p.id <> ? AND p.permissoes LIKE '%"usuarios"%'`).get(id).n;
       if (restantes === 0) throw erro('Ao menos um perfil em uso precisa da permissão "Gerenciar usuários"');
     }
     db.prepare('UPDATE perfis SET nome = ?, permissoes = ? WHERE id = ?').run(nome.trim(), JSON.stringify(validas), id);

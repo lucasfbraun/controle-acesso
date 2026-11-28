@@ -14,7 +14,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { randomBytes, createCipheriv, createDecipheriv, publicEncrypt, privateDecrypt, createPrivateKey, constants as cc } from 'node:crypto';
 import { homedir, platform } from 'node:os';
 import { db, getEstado, setEstado } from './db.js';
-import { config, DIR_DADOS, DIR_FOTOS, DIR_EVENTOS } from './config.js';
+import { config, DIR_DADOS, DIR_FOTOS, DIR_EVENTOS, lerJsonSeguro } from './config.js';
 import { DIR_MARCA } from './identidade.js';
 
 const MAGICO = Buffer.from('CABK1\n');
@@ -28,13 +28,13 @@ if (!backupConfigurado()) console.warn('[backup] chaves de backup ausentes em co
 const PADRAO = { ativo: false, periodicidade: 'diario', hora: '02:00', diaSemana: 0, intervaloHoras: 6, pasta: join(DIR_DADOS, 'backups'), manter: 30 };
 
 export function obterConfigBackup() {
-  const salvo = existsSync(ARQ_CONFIG) ? JSON.parse(readFileSync(ARQ_CONFIG, 'utf8')) : {};
+  const salvo = lerJsonSeguro(ARQ_CONFIG);
   const c = { ...PADRAO, ...salvo };
   return { ...c, configurado: backupConfigurado(), ultimo: getEstado('backup_ultimo'), ultimoErro: getEstado('backup_ultimo_erro'), proximo: proximaExecucao(c) };
 }
 
 export function salvarConfigBackup(d) {
-  const c = { ...PADRAO, ...(existsSync(ARQ_CONFIG) ? JSON.parse(readFileSync(ARQ_CONFIG, 'utf8')) : {}) };
+  const c = { ...PADRAO, ...(lerJsonSeguro(ARQ_CONFIG)) };
   if (d.ativo !== undefined) c.ativo = !!d.ativo;
   if (d.periodicidade !== undefined) {
     if (!['diario', 'semanal', 'intervalo'].includes(d.periodicidade)) throw erro('Periodicidade inválida');
@@ -48,6 +48,14 @@ export function salvarConfigBackup(d) {
   if (c.ativo && !backupConfigurado()) throw erro('Backup não configurado nesta instalação (execute npm run backup:configurar).');
   writeFileSync(ARQ_CONFIG, JSON.stringify(c, null, 2));
   return obterConfigBackup();
+}
+
+/** Confere a pasta sem criar nada (usado pela verificação do sistema). */
+export function situacaoPasta(caminho) {
+  const abs = resolve(String(caminho || ''));
+  if (!existsSync(abs)) return { caminho: abs, existe: false, gravavel: false };
+  try { accessSync(abs, constants.W_OK); return { caminho: abs, existe: true, gravavel: true }; }
+  catch { return { caminho: abs, existe: true, gravavel: false }; }
 }
 
 /** Garante que a pasta existe (cria se preciso) e tem permissão de escrita. */
@@ -216,7 +224,9 @@ export function abrirBackup(buf, senha) {
   return { cabecalho: { ...cab, chavePrivada: undefined, chaveCifrada: undefined }, arquivos };
 }
 
-const NAO_RESTAURAR = new Set(['sessoes', 'sqlite_sequence']);
+// Não vêm do backup: sessões, o histórico de tokens do licenciador desta instalação e o controle de autoincremento.
+// (Licenciadores ocultos que vierem no backup são removidos por garantirLicenciador logo após a importação.)
+const NAO_RESTAURAR = new Set(['sessoes', 'sqlite_sequence', 'tokens_gerados']);
 
 /**
  * Substitui o banco e os arquivos atuais pelo conteúdo do backup.

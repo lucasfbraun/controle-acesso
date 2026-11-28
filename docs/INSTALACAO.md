@@ -12,6 +12,28 @@ Para quem vai instalar o sistema no computador da escola. Leva cerca de 30 minut
 | TV da portaria | Qualquer TV com navegador ou um mini PC/stick ligado à TV |
 | Token de licença | Um por leitor, fornecido pelo licenciador |
 
+## Atalho: instalação em um passo
+
+Copie a pasta do sistema para a máquina nova, instale o Node.js e dê dois cliques em **`instalar.bat`**
+(de preferência com *botão direito → Executar como administrador*, para liberar o firewall). Ele:
+
+1. confere o Node.js (22.5 ou superior);
+2. cria o `config.json` e pergunta a senha inicial do admin, o licenciamento (login, senha e chave do fornecedor) e a senha de backup;
+3. libera o firewall nas portas 3000 e 3443 (se executado como Administrador);
+4. cria os atalhos na **Inicialização do Windows** e na **Área de Trabalho**;
+5. inicia o servidor e abre a administração.
+
+Pode ser executado de novo sem perder nada. Os arquivos `.bat` funcionam em qualquer pasta (usam caminhos relativos).
+
+| Arquivo | Para que serve |
+|---|---|
+| `instalar.bat` | Instalação completa em uma máquina nova |
+| `iniciar-servidor.bat` | Inicia o servidor (com supervisor que reinicia se cair; não abre duas cópias) |
+| `parar-servidor.bat` | Para o servidor |
+| `instalar-atalhos.bat` | Cria os atalhos de inicialização e da área de trabalho |
+
+As seções abaixo detalham cada etapa, para quem prefere fazer manualmente.
+
 ## 2. Rede (IP fixo)
 
 O sistema e o leitor se encontram pelo IP, por isso os dois precisam de **IP fixo**:

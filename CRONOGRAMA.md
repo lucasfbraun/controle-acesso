@@ -73,6 +73,16 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Busca robusta no Histórico: sem acentos, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e **quem entregou**; filtros de turma, entregue por, horário e espera mínima
 - [x] 27 testes automatizados cobrindo as 32 funcionalidades
 
+### Entregue em 28/11 (rodada 12)
+- [x] Arquivos `.bat` para qualquer máquina: `instalar.bat` (instalação em um passo), `iniciar-servidor.bat`, `parar-servidor.bat`, `instalar-atalhos.bat` (Inicialização + Área de Trabalho)
+- [x] Supervisor com trava: nunca roda duas cópias (atalho, área de trabalho e serviço podem coexistir)
+- [x] Validação independente (subagente) e correções:
+  - licenciador: trocar o login no config revoga o anterior; backup importado não traz licenciadores nem apaga o histórico de tokens; usuário da escola com o mesmo login não é tomado; a escola não fica sem gestor de usuários por causa do licenciador oculto
+  - busca: `%` e `_` como texto; aspas soltas ignoradas; até 20 termos (erro claro acima disso); ª/º; datas e horários inválidos recusados; faixa de horário que atravessa a meia-noite; "entregue por" sem diferenciar maiúsculas
+  - diagnóstico: sem falso OK (leitores pausados, pendências, HTTPS que não subiu, serviço desativado, senha inicial em qualquer usuário); não cria pasta ao verificar; tolera arquivos de configuração corrompidos; parser de testes com subtestes, SKIP/TODO e erros de várias linhas; testes encerrados de fato se passarem do tempo
+  - mapa: 40 funcionalidades (incluídas operação dos leitores, simulação, barra de status, download/pastas de backup, fotos de eventos, painel, início automático e HTTPS)
+- [x] 36 testes automatizados (5 arquivos) cobrindo 38 funcionalidades; 2 de validação manual (HTTPS e efeitos visuais/sonoros do painel)
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -187,6 +197,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (12) | Instalação em um passo (`instalar.bat`) e scripts de início/parada para qualquer máquina; correções da validação independente (licenciador, busca, diagnóstico, mapa); limpeza dos cadastros de teste a pedido. |
 | 28/11/2026 (11) | Mapa de funcionalidades e aba Diagnóstico (verificação do sistema e execução dos testes pela interface); licenciador com acesso a todas as rotas verificado por teste; busca robusta no Histórico (inclusive por quem entregou). |
 | 28/11/2026 (10) | Pendências de desenvolvimento resolvidas: troca obrigatória de senha, serviço do Windows com supervisor, guia de instalação, retenção LGPD explícita nos relatórios, termo de consentimento, senhas dos leitores cifradas, HTTPS local, relógio a cada 6 h, limpeza de código e testes de integração. Restam validações em campo e ações da escola. |
 | 28/11/2026 (9) | Cronograma revisado: corrigidas informações desatualizadas (stream attach não é mais usado, limite de 100 KB nas logos, permissões novas) e criada a lista do que falta para finalizar com prioridades e datas. Botão "Executar agora" no backup. |

@@ -8,25 +8,41 @@ const hoje = () => new Date().toLocaleDateString('sv-SE');
 /** Lê e valida filtros da query string. */
 export function lerFiltros(url) {
   const q = new URL(url, 'http://x').searchParams;
-  let inicio = q.get('inicio') || q.get('data') || hoje();
+  const invalido = (msg) => Object.assign(new Error(msg), { status: 400 });
+  // Só "fim" informado: considera aquele dia (antes virava "de hoje até fim").
+  let inicio = q.get('inicio') || q.get('data') || q.get('fim') || hoje();
   let fim = q.get('fim') || q.get('data') || inicio;
-  if (!DATA.test(inicio) || !DATA.test(fim)) throw Object.assign(new Error('Datas inválidas (use AAAA-MM-DD)'), { status: 400 });
+  const dataReal = (d) => DATA.test(d) && new Date(d + 'T12:00:00').toLocaleDateString('sv-SE') === d;
+  if (!dataReal(inicio) || !dataReal(fim)) throw invalido('Datas inválidas (use AAAA-MM-DD com uma data existente)');
   if (fim < inicio) [inicio, fim] = [fim, inicio];
   const tipo = q.get('tipo') || '';
-  const hora = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
+  const hora = (campo) => {
+    const v = (q.get(campo) || '').trim();
+    if (!v) return '';
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(v);
+    if (!m || Number(m[1]) > 23) throw invalido(`Horário inválido: ${v} (use HH:MM)`);
+    return `${m[1].padStart(2, '0')}:${m[2]}`;
+  };
+  const limiteTxt = q.get('limite');
+  const limite = limiteTxt == null || limiteTxt === '' ? 5000 : Math.trunc(Number(limiteTxt));
+  if (!Number.isFinite(limite) || limite < 1) throw invalido('Limite inválido');
+  const status = q.get('status') || '', resultado = q.get('resultado') || '';
+  if (status && !['aguardando', 'entregue'].includes(status)) throw invalido('Situação inválida');
+  if (resultado && !['liberado', 'negado'].includes(resultado)) throw invalido('Resultado inválido');
+  if (tipo && !['responsavel', 'funcionario', 'nao_identificado'].includes(tipo)) throw invalido('Tipo de pessoa inválido');
   return {
     inicio, fim,
-    status: q.get('status') || '',          // aguardando | entregue
-    resultado: q.get('resultado') || '',    // liberado | negado
-    tipo: ['responsavel', 'funcionario', 'nao_identificado'].includes(tipo) ? tipo : '', // vazio = todos
+    status,                                 // aguardando | entregue
+    resultado,                              // liberado | negado
+    tipo,                                   // vazio = todos
     dispositivo: Number(q.get('dispositivo')) || null,
     turma: Number(q.get('turma')) || null,
     entreguePor: (q.get('entreguePor') || '').trim(),
-    horaInicio: hora(q.get('horaInicio')),
-    horaFim: hora(q.get('horaFim')),
+    horaInicio: hora('horaInicio'),
+    horaFim: hora('horaFim'),
     esperaMin: Math.max(0, Number(q.get('esperaMin')) || 0),
     busca: (q.get('busca') || '').trim(),
-    limite: Math.min(Number(q.get('limite')) || 5000, 20000),
+    limite: Math.min(limite, 20000),
   };
 }
 
@@ -34,20 +50,32 @@ export function lerFiltros(url) {
  * Quebra a busca em termos: palavras soltas ou "frases entre aspas".
  * Cada termo precisa aparecer em pelo menos um dos campos (sem diferenciar acentos e maiúsculas).
  */
+export const MAX_TERMOS = 20;
 export function termosBusca(busca) {
   const termos = [];
-  for (const m of String(busca || '').matchAll(/"([^"]+)"|(\S+)/g)) {
-    const t = normalizar((m[1] || m[2]).trim());
+  for (const m of String(busca || '').matchAll(/"([^"]*)"|(\S+)/g)) {
+    // Aspas soltas (frase não fechada) são ignoradas: "maria vira maria.
+    const t = normalizar((m[1] ?? m[2]).replace(/"/g, '').trim()).replace(/\s+/g, ' ');
     if (t) termos.push(t);
   }
-  return termos.slice(0, 10);
+  if (termos.length > MAX_TERMOS) throw Object.assign(new Error(`Busca com termos demais (máximo ${MAX_TERMOS})`), { status: 400 });
+  return termos;
 }
+
+// % e _ são curingas do LIKE: na busca do usuário valem como texto comum.
+const escaparLike = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
 
 function condicaoBusca(busca, campos, cond, args) {
   for (const termo of termosBusca(busca)) {
-    cond.push(`(${campos.map((c) => `sem_acento(${c}) LIKE ?`).join(' OR ')})`);
-    for (let i = 0; i < campos.length; i++) args.push(`%${termo}%`);
+    cond.push(`(${campos.map((c) => `sem_acento(${c}) LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    for (let i = 0; i < campos.length; i++) args.push(`%${escaparLike(termo)}%`);
   }
+}
+
+function filtroHorario(expr, ini, fim, cond, args) {
+  if (ini && fim && ini > fim) { cond.push(`(${expr} >= ? OR ${expr} <= ?)`); args.push(ini, fim); return; } // atravessa a meia-noite
+  if (ini) { cond.push(`${expr} >= ?`); args.push(ini); }
+  if (fim) { cond.push(`${expr} <= ?`); args.push(fim); }
 }
 
 // Alunos e turmas vinculados a uma pessoa (para busca e exibição)
@@ -61,9 +89,8 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
   if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = f.responsavel_id AND a.turma_id = ?)'); args.push(turma); }
   if (entreguePor === '__ninguem__') cond.push('f.entregue_por_nome IS NULL');
-  else if (entreguePor) { cond.push('f.entregue_por_nome = ?'); args.push(entreguePor); }
-  if (horaInicio) { cond.push("strftime('%H:%M', f.chegada) >= ?"); args.push(horaInicio); }
-  if (horaFim) { cond.push("strftime('%H:%M', f.chegada) <= ?"); args.push(horaFim); }
+  else if (entreguePor) { cond.push('f.entregue_por_nome = ? COLLATE NOCASE'); args.push(entreguePor); }
+  filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
   if (esperaMin) { cond.push("(julianday(COALESCE(f.entregue_em, datetime('now','localtime'))) - julianday(f.chegada)) * 1440 >= ?"); args.push(esperaMin); }
   condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id')], cond, args);
   return db.prepare(`
@@ -90,8 +117,7 @@ export function consultarAcessos({ inicio, fim, resultado, busca, tipo, disposit
   if (tipo === 'nao_identificado') cond.push('r.id IS NULL');
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
   if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = r.id AND a.turma_id = ?)'); args.push(turma); }
-  if (horaInicio) { cond.push(`strftime('%H:%M', ${quando}) >= ?`); args.push(horaInicio); }
-  if (horaFim) { cond.push(`strftime('%H:%M', ${quando}) <= ?`); args.push(horaFim); }
+  filtroHorario(`strftime('%H:%M', ${quando})`, horaInicio, horaFim, cond, args);
   condicaoBusca(busca, ['r.nome', 'r.cargo', 'r.parentesco', 'r.documento', 'e.user_id', 'd.nome', ALUNOS_DE('r.id')], cond, args);
   return db.prepare(`
     SELECT e.id, ${quando} AS quando, e.user_id, e.liberado, e.metodo, e.erro, e.origem,
@@ -111,7 +137,7 @@ const ERROS = { 0: '', 16: 'Não autorizado', 17: 'Credencial perdida/cancelada'
 
 function descreverFiltros(f) {
   const partes = [];
-  if (f.tipo) partes.push(f.tipo === 'nao_identificado' ? 'não identificados' : `${ROTULO_TIPO[f.tipo].toLowerCase()}s`);
+  if (f.tipo) partes.push({ nao_identificado: 'não identificados', responsavel: 'responsáveis', funcionario: 'funcionários' }[f.tipo]);
   if (f.dispositivo) { const d = db.prepare('SELECT nome FROM dispositivos WHERE id = ?').get(f.dispositivo); if (d) partes.push(`leitor ${d.nome}`); }
   if (f.turma) { const tu = db.prepare('SELECT nome FROM turmas WHERE id = ?').get(f.turma); if (tu) partes.push(`turma ${tu.nome}`); }
   if (f.entreguePor) partes.push(f.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${f.entreguePor}`);

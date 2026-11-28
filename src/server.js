@@ -116,6 +116,8 @@ rota('POST', '/api/turmas', async (req) => {
 });
 rota('PUT', '/api/turmas/:id', async (req, p) => {
   const { nome, periodo } = await lerJson(req);
+  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
   db.prepare('UPDATE turmas SET nome = ?, periodo = ? WHERE id = ?').run(nome, periodo || null, p.id);
   return { ok: true };
 });
@@ -157,6 +159,9 @@ function lerDispositivosPermitidos(valor) {
   if (!Array.isArray(valor)) throw erro400('Lista de dispositivos inválida');
   const ids = [...new Set(valor.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
   if (!ids.length) throw erro400('Selecione ao menos um dispositivo ou escolha "Todos os dispositivos"');
+  const existentes = new Set(db.prepare('SELECT id FROM dispositivos').all().map((d) => d.id));
+  const invalidos = ids.filter((id) => !existentes.has(id));
+  if (invalidos.length) throw erro400(`Dispositivo inexistente: ${invalidos.join(', ')}`);
   return JSON.stringify(ids);
 }
 
@@ -488,10 +493,11 @@ if (config.https?.pfx) {
       const seguro = createServerHttps({ pfx: readFileSync(caminhoPfx), passphrase: config.https.senha || '' }, tratarRequisicao);
       const porta = config.https.porta || 3443;
       seguro.listen(porta, config.servidor.host, () => {
+        config.https.ativo = true;
         const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
         console.log(`  HTTPS:   https://localhost:${porta}/admin` + ips.map((ip) => `\n  HTTPS:   https://${ip}:${porta}/admin`).join('') + '\n');
       });
-      seguro.on('error', (e) => console.warn('[https] não foi possível iniciar:', e.message));
+      seguro.on('error', (e) => { config.https.ativo = false; config.https.erro = e.message; console.warn('[https] não foi possível iniciar:', e.message); });
     } catch (e) {
       console.warn('[https] certificado inválido:', e.message);
     }

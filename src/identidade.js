@@ -2,7 +2,7 @@
 // Padrões vêm do config.json (chave "identidade"); alterações feitas pelo admin ficam em data/identidade.json.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { config, DIR_DADOS } from './config.js';
+import { config, DIR_DADOS, lerJsonSeguro } from './config.js';
 
 export const DIR_MARCA = join(DIR_DADOS, 'marca');
 mkdirSync(DIR_MARCA, { recursive: true });
@@ -23,7 +23,7 @@ const TIPOS_LOGO = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/jpeg': '
 const TIPOS_FUNDO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export function obterIdentidade() {
-  const salvo = existsSync(ARQUIVO) ? JSON.parse(readFileSync(ARQUIVO, 'utf8')) : {};
+  const salvo = lerJsonSeguro(ARQUIVO);
   return { ...PADRAO, ...(config.identidade || {}), ...salvo };
 }
 

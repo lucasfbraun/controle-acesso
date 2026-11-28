@@ -34,7 +34,7 @@ export const FUNCIONALIDADES = [
   // Histórico e relatórios
   { id: 'F21', modulo: 'Relatórios', nome: 'Histórico de retiradas e acessos', onde: 'Admin → Histórico', permissao: 'historico', descricao: 'Filtros por período, busca, situação, resultado, leitor e tipo de pessoa.' },
   { id: 'F32', modulo: 'Relatórios', nome: 'Busca avançada no histórico', onde: 'Admin → Histórico', permissao: 'historico', descricao: 'Sem acentos/maiúsculas, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e quem entregou; filtros de turma, entregue por, horário e espera.' },
-  { id: 'F22', modulo: 'Relatórios', nome: 'Exportação Excel e PDF', onde: 'Admin → Histórico', permissao: 'historico', descricao: 'Planilha .xlsx nativa e relatório PDF, respeitando os filtros.' },
+  { id: 'F22', modulo: 'Relatórios', nome: 'Exportação Excel e PDF', onde: 'Admin → Histórico', permissao: 'historico', descricao: 'Planilha .xlsx nativa (testada) e relatório PDF gerado no navegador (validação manual), respeitando os filtros.' },
 
   // Identidade visual
   { id: 'F23', modulo: 'Identidade', nome: 'Identidade visual', onde: 'Admin → Identidade visual', permissao: 'identidade', descricao: 'Nome da escola, logo e cores com contraste automático.' },
@@ -50,4 +50,14 @@ export const FUNCIONALIDADES = [
   // Sistema
   { id: 'F30', modulo: 'Sistema', nome: 'Diagnóstico e testes', onde: 'Admin → Diagnóstico', permissao: 'diagnostico', descricao: 'Verificação do ambiente e execução dos testes automatizados pela interface.' },
   { id: 'F31', modulo: 'Sistema', nome: 'Licenciador: geração de tokens', onde: '/licenciador', permissao: 'licenciador', descricao: 'Tokens com quantidade, vencimento e cliente; histórico dos gerados.' },
+
+  // Operação e infraestrutura
+  { id: 'F33', modulo: 'Leitores', nome: 'Operação dos leitores', onde: 'Admin → Dispositivos', permissao: 'dispositivos / leitor', descricao: 'Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest.' },
+  { id: 'F34', modulo: 'Cadastros', nome: 'Simular reconhecimento', onde: 'Responsáveis → Testar; npm run simular', permissao: 'cadastros', descricao: 'Coloca um responsável na fila sem passar pelo leitor, para testar o painel.' },
+  { id: 'F35', modulo: 'Sistema', nome: 'Barra de status', onde: 'Topo do admin e do painel', permissao: '—', descricao: 'Leitores conectados, painéis abertos e pessoas pendentes de sincronização.' },
+  { id: 'F36', modulo: 'Backup', nome: 'Download, pastas e importação pela pasta', onde: 'Admin → Backup; /licenciador', permissao: 'backup / licenciador', descricao: 'Baixar backup, navegar e verificar pastas do servidor, retenção de cópias e importação de um backup da pasta configurada.' },
+  { id: 'F37', modulo: 'LGPD', nome: 'Fotos de eventos', onde: 'Automática', permissao: '—', descricao: 'Fotos registradas pelos leitores: acesso só com login e eliminação após o prazo de retenção.' },
+  { id: 'F38', modulo: 'Painel', nome: 'Som, relógio e tempo de espera', onde: 'Painel da TV', permissao: 'painel.ver', descricao: 'Aviso sonoro a cada chegada, relógio e contador de espera com cores.', validacaoManual: 'Abrir o painel, ativar o som e simular um reconhecimento.' },
+  { id: 'F39', modulo: 'Sistema', nome: 'Início automático e supervisor', onde: 'iniciar-servidor.bat, atalhos, serviço do Windows', permissao: '—', descricao: 'Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows.' },
+  { id: 'F40', modulo: 'Sistema', nome: 'HTTPS na rede local', onde: 'npm run https:configurar', permissao: '—', descricao: 'Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo.', validacaoManual: 'Executar npm run https:configurar e abrir https://<ip>:3443/admin.' },
 ];
