@@ -1,6 +1,6 @@
 {
   "name": "controle-acesso-escolar",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Painel de retirada escolar integrado ao controle facial Intelbras SS 3531 MF Lite (funciona offline, na rede local)",
   "type": "module",
   "private": true,
@@ -21,6 +21,7 @@
     "servico:parar": "node tools/servico.js parar",
     "servico:status": "node tools/servico.js status",
     "supervisor": "node tools/supervisor.js",
-    "mapa:gerar": "node tools/gerar-mapa.js"
+    "mapa:gerar": "node tools/gerar-mapa.js",
+    "instalador:gerar": "node tools/gerar-instalador.js"
   }
 }

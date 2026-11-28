@@ -3,3 +3,5 @@ data/
 config.json
 *.log
 .env
+dist/
+instalador/cache/

@@ -12,6 +12,24 @@ Para quem vai instalar o sistema no computador da escola. Leva cerca de 30 minut
 | TV da portaria | Qualquer TV com navegador ou um mini PC/stick ligado à TV |
 | Token de licença | Um por leitor, fornecido pelo licenciador |
 
+## Instalador (recomendado)
+
+Um único arquivo traz **tudo** o que a máquina nova precisa, inclusive o Node.js — funciona sem internet.
+
+1. Na máquina de desenvolvimento, gere o instalador: `npm run instalador:gerar`
+   → `dist\RetiradaEscolar-Instalador-<versão>.exe` (cerca de 30 MB).
+2. Leve o `.exe` para a máquina nova (pendrive, rede) e dê dois cliques.
+3. Aceite o pedido de administrador. O instalador:
+   - instala o Node.js 22 embutido, se o computador não tiver;
+   - copia o sistema para `C:\RetiradaEscolar` (ou outra pasta que você indicar);
+   - pergunta a senha inicial do admin, o licenciamento (login, senha e **chave do fornecedor**) e a senha de backup;
+   - libera o firewall, cria os atalhos (Inicialização e Área de Trabalho) e inicia o servidor.
+
+**Atualizar** uma máquina que já tem o sistema: rode o instalador da versão nova. Ele para o servidor, troca os arquivos e **mantém `data\` e `config.json`** (cadastros, fotos, histórico, licenças e configurações).
+
+> Os atalhos são criados para o usuário que aprovou o pedido de administrador. Instale com o mesmo usuário que vai usar o computador.
+> Para os tokens de licença gerados por você valerem na escola, informe na instalação a **mesma chave de licenciamento** (`licenca.segredo` do seu `config.json`).
+
 ## Atalho: instalação em um passo
 
 Copie a pasta do sistema para a máquina nova, instale o Node.js e dê dois cliques em **`instalar.bat`**

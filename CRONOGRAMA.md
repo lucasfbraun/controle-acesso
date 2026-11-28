@@ -88,6 +88,15 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Interação e transições, sem excesso**: abas como controle segmentado com indicador deslizante; conteúdo e linhas das tabelas entram suavemente ao trocar de aba; números dos resumos contam até o valor; janelas abrem e fecham com escala e fundo desfocado; avisos em pílula com mola; botões encolhem ao clicar; fila da TV com entrada em mola, saída deslizando, brilho de chegada e contador que "pula"; indicador de status com pulso suave; tudo desligado com "reduzir movimento" do sistema
 - [x] `.bat` fecham sozinhos e o servidor roda em segundo plano, sem janela
 
+### Entregue em 28/11 (rodada 14)
+- [x] **Instalador de arquivo único** (`npm run instalador:gerar` → `dist\RetiradaEscolar-Instalador-1.0.0.exe`, 29 MB), feito com o IExpress do Windows
+  - inclui o Node.js 22 oficial (baixado de nodejs.org e verificado pelo SHA-256) → instala sem internet
+  - pede administrador, copia para `C:\RetiradaEscolar`, configura (admin, licença, backup), firewall, atalhos e inicia o servidor
+  - atualização mantém `data\` e `config.json`
+  - validado: extração, conteúdo (sem dados/segredos/testes), configuração e início do servidor a partir da cópia instalada
+- [ ] Validar o instalador numa máquina limpa (sem Node.js) — a instalação do Node e o pedido de administrador só podem ser testados lá
+- [x] Versão 1.0.0
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -202,6 +211,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. |
 | 28/11/2026 (13) | Identidade visual Apple com transições discretas em todas as telas; scripts .bat fecham sozinhos e o servidor roda sem janela. |
 | 28/11/2026 (12) | Instalação em um passo (`instalar.bat`) e scripts de início/parada para qualquer máquina; correções da validação independente (licenciador, busca, diagnóstico, mapa); limpeza dos cadastros de teste a pedido. |
 | 28/11/2026 (11) | Mapa de funcionalidades e aba Diagnóstico (verificação do sistema e execução dos testes pela interface); licenciador com acesso a todas as rotas verificado por teste; busca robusta no Histórico (inclusive por quem entregou). |

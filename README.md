@@ -12,7 +12,7 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 - Windows/Linux com **Node.js 22.5+** (não precisa de `npm install`)
 - PC e leitor na mesma rede
 
-**Instalação na escola:** dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
+**Instalação na escola:** gere o instalador com `npm run instalador:gerar` e leve o único arquivo `dist\RetiradaEscolar-Instalador-<versão>.exe` para a máquina nova (inclui o Node.js; funciona sem internet). Alternativa: dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
 
 ## Como rodar
 ```bash
