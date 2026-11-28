@@ -3,25 +3,25 @@
 Resumo prático dos PDFs em `docs/intelbras/`, com o que foi **validado no SS 3531 MF Lite** (fw `3.002.00IB000.0.R, build 2025-06-18`).
 
 ## Autenticação
-HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e é repetida com `Authorization`. O leitor responde com `Connection: close`. ✅ validado
+HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e é repetida com `Authorization`. O leitor responde com `Connection: close`. Validado.
 
 ## Endpoints usados
 | Uso | Requisição | Validado |
 |---|---|---|
-| Modelo | `GET /cgi-bin/magicBox.cgi?action=getDeviceType` → `type=SS 3531 MF Lite` | ✅ |
-| Firmware | `GET /cgi-bin/magicBox.cgi?action=getSoftwareVersion` | ✅ |
-| Ler hora | `GET /cgi-bin/global.cgi?action=getCurrentTime` → `result=2026-11-28 13:49:13` | ✅ |
-| Definir hora | `GET /cgi-bin/global.cgi?action=setCurrentTime&time=yyyy-MM-dd%20HH:mm:ss` | ✅ |
-| Modo do equipamento | `GET /cgi-bin/configManager.cgi?action=getConfig&name=Intelbras_ModeCfg` → `DeviceMode=0` (StandAlone) | ✅ |
-| Cadastrar usuário | `POST /cgi-bin/AccessUser.cgi?action=insertMulti` `{UserList:[{UserID,UserName,UserType:0,Authority:2,Doors:[0],TimeSections:[255],ValidFrom,ValidTo}]}` (máx. 10) | ✅ |
+| Modelo | `GET /cgi-bin/magicBox.cgi?action=getDeviceType` → `type=SS 3531 MF Lite` | Sim |
+| Firmware | `GET /cgi-bin/magicBox.cgi?action=getSoftwareVersion` | Sim |
+| Ler hora | `GET /cgi-bin/global.cgi?action=getCurrentTime` → `result=2026-11-28 13:49:13` | Sim |
+| Definir hora | `GET /cgi-bin/global.cgi?action=setCurrentTime&time=yyyy-MM-dd%20HH:mm:ss` | Sim |
+| Modo do equipamento | `GET /cgi-bin/configManager.cgi?action=getConfig&name=Intelbras_ModeCfg` → `DeviceMode=0` (StandAlone) | Sim |
+| Cadastrar usuário | `POST /cgi-bin/AccessUser.cgi?action=insertMulti` `{UserList:[{UserID,UserName,UserType:0,Authority:2,Doors:[0],TimeSections:[255],ValidFrom,ValidTo}]}` (máx. 10) | Sim |
 | Atualizar usuário | `POST /cgi-bin/AccessUser.cgi?action=updateMulti` (mesmo corpo) | — |
-| Listar usuários | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCard&count=N` | ✅ |
-| Remover usuário | `GET /cgi-bin/AccessUser.cgi?action=removeMulti&UserIDList[0]=ID` | ✅ |
-| Cadastrar face | `POST /cgi-bin/AccessFace.cgi?action=insertMulti` `{FaceList:[{UserID,PhotoData:["<base64>"]}]}` | ✅ (rejeição) |
+| Listar usuários | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCard&count=N` | Sim |
+| Remover usuário | `GET /cgi-bin/AccessUser.cgi?action=removeMulti&UserIDList[0]=ID` | Sim |
+| Cadastrar face | `POST /cgi-bin/AccessFace.cgi?action=insertMulti` `{FaceList:[{UserID,PhotoData:["<base64>"]}]}` | Sim (rejeição) |
 | Atualizar face | `POST /cgi-bin/AccessFace.cgi?action=updateMulti` | — |
-| Remover face | `GET /cgi-bin/AccessFace.cgi?action=removeMulti&UserIDList[0]=ID` | ✅ |
-| Eventos tempo real | `GET /cgi-bin/eventManager.cgi?action=attach&codes=[All]&heartbeat=5` (stream) | ✅ heartbeat |
-| Eventos gravados | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=<utc>&EndTime=<utc>` | ✅ (`found=0`) |
+| Remover face | `GET /cgi-bin/AccessFace.cgi?action=removeMulti&UserIDList[0]=ID` | Sim |
+| Eventos tempo real | `GET /cgi-bin/eventManager.cgi?action=attach&codes=[All]&heartbeat=5` (stream) | Sim (heartbeat) |
+| Eventos gravados | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=<utc>&EndTime=<utc>` | Sim |
 
 ## Foto do rosto (PhotoData)
 - JPEG em Base64, **máx. 100KB**, entre 150×300 e 600×1200 px, altura ≤ 2× largura
@@ -47,7 +47,7 @@ Code=AccessControl;action=Pulse;index=0;data={ "UserID" : "1", "Status" : 1, "Me
 - `Method`: 15 = face (local); tabela completa em "Parâmetros Retornados em Eventos"
 - `ErrorCode`: 0 sem erro, 16 não autorizado, …
 
-## ⚠ Comportamento real do firmware 2025-06-18
+## Atenção: comportamento real do firmware 2025-06-18
 O stream `attach` **envia apenas Heartbeat** — reconhecimentos faciais (AccessControl) **não chegam por ele**,
 embora fiquem gravados em `AccessControlCardRec`. Por isso a aplicação consulta o `recordFinder` a cada 1,5s
 (`StartTime` = último registro processado; ~0,3s por consulta). Campos observados num reconhecimento real:

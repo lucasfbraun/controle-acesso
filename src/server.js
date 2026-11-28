@@ -8,10 +8,12 @@ import { LeitorIntelbras } from './intelbras.js';
 import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { sincronizarResponsavel, sincronizarPendentes, recuperarEventos } from './sincronizacao.js';
+import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+  '.json': 'application/json', '.ico': 'image/x-icon' };
 
 // ---------------- Leitor ----------------
 const leitor = config.leitor.habilitado ? new LeitorIntelbras(config.leitor) : null;
@@ -278,6 +280,14 @@ rota('POST', '/api/fila/:id/observacao', async (req, p) => {
   return { ok: true };
 }, { publica: true });
 
+// --- Identidade visual
+rota('GET', '/api/identidade', () => obterIdentidade(), { publica: true });
+rota('PUT', '/api/identidade', async (req) => {
+  const i = salvarIdentidade(await lerJson(req));
+  transmitir('identidade', i); // painéis abertos recarregam a marca na hora
+  return i;
+});
+
 // --- Histórico de retiradas (admin)
 rota('GET', '/api/retiradas', (req) => {
   const data = new URL(req.url, 'http://x').searchParams.get('data') || new Date().toLocaleDateString('sv-SE');
@@ -330,6 +340,14 @@ const servidor = createServer(async (req, res) => {
     }
 
     if (caminho.startsWith('/fotos/')) return servirArquivo(res, join(DIR_FOTOS, basename(caminho)), true);
+    if (caminho === '/identidade.css') {
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(cssIdentidade());
+    }
+    if (caminho.startsWith('/marca/')) {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'"); // SVG enviado não executa script
+      return servirArquivo(res, join(DIR_MARCA, basename(caminho)), true);
+    }
     if (caminho.startsWith('/eventos-fotos/')) return servirArquivo(res, join(DIR_EVENTOS, basename(caminho)), true);
     if (caminho === '/') { res.writeHead(302, { Location: '/painel.html' }); return res.end(); }
     if (caminho === '/admin') return servirArquivo(res, join(PUBLIC, 'admin.html'));

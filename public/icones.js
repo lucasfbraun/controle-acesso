@@ -1,0 +1,31 @@
+// Ícones SVG em traço (24×24), usados no lugar de emojis.
+window.ICONES = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  desfazer: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>',
+  alerta: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+  nota: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  som: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>',
+  upload: '<path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  sincronizar: '<path d="M20 11a8 8 0 00-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0014.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+  testar: '<path d="M7 5v14l11-7L7 5z"/>',
+  sair: '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>',
+  usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+};
+
+window.icone = (nome, extra = '') =>
+  `<svg class="ico ${extra}" viewBox="0 0 24 24" aria-hidden="true">${window.ICONES[nome] || ''}</svg>`;
+
+// Aplica nome/logo da escola em elementos .marca e no título da página.
+window.aplicarMarca = (ident, sufixoTitulo) => {
+  document.querySelectorAll('[data-marca]').forEach((el) => {
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    el.innerHTML = ident.logo
+      ? `<img src="/marca/${encodeURIComponent(ident.logo)}" alt="${esc(ident.nomeEscola)}">`
+      : `<span class="nome-escola">${esc(ident.nomeEscola)}</span>`;
+  });
+  if (sufixoTitulo) document.title = `${sufixoTitulo} · ${ident.nomeEscola}`;
+  const css = document.getElementById('css-identidade');
+  if (css) css.href = '/identidade.css?v=' + Date.now();
+};

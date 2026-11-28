@@ -18,5 +18,10 @@
   },
   "admin": {
     "senha": "trocar-esta-senha"
+  },
+  "identidade": {
+    "nomeEscola": "Retirada Escolar",
+    "corPrimaria": "#111111",
+    "corDestaque": "#ff5600"
   }
 }

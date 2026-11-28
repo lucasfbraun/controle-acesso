@@ -26,10 +26,17 @@ npm start
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status)
 4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica)
-5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **✓ Entregue**. Entregas por engano podem ser desfeitas (↩) na lista "Entregues hoje"
+5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
 6. **Histórico** no admin mostra as retiradas de cada dia, com horários e observações
 
-Para testar sem o leitor: botão **▶ Testar** na lista de responsáveis, ou `npm run simular -- <id>`.
+Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
+
+## Identidade visual
+Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: botões e etiqueta da turma; destaque: contador e chegada nova). Os painéis abertos atualizam na hora.
+
+**Logo recomendada:** SVG ou PNG com fundo transparente, horizontal ~4:1 (ex.: 800 × 200 px), mínimo 400 × 100 px, até 500 KB, legível sobre fundo claro. Exibida com 48 px de altura no painel e 36 px no admin.
+
+O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public/tema.css`.
 
 ## Configuração (`config.json`)
 | Chave | Descrição |
@@ -39,6 +46,7 @@ Para testar sem o leitor: botão **▶ Testar** na lista de responsáveis, ou `n
 | `leitor.intervaloConsultaMs` | Intervalo de leitura dos acessos no leitor (padrão 1500 ms) |
 | `painel.janelaFilaMinutos` | Acessos mais antigos que isso (ex.: lidos após queda) vão só para o histórico, sem entrar na fila |
 | `admin.senha` | Senha da administração |
+| `identidade.nomeEscola/corPrimaria/corDestaque` | Padrões da identidade (o que for salvo pelo admin tem prioridade) |
 
 ## Estrutura
 ```
@@ -50,6 +58,9 @@ src/sincronizacao.js  fila de sincronização e recuperação de eventos
 src/db.js             banco SQLite (data/escola.db)
 public/painel.html    tela da portaria
 public/admin.html     administração
+public/tema.css       tokens do tema (cores, tipografia, espaçamento)
+public/icones.js      ícones SVG e aplicação da marca
+src/identidade.js     identidade visual configurável
 tools/simulador.js    simula um reconhecimento
 docs/intelbras/       documentação oficial (PDF)
 ```

@@ -3,71 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fila de Retirada</title>
+<title>Fila de retirada</title>
+<link rel="stylesheet" href="/tema.css">
+<link rel="stylesheet" href="/identidade.css" id="css-identidade">
+<script src="/icones.js"></script>
 <style>
-  :root {
-    --fundo: #0f1720; --superficie: #18232f; --sup2: #101a24; --borda: #263546; --texto: #eef3f8; --suave: #93a4b8;
-    --ok: #22c55e; --alerta: #f59e0b; --erro: #ef4444; --turma: #2563eb;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
-  body { background: var(--fundo); color: var(--texto); font-family: "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
-  header h1 { font-size: 24px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
-  #contador { background: var(--turma); color: #fff; border-radius: 999px; padding: 2px 14px; font-size: 20px; }
-  .direita { display: flex; align-items: center; gap: 22px; }
-  #relogio { font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--suave); }
-  .ponto { width: 11px; height: 11px; border-radius: 50%; background: var(--erro); }
-  .ponto.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  .corpo { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
-  #fila { padding: 18px 22px; overflow-y: auto; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); align-content: start; }
-  .vazio { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--suave); gap: 14px; min-height: 60vh; text-align: center; }
-  .vazio .icone { font-size: 72px; opacity: .5; }
-  .vazio p { font-size: 24px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
 
-  .item { background: var(--superficie); border: 2px solid var(--borda); border-radius: 16px; padding: 16px; display: grid; grid-template-columns: 130px 1fr; gap: 16px; animation: entrar .4s ease-out; position: relative; }
-  .item.novo { border-color: var(--ok); box-shadow: 0 0 0 4px rgba(34,197,94,.18); }
-  .item.saindo { animation: sair .35s ease-in forwards; }
-  @keyframes entrar { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes sair { to { transform: translateX(40px); opacity: 0; } }
-  .pos { position: absolute; top: -10px; left: -10px; background: var(--turma); color: #fff; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; border: 3px solid var(--fundo); }
-  .resp { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
-  .resp img, .resp .ph { width: 130px; height: 173px; object-fit: cover; border-radius: 12px; background: #0b1118; }
-  .resp .nome { font-size: 19px; font-weight: 700; line-height: 1.15; }
-  .resp .parentesco { color: var(--suave); font-size: 15px; }
-  .dir { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .tempo { display: flex; justify-content: space-between; align-items: baseline; color: var(--suave); font-size: 15px; }
-  .espera { font-weight: 700; font-size: 16px; color: var(--ok); }
-  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); }
-  .criancas { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
-  .crianca { background: var(--sup2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-  .crianca img, .crianca .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: #0b1118; }
-  .crianca .nome { font-size: 17px; font-weight: 600; line-height: 1.1; }
-  .turma { background: var(--turma); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 15px; font-weight: 700; }
-  .sem-vinculo { color: var(--alerta); font-size: 16px; }
-  .acoes { display: flex; gap: 10px; margin-top: auto; }
-  .acoes input { flex: 1; min-width: 0; background: var(--sup2); border: 1px solid var(--borda); color: var(--texto); border-radius: 10px; padding: 12px; font: inherit; font-size: 16px; }
-  .acoes input::placeholder { color: #61748a; }
-  .btn-ok { background: var(--ok); color: #062b13; border: 0; border-radius: 10px; padding: 0 20px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .btn-ok:active { transform: scale(.97); }
-  .ph { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--suave); }
+  header { display: flex; align-items: center; gap: var(--s-lg); padding: var(--s-md) var(--s-xl); border-bottom: 1px solid var(--hairline); background: var(--canvas); flex-wrap: wrap; }
+  header .marca img { height: 48px; }
+  header .marca .nome-escola { font-size: 22px; }
+  .titulo { display: flex; align-items: center; gap: var(--s-sm); padding-left: var(--s-lg); border-left: 1px solid var(--hairline); }
+  .titulo h1 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px; }
+  #contador { min-width: 36px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--destaque); color: var(--destaque-texto); font-size: 17px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+  .direita { margin-left: auto; display: flex; align-items: center; gap: var(--s-lg); }
+  .status { display: flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--ink-muted); }
+  #relogio { font-size: 28px; font-weight: 500; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
 
-  aside { border-left: 1px solid var(--borda); padding: 16px; overflow-y: auto; background: #0c131b; }
-  aside h2 { font-size: 15px; color: var(--suave); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
-  .ent { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }
-  .ent img, .ent .ph { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; font-size: 16px; }
-  .ent .n { font-size: 15px; font-weight: 600; line-height: 1.2; }
-  .ent .h { font-size: 13px; color: var(--suave); }
-  .ent .obs { font-size: 13px; color: var(--alerta); }
-  .ent button { background: none; border: 1px solid var(--borda); color: var(--suave); border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
-  #ativar { position: fixed; bottom: 16px; left: 16px; background: var(--superficie); color: var(--suave); border: 1px solid var(--borda); padding: 10px 16px; border-radius: 10px; font-size: 15px; cursor: pointer; }
-  @media (max-width: 900px) { .corpo { grid-template-columns: 1fr; } aside { display: none; } #fila { grid-template-columns: 1fr; } }
+  .corpo { flex: 1; display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+  #fila { padding: var(--s-lg) var(--s-xl); overflow-y: auto; display: grid; gap: var(--s-lg); grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-content: start; }
+
+  .vazio { grid-column: 1 / -1; min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-xs); text-align: center; }
+  .vazio .t-headline { color: var(--ink); }
+  .vazio p { margin: 0; color: var(--ink-muted); font-size: 18px; }
+
+  .item { position: relative; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-xl); padding: var(--s-lg); display: grid; grid-template-columns: 136px 1fr; gap: var(--s-lg); animation: entrar .35s ease-out; }
+  .item.novo { border-color: var(--destaque); box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque) 25%, transparent); }
+  .item.saindo { animation: sair .3s ease-in forwards; }
+  @media (prefers-reduced-motion: reduce) { .item, .item.saindo { animation: none; } }
+  @keyframes entrar { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes sair { to { transform: translateX(32px); opacity: 0; } }
+  .pos { position: absolute; top: var(--s-md); right: var(--s-md); font-size: 14px; font-weight: 500; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
+
+  .resp { display: flex; flex-direction: column; gap: var(--s-xxs); }
+  .resp .foto { width: 136px; height: 181px; border-radius: var(--r-lg); margin-bottom: var(--s-xs); }
+  .resp .nome { font-size: 20px; font-weight: 500; line-height: 1.2; letter-spacing: -0.2px; }
+  .resp .parentesco { color: var(--ink-muted); font-size: 15px; }
+
+  .dir { display: flex; flex-direction: column; gap: var(--s-md); min-width: 0; }
+  .tempo { display: flex; align-items: center; gap: var(--s-md); font-size: 15px; color: var(--ink-muted); padding-right: 40px; }
+  .tempo b { color: var(--ink); font-weight: 500; }
+  .espera { display: inline-flex; align-items: center; gap: 6px; }
+  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); font-weight: 500; }
+
+  .rotulo { font-size: 14px; font-weight: 500; color: var(--ink-muted); }
+  .criancas { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--s-sm); }
+  .crianca { background: var(--canvas); border-radius: var(--r-lg); padding: var(--s-sm); display: flex; flex-direction: column; gap: var(--s-xs); }
+  .crianca .foto { width: 100%; aspect-ratio: 1; border-radius: var(--r-md); }
+  .crianca .nome { font-size: 17px; font-weight: 500; line-height: 1.2; }
+  .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 15px; font-weight: 500; }
+  .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--alerta); font-size: 15px; background: #fbefdc; border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
+
+  .acoes { display: flex; gap: var(--s-sm); margin-top: auto; }
+  .acoes .campo { flex: 1; min-width: 0; min-height: 52px; font-size: 16px; }
+  .btn-entregue { min-height: 52px; padding: 0 var(--s-lg); font-size: 17px; }
+
+  .foto { object-fit: cover; background: var(--surface-2); display: block; }
+  .ph { display: flex; align-items: center; justify-content: center; color: var(--ink-subtle); font-size: 32px; font-weight: 500; letter-spacing: -0.5px; }
+
+  aside { border-left: 1px solid var(--hairline); background: var(--surface-1); padding: var(--s-lg); overflow-y: auto; }
+  aside h2 { margin: 0 0 var(--s-md); font-size: 16px; font-weight: 500; }
+  .ent { display: grid; grid-template-columns: 44px 1fr auto; gap: var(--s-sm); align-items: center; padding: var(--s-sm) 0; border-bottom: 1px solid var(--hairline-soft); }
+  .ent .foto { width: 44px; height: 44px; border-radius: var(--r-md); font-size: 15px; }
+  .ent .n { font-size: 15px; font-weight: 500; line-height: 1.25; }
+  .ent .h { font-size: 13px; color: var(--ink-muted); }
+  .ent .obs { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--ink); margin-top: 2px; }
+  .ent .obs .ico { margin-top: 2px; color: var(--ink-subtle); }
+  .vazio-lat { font-size: 14px; color: var(--ink-muted); }
+
+  #ativar { position: fixed; bottom: var(--s-md); left: var(--s-md); }
+  @media (max-width: 960px) {
+    .corpo { grid-template-columns: minmax(0, 1fr); } aside { display: none; }
+    #fila { grid-template-columns: minmax(0, 1fr); padding: var(--s-md); }
+    header { padding: var(--s-sm) var(--s-md); gap: var(--s-sm) var(--s-md); } .titulo { border: 0; padding: 0; }
+    .item { grid-template-columns: 96px minmax(0, 1fr); padding: var(--s-md); gap: var(--s-md); } .resp .foto { width: 96px; height: 128px; }
+  }
+  @media (max-width: 600px) {
+    header .marca img { height: 36px; } .titulo h1 { font-size: 18px; }
+    .direita { margin-left: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: var(--s-xs) var(--s-md); }
+    #relogio { display: none; }
+    .corpo, #fila, .item, .dir { min-width: 0; max-width: 100%; }
+    .item { grid-template-columns: minmax(0, 1fr); }
+    .resp { flex-direction: row; align-items: center; gap: var(--s-sm); }
+    .resp .foto { width: 64px; height: 85px; margin: 0; font-size: 22px; }
+    .tempo { flex-wrap: wrap; gap: 2px var(--s-sm); padding-right: 32px; }
+    .criancas { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+    .acoes { flex-direction: column; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Fila de retirada <span id="contador">0</span></h1>
+  <div class="marca" data-marca></div>
+  <div class="titulo"><h1>Fila de retirada</h1><span id="contador">0</span></div>
   <div class="direita">
     <div class="status"><span class="ponto" id="ponto-servidor"></span><span id="txt-servidor">Servidor</span></div>
     <div class="status"><span class="ponto" id="ponto-leitor"></span><span id="txt-leitor">Leitor facial</span></div>
@@ -78,19 +107,23 @@
   <main id="fila"></main>
   <aside><h2>Entregues hoje</h2><div id="entregues"></div></aside>
 </div>
-<button id="ativar" title="Navegadores bloqueiam som até um clique">🔔 Ativar som</button>
+<button id="ativar" class="btn btn-secundario" title="Navegadores bloqueiam som até um clique"></button>
 
 <script>
 (() => {
   const filaEl = document.getElementById('fila');
   const elementos = new Map(); // id -> elemento do item
-  let audio = null, primeiraCarga = true, ultimaFila = { aguardando: [], entregues: [] };
+  let audio = null, primeiraCarga = true;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const iniciais = (n) => esc(String(n || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase());
-  const foto = (arq, nome) => arq ? `<img src="/fotos/${encodeURIComponent(arq)}" alt="${esc(nome)}" loading="lazy">` : `<div class="ph">${iniciais(nome)}</div>`;
+  const foto = (arq, nome) => arq
+    ? `<img class="foto" src="/fotos/${encodeURIComponent(arq)}" alt="${esc(nome)}" loading="lazy" data-ini="${iniciais(nome)}" onerror="this.outerHTML='<div class=&quot;foto ph&quot;>'+this.dataset.ini+'</div>'">`
+    : `<div class="foto ph">${iniciais(nome)}</div>`;
   const dataLocal = (s) => new Date(String(s).replace(' ', 'T'));
   const hhmm = (s) => dataLocal(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  document.getElementById('ativar').innerHTML = `${icone('som')} Ativar som`;
 
   async function post(url, corpo) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
@@ -110,7 +143,7 @@
     for (const el of elementos.values()) {
       const min = Math.max(0, Math.floor((agora - dataLocal(el.dataset.chegada)) / 60000));
       const s = el.querySelector('.espera');
-      s.textContent = min < 1 ? 'agora' : `aguardando há ${min} min`;
+      s.innerHTML = `${icone('relogio')} ${min < 1 ? 'agora' : `aguardando há ${min} min`}`;
       s.className = 'espera' + (min >= 10 ? ' longo' : min >= 5 ? ' medio' : '');
     }
     document.getElementById('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -124,33 +157,32 @@
     const r = f.responsavel;
     el.innerHTML = `
       <div class="pos"></div>
-      <div class="resp">${foto(r.foto, r.nome)}<div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div>
+      <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
         <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b></span><span class="espera"></span></div>
-        <div class="criancas">${f.criancas.length ? f.criancas.map((c) => `
-          <div class="crianca">${foto(c.foto, c.nome)}<div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div>`).join('')
-          : '<div class="sem-vinculo">⚠ Nenhum aluno vinculado a este responsável</div>'}</div>
+        ${f.criancas.length ? `<div class="rotulo">Vai retirar</div><div class="criancas">${f.criancas.map((c) => `
+          <div class="crianca">${foto(c.foto, c.nome)}<div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div>`).join('')}</div>`
+          : `<div class="sem-vinculo">${icone('alerta')} Nenhum aluno vinculado a este responsável</div>`}
         <div class="acoes">
-          <input type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">
-          <button class="btn-ok">✓ Entregue</button>
+          <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">
+          <button class="btn btn-primario btn-entregue">${icone('check')} Entregue</button>
         </div>
       </div>`;
     const input = el.querySelector('input');
     const salvarObs = () => { if (input.value !== (input.dataset.salvo ?? (f.observacao || ''))) { input.dataset.salvo = input.value; post(`/api/fila/${f.id}/observacao`, { observacao: input.value }).catch(() => {}); } };
     input.addEventListener('blur', salvarObs);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
-    el.querySelector('.btn-ok').onclick = async (e) => {
-      e.target.disabled = true;
+    el.querySelector('.btn-entregue').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
       try { el.classList.add('saindo'); await post(`/api/fila/${f.id}/entregar`, { observacao: input.value }); }
-      catch (err) { el.classList.remove('saindo'); e.target.disabled = false; alert('Não foi possível registrar: ' + err.message); }
+      catch (err) { el.classList.remove('saindo'); b.disabled = false; alert('Não foi possível registrar: ' + err.message); }
     };
     return el;
   }
 
   function renderFila(fila) {
-    ultimaFila = fila;
     const ids = new Set(fila.aguardando.map((f) => f.id));
-    for (const [id, el] of elementos) if (!ids.has(id)) { el.classList.add('saindo'); setTimeout(() => el.remove(), 350); elementos.delete(id); }
+    for (const [id, el] of elementos) if (!ids.has(id)) { el.classList.add('saindo'); setTimeout(() => el.remove(), 300); elementos.delete(id); }
     let novos = 0;
     fila.aguardando.forEach((f, i) => {
       let el = elementos.get(f.id);
@@ -159,13 +191,15 @@
         if (!primeiraCarga) { novos++; el.classList.add('novo'); setTimeout(() => el.classList.remove('novo'), 8000); }
       } else {
         const input = el.querySelector('input');
-        if (document.activeElement !== input && f.observacao !== undefined) { input.value = f.observacao || ''; input.dataset.salvo = input.value; }
+        if (document.activeElement !== input) { input.value = f.observacao || ''; input.dataset.salvo = input.value; }
       }
-      el.querySelector('.pos').textContent = i + 1;
-      filaEl.appendChild(el); // mantém a ordem de chegada
+      el.querySelector('.pos').textContent = `#${i + 1}`;
+      // Mantém a ordem de chegada sem mover nós já posicionados (mover reinicia a animação).
+      const alvo = filaEl.children[i];
+      if (alvo !== el) filaEl.insertBefore(el, alvo || null);
     });
     const vazio = filaEl.querySelector('.vazio');
-    if (!fila.aguardando.length && !vazio) filaEl.insertAdjacentHTML('beforeend', '<div class="vazio"><div class="icone">🙂</div><p>Ninguém aguardando.<br>Aguardando reconhecimento facial…</p></div>');
+    if (!fila.aguardando.length && !vazio) filaEl.insertAdjacentHTML('beforeend', '<div class="vazio"><div class="t-headline">Ninguém aguardando</div><p>Os responsáveis aparecem aqui assim que forem reconhecidos pelo leitor facial.</p></div>');
     if (fila.aguardando.length && vazio) vazio.remove();
     document.getElementById('contador').textContent = fila.aguardando.length;
     renderEntregues(fila.entregues);
@@ -178,9 +212,10 @@
     document.getElementById('entregues').innerHTML = lista.map((f) => `
       <div class="ent">${foto(f.responsavel.foto, f.responsavel.nome)}
         <div><div class="n">${esc(f.responsavel.nome)}</div>
-          <div class="h">${esc(f.criancas.map((c) => c.nome.split(' ')[0]).join(', ') || '—')} · ${f.entregue_em ? hhmm(f.entregue_em) : ''}</div>
-          ${f.observacao ? `<div class="obs">📝 ${esc(f.observacao)}</div>` : ''}</div>
-        <button data-desfazer="${f.id}" title="Voltar para a fila">↩</button></div>`).join('') || '<div class="h" style="color:var(--suave)">Nenhuma entrega ainda.</div>';
+          <div class="h">${esc(f.criancas.map((c) => c.nome.split(' ')[0]).join(', ') || 'Sem alunos')} · ${f.entregue_em ? hhmm(f.entregue_em) : ''}</div>
+          ${f.observacao ? `<div class="obs">${icone('nota')}<span>${esc(f.observacao)}</span></div>` : ''}</div>
+        <button class="btn btn-secundario btn-icone" data-desfazer="${f.id}" title="Voltar para a fila" aria-label="Voltar para a fila">${icone('desfazer')}</button></div>`).join('')
+      || '<div class="vazio-lat">Nenhuma entrega ainda.</div>';
   }
 
   document.getElementById('entregues').addEventListener('click', (e) => {
@@ -198,17 +233,19 @@
     const es = new EventSource('/api/painel/stream');
     const ps = document.getElementById('ponto-servidor'), ts = document.getElementById('txt-servidor');
     es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; };
-    es.onerror = () => { ps.classList.remove('ok'); ts.textContent = 'Reconectando…'; statusLeitor({ habilitado: true, conectado: false }); };
+    es.onerror = () => { ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor({ habilitado: true, conectado: false }); };
     es.addEventListener('fila', (e) => renderFila(JSON.parse(e.data)));
     es.addEventListener('leitor', (e) => statusLeitor(JSON.parse(e.data)));
+    es.addEventListener('identidade', (e) => aplicarMarca(JSON.parse(e.data), 'Fila de retirada'));
   }
 
   document.getElementById('ativar').onclick = (e) => {
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    bip(); e.target.remove();
+    bip(); e.currentTarget.remove();
   };
 
-  renderFila(ultimaFila);
+  fetch('/api/identidade').then((r) => r.json()).then((i) => aplicarMarca(i, 'Fila de retirada')).catch(() => {});
+  renderFila({ aguardando: [], entregues: [] });
   primeiraCarga = true; // a primeira fila vinda do servidor não toca som nem destaca
   conectar();
 })();

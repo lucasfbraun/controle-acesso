@@ -1,0 +1,120 @@
+/*
+ * Tema base — inspirado no design da Intercom (getdesign.md/intercom):
+ * canvas creme, tinta grafite, cartões brancos com borda fina, sem sombras.
+ * As cores de marca (--primaria, --destaque) vêm de /identidade.css e são
+ * configuráveis na tela de administração.
+ */
+:root {
+  /* Superfícies */
+  --canvas: #f5f1ec;
+  --surface-1: #ffffff;
+  --surface-2: #ebe7e1;
+  --hairline: #d3cec6;
+  --hairline-soft: #ebe7e1;
+
+  /* Tinta */
+  --ink: #111111;
+  --ink-muted: #626260;
+  --ink-subtle: #7b7b78;
+  --ink-tertiary: #9c9fa5;
+
+  /* Inverso */
+  --inverse-canvas: #000000;
+  --inverse-surface: #313130;
+  --inverse-ink: #ffffff;
+
+  /* Semânticas (texto escuro o bastante para o canvas creme) */
+  --sucesso: #0a7f35;
+  --sucesso-forte: #0bdf50;
+  --alerta: #a35a00;
+  --erro: #c41c1c;
+
+  /* Marca (sobrescritas por /identidade.css) */
+  --primaria: #111111;
+  --primaria-texto: #ffffff;
+  --destaque: #ff5600;
+  --destaque-texto: #ffffff;
+
+  /* Tipografia — Saans é proprietária; Inter é a substituta indicada. Sem CDN (offline). */
+  --fonte: "Inter", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --fonte-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+
+  /* Espaçamento (base 8) */
+  --s-xxs: 4px; --s-xs: 8px; --s-sm: 12px; --s-md: 16px; --s-lg: 24px; --s-xl: 32px; --s-xxl: 48px;
+
+  /* Raios */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-xxl: 24px; --r-pill: 9999px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--fonte);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tipografia */
+.t-display { font-size: 40px; font-weight: 500; line-height: 1.15; letter-spacing: -0.8px; }
+.t-headline { font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: -0.5px; }
+.t-card-title { font-size: 22px; font-weight: 500; line-height: 1.25; letter-spacing: -0.3px; }
+.t-subhead { font-size: 20px; font-weight: 400; line-height: 1.4; letter-spacing: -0.2px; }
+.t-body-sm { font-size: 14px; }
+.t-caption { font-size: 12px; line-height: 1.4; color: var(--ink-muted); }
+.t-eyebrow { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--ink-muted); }
+.muted { color: var(--ink-muted); }
+
+/* Ícones SVG (traço) */
+.ico { width: 1.1em; height: 1.1em; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.18em; }
+
+/* Botões */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-xs);
+  min-height: 40px; padding: 10px 18px; border-radius: var(--r-md);
+  font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; white-space: nowrap;
+  border: 1px solid transparent; cursor: pointer; text-decoration: none;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, .campo:focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
+.btn-primario { background: var(--primaria); color: var(--primaria-texto); }
+.btn-primario:hover:not(:disabled) { filter: brightness(.88); }
+.btn-secundario { background: var(--surface-1); color: var(--ink); border-color: var(--hairline); }
+.btn-secundario:hover:not(:disabled) { border-color: var(--ink-subtle); }
+.btn-terciario { background: var(--surface-2); color: var(--ink); }
+.btn-terciario:hover:not(:disabled) { background: var(--hairline); }
+.btn-perigo { background: var(--surface-1); color: var(--erro); border-color: var(--hairline); }
+.btn-icone { padding: 10px; min-width: 40px; }
+
+/* Campos */
+.campo {
+  width: 100%; min-height: 44px; padding: 10px 14px;
+  background: var(--surface-1); color: var(--ink);
+  border: 1px solid var(--hairline); border-radius: var(--r-md);
+  font: inherit; font-size: 15px;
+}
+.campo::placeholder { color: var(--ink-tertiary); }
+.campo:focus { border-color: var(--ink); outline: none; }
+
+/* Cartões */
+.cartao { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-lg); }
+
+/* Selos */
+.selo { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-pill); font-size: 13px; font-weight: 500; background: var(--surface-2); color: var(--ink-muted); }
+.selo-ok { background: #e3f6e9; color: var(--sucesso); }
+.selo-alerta { background: #fbefdc; color: var(--alerta); }
+.selo-erro { background: #f9e3e3; color: var(--erro); }
+
+/* Indicador de status */
+.ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--erro); flex: none; }
+.ponto.ok { background: var(--sucesso-forte); }
+
+/* Marca (logo ou nome) */
+.marca { display: flex; align-items: center; gap: var(--s-sm); min-width: 0; }
+.marca img { height: 40px; width: auto; max-width: 220px; object-fit: contain; display: block; }
+.marca .nome-escola { font-weight: 500; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
