@@ -10,11 +10,11 @@
     "usuario": "admin",
     "senha": "acesso1234",
     "modoEventos": "attach",
-    "caminhoPush": "/notification"
+    "caminhoPush": "/notification",
+    "intervaloConsultaMs": 1500
   },
   "painel": {
-    "tempoExibicaoSegundos": 60,
-    "maxCardsNaTela": 4
+    "janelaFilaMinutos": 10
   },
   "admin": {
     "senha": "trocar-esta-senha"

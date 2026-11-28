@@ -16,9 +16,9 @@
 |---|---|---|---|
 | 0 | Análise da documentação Intelbras e arquitetura | 28/11 | ✅ |
 | 1 | Fundação (servidor local, banco SQLite, configuração) | 28/11 | ✅ |
-| 2 | Integração com o leitor (Digest, eventos em tempo real, cadastro de faces) | 28/11 – 02/12 | 🔄 |
+| 2 | Integração com o leitor (Digest, eventos em tempo real, cadastro de faces) | 28/11 – 02/12 | ✅ |
 | 3 | Administração (turmas, alunos, responsáveis, vínculos, fotos) | 28/11 – 03/12 | ✅ (MVP) |
-| 4 | Painel de exibição (TV da portaria) | 28/11 – 03/12 | ✅ (MVP) |
+| 4 | Painel de exibição (TV da portaria) — fila com check manual | 28/11 – 03/12 | ✅ (MVP) |
 | 5 | Resiliência offline (recuperação de eventos, fila de sincronização) | 28/11 – 05/12 | 🔄 |
 | 6 | Testes em campo com o equipamento real | 01/12 – 05/12 | 🔄 |
 | 7 | Segurança, LGPD, backup e instalação como serviço Windows | 08/12 – 12/12 | ⏳ |
@@ -40,7 +40,7 @@
 - [x] Servidor HTTP com API REST, arquivos estáticos e Server-Sent Events
 - [x] Testes automatizados dos parsers e da autenticação Digest (`npm test`)
 
-### Fase 2 — Integração com o leitor 🔄
+### Fase 2 — Integração com o leitor ✅
 - [x] Cliente HTTP Digest (RFC 2617) — **validado no equipamento**
 - [x] Leitura de modelo, firmware e hora — **validado** (SS 3531 MF Lite, fw 3.002 build 2025-06-18)
 - [x] Acerto automático do relógio do leitor ao conectar — **validado** (estava em 01/01/2000)
@@ -48,8 +48,10 @@
 - [x] Cadastro/atualização de usuário (`AccessUser insertMulti/updateMulti`) — **validado**
 - [x] Remoção de usuário e face (`removeMulti`) — **validado**
 - [x] Envio de face (`AccessFace insertMulti/updateMulti`) — rejeição de foto inválida validada
-- [ ] 🧪 Cadastro de face com foto real de uma pessoa
-- [ ] 🧪 Evento real de reconhecimento facial chegando ao painel (conferir campos `UserID`, `Status`, `UTC`)
+- [x] Cadastro de face com foto real de uma pessoa — **validado** (aceita pelo leitor)
+- [x] Reconhecimento facial real chegando à fila do painel — **validado**
+  - Descoberta: este firmware **não envia AccessControl pelo attach** (só heartbeat)
+  - Solução: leitura dos registros (`recordFinder`) a cada 1,5s como fonte principal; attach mantido como canal complementar
 - [x] Receptor alternativo "push" (`/notification`) para firmware compatível com Servidor de Envio de Eventos
 
 ### Fase 3 — Administração ✅ (MVP)
@@ -66,8 +68,12 @@
 
 ### Fase 4 — Painel ✅ (MVP)
 - [x] Tela cheia para TV, atualização instantânea (SSE com reconexão automática)
-- [x] Card: foto + nome + parentesco do responsável, fotos e turma de cada criança
-- [x] Até 4 retiradas simultâneas, cada uma some após 60s (configurável)
+- [x] **Fila de retirada**: cada rosto conhecido gera um item (sem duplicar se passar de novo), em ordem de chegada
+- [x] Item: foto + nome + parentesco do responsável, fotos e turma de cada criança, horário de chegada e tempo de espera (verde/amarelo/vermelho)
+- [x] **Check manual "✓ Entregue"** na própria TV (toque/mouse) + **observação opcional**
+- [x] Lista "Entregues hoje" com opção de desfazer
+- [x] Fila persistente (sobrevive a reinício do servidor/TV) e zerada a cada dia
+- [x] Histórico de retiradas por data no admin (chegada, entrega, observação)
 - [x] Aviso sonoro, indicador de conexão do servidor e do leitor
 - [ ] ⏳ Modo "por turma" (painel filtrado para exibir em cada sala de aula)
 
@@ -76,12 +82,13 @@
 - [x] Fila de sincronização: cadastros feitos com o leitor offline são enviados quando ele volta
 - [x] Exclusões também entram na fila (só apagam do banco após remover do leitor)
 - [x] Recuperação de eventos perdidos via `recordFinder` (`AccessControlCardRec`) ao reconectar
-- [ ] 🧪 Validar recuperação com eventos reais (deduplicação attach × recordFinder)
+- [x] Validar leitura com eventos reais — **validado** (registros feitos com o servidor desligado entraram ao religar)
 - [ ] ⏳ Painel com cache local (Service Worker) para abrir mesmo se o servidor reiniciar
 
 ### Fase 6 — Testes em campo 🔄
 - [x] Conectividade e autenticação com o leitor em 192.168.1.201
-- [ ] Cadastrar 2–3 responsáveis reais e validar reconhecimento → painel
+- [x] Primeiro responsável real cadastrado e reconhecido → fila do painel
+- [ ] Cadastrar mais responsáveis/alunos e validar com várias pessoas
 - [ ] Teste de queda de rede (cabo desconectado) e de servidor desligado
 - [ ] Medir tempo entre reconhecimento e exibição no painel (meta: < 1s)
 
@@ -103,4 +110,5 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (2) | Painel reformulado como **fila de retirada** com check manual na TV e observação opcional. Descoberto que o firmware não envia reconhecimentos pelo stream attach → leitura dos registros a cada 1,5s. Validado com reconhecimento facial real. |
 | 28/11/2026 | Análise da documentação; arquitetura definida; MVP implementado (servidor, banco, admin, painel, integração). Validado no leitor real: Digest, info do equipamento, ajuste do relógio, stream de eventos, cadastro e remoção de usuário. Pendente: teste com rosto real. |

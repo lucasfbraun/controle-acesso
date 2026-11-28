@@ -60,6 +60,18 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_eventos_utc ON eventos(utc);
 
+  -- Fila de retirada exibida no painel. Sai da fila com o check manual "entregue".
+  CREATE TABLE IF NOT EXISTS fila_retirada (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    responsavel_id INTEGER NOT NULL REFERENCES responsaveis(id) ON DELETE CASCADE,
+    evento_id      INTEGER,
+    chegada        TEXT NOT NULL,
+    status         TEXT NOT NULL DEFAULT 'aguardando', -- aguardando | entregue
+    entregue_em    TEXT,
+    observacao     TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_fila_chegada ON fila_retirada(chegada);
+
   CREATE TABLE IF NOT EXISTS estado (
     chave TEXT PRIMARY KEY,
     valor TEXT

@@ -41,11 +41,56 @@ export function montarRetirada(responsavelId) {
   return { responsavel: { ...r }, criancas: criancas.map((c) => ({ ...c })) };
 }
 
+// ---------------- Fila de retirada ----------------
+// A fila é do dia: itens "aguardando" de hoje + entregues de hoje (para desfazer).
+export function listarFila() {
+  const itens = db.prepare(`
+    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao
+      FROM fila_retirada f
+     WHERE date(f.chegada) = date('now','localtime')
+  ORDER BY f.chegada, f.id`).all();
+  const montar = (f) => ({ ...f, ...montarRetirada(f.responsavel_id) });
+  return {
+    aguardando: itens.filter((f) => f.status === 'aguardando').map(montar).filter((f) => f.responsavel),
+    entregues: itens.filter((f) => f.status === 'entregue').reverse().slice(0, 30).map(montar).filter((f) => f.responsavel),
+  };
+}
+
+export const transmitirFila = () => transmitir('fila', listarFila());
+
+/** Coloca o responsável na fila (se já estiver aguardando hoje, não duplica). */
+export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
+  const ja = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
+                          AND date(chegada) = date('now','localtime')`).get(responsavelId);
+  if (ja) return { id: ja.id, novo: false };
+  const pad = (n) => String(n).padStart(2, '0');
+  const chegada = `${quando.getFullYear()}-${pad(quando.getMonth() + 1)}-${pad(quando.getDate())} ${pad(quando.getHours())}:${pad(quando.getMinutes())}:${pad(quando.getSeconds())}`;
+  const r = db.prepare('INSERT INTO fila_retirada (responsavel_id, evento_id, chegada) VALUES (?, ?, ?)').run(responsavelId, eventoId, chegada);
+  return { id: Number(r.lastInsertRowid), novo: true };
+}
+
+export function marcarEntregue(id, observacao) {
+  const r = db.prepare(`UPDATE fila_retirada SET status = 'entregue', entregue_em = datetime('now','localtime'),
+                        observacao = COALESCE(?, observacao) WHERE id = ?`).run(observacao?.trim() || null, id);
+  transmitirFila();
+  return r.changes > 0;
+}
+
+export function desfazerEntrega(id) {
+  db.prepare("UPDATE fila_retirada SET status = 'aguardando', entregue_em = NULL WHERE id = ?").run(id);
+  transmitirFila();
+}
+
+export function salvarObservacao(id, observacao) {
+  db.prepare('UPDATE fila_retirada SET observacao = ? WHERE id = ?').run(observacao?.trim() || null, id);
+  transmitirFila();
+}
+
 // ---------------- Processamento ----------------
 const METODO_FACE = new Set([15, 44]);
 
 /**
- * Registra um evento de acesso e, se for um responsável liberado e recente, exibe no painel.
+ * Registra um evento de acesso e, se for um responsável liberado e recente, coloca na fila do painel.
  * @returns {{novo:boolean, exibido:boolean}}
  */
 export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, fotoBase64 }) {
@@ -65,12 +110,15 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   const novo = r.changes > 0;
   if (!novo) return { novo: false, exibido: false };
 
-  // Eventos recuperados só aparecem no painel se ainda estiverem dentro do tempo de exibição.
-  const recente = origem !== 'recuperado' || Date.now() / 1000 - utc < config.painel.tempoExibicaoSegundos;
+  // Só entra na fila se o acesso for recente (evita enfileirar registros antigos lidos do leitor).
+  const idadeSeg = Date.now() / 1000 - utc;
+  const recente = idadeSeg < config.painel.janelaFilaMinutos * 60;
 
   if (liberado && existe && recente) {
-    const card = montarRetirada(responsavelId);
-    transmitir('retirada', { ...card, eventoId: Number(r.lastInsertRowid), recebidoEm: new Date().toISOString(), metodoFace: METODO_FACE.has(metodo) });
+    const quando = idadeSeg > 0 && idadeSeg < 86400 ? new Date(utc * 1000) : new Date();
+    const f = adicionarNaFila(responsavelId, Number(r.lastInsertRowid), quando);
+    if (f.novo) transmitir('chegada', { filaId: f.id, metodoFace: METODO_FACE.has(metodo) });
+    transmitirFila();
     return { novo, exibido: true };
   }
   transmitir('acesso', { userId: uid, liberado: !!liberado, erro, origem });
@@ -98,7 +146,7 @@ export function deRegistro(rec) {
     liberado: Number(rec.Status) === 1,
     metodo: Number(rec.Method),
     erro: Number(rec.ErrorCode),
-    origem: 'recuperado',
+    origem: 'leitor',
   };
 }
 

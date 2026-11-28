@@ -48,10 +48,18 @@ export async function sincronizarPendentes(leitor) {
 }
 
 /**
- * Busca no leitor os acessos ocorridos enquanto o stream estava desconectado
- * (ex.: queda de rede ou servidor desligado) e grava no histórico.
+ * Lê os acessos gravados no leitor (recordFinder) desde o último já processado.
+ * É a fonte principal de eventos: chamada a cada ~1,5s e também cobre períodos
+ * em que o servidor ficou desligado ou a rede caiu.
  */
+let consultando = false;
 export async function recuperarEventos(leitor) {
+  if (consultando) return { encontrados: 0, novos: 0 };
+  consultando = true;
+  try { return await _recuperar(leitor); } finally { consultando = false; }
+}
+
+async function _recuperar(leitor) {
   const agora = Math.floor(Date.now() / 1000);
   const desde = Number(getEstado('ultimo_utc_recuperado', agora - 3600 * 12));
   const registros = await leitor.buscarAcessos(desde, agora + 3600);

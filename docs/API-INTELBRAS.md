@@ -47,6 +47,13 @@ Code=AccessControl;action=Pulse;index=0;data={ "UserID" : "1", "Status" : 1, "Me
 - `Method`: 15 = face (local); tabela completa em "Parâmetros Retornados em Eventos"
 - `ErrorCode`: 0 sem erro, 16 não autorizado, …
 
+## ⚠ Comportamento real do firmware 2025-06-18
+O stream `attach` **envia apenas Heartbeat** — reconhecimentos faciais (AccessControl) **não chegam por ele**,
+embora fiquem gravados em `AccessControlCardRec`. Por isso a aplicação consulta o `recordFinder` a cada 1,5s
+(`StartTime` = último registro processado; ~0,3s por consulta). Campos observados num reconhecimento real:
+`CreateTime` (epoch UTC real, igual a `CreateTimeRealUTC`), `UserID=1`, `Status=1`, `Method=15`, `ErrorCode=0`.
+Rosto desconhecido: `Status=0`, `ErrorCode=16`, `UserID` vazio.
+
 ## Servidor de Envio de Eventos (push)
 - 1.0: `Intelbras_ModeCfg.DeviceMode=1`; 2.0: `UploadServerList[...]` + `DeviceMode=3` (firmware ≥ 20250625)
 - O servidor precisa responder **HTTP 200**; caso contrário, o leitor guarda e retransmite (OfflineRetransmission)

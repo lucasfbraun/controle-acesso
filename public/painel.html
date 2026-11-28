@@ -3,93 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel de Retirada</title>
+<title>Fila de Retirada</title>
 <style>
   :root {
-    --fundo: #0f1720; --superficie: #18232f; --borda: #263546; --texto: #eef3f8; --suave: #93a4b8;
-    --destaque: #22c55e; --alerta: #f59e0b; --erro: #ef4444; --turma: #2563eb;
+    --fundo: #0f1720; --superficie: #18232f; --sup2: #101a24; --borda: #263546; --texto: #eef3f8; --suave: #93a4b8;
+    --ok: #22c55e; --alerta: #f59e0b; --erro: #ef4444; --turma: #2563eb;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
-  body { background: var(--fundo); color: var(--texto); font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; border-bottom: 1px solid var(--borda); }
-  header h1 { font-size: 26px; font-weight: 600; letter-spacing: .2px; }
-  .direita { display: flex; align-items: center; gap: 24px; }
-  #relogio { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .status { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--suave); }
-  .ponto { width: 12px; height: 12px; border-radius: 50%; background: var(--erro); }
-  .ponto.ok { background: var(--destaque); box-shadow: 0 0 8px var(--destaque); }
-  main { height: calc(100% - 66px); padding: 22px 28px; display: grid; gap: 20px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: calc((100% - 20px) / 2); }
-  main.um { grid-template-columns: 1fr; grid-auto-rows: 100%; }
-  main.dois { grid-auto-rows: 100%; }
-  .vazio { grid-column: 1 / -1; grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--suave); gap: 14px; text-align: center; }
-  .vazio .icone { font-size: 80px; opacity: .5; }
-  .vazio p { font-size: 26px; }
-  .card { background: var(--superficie); border: 2px solid var(--borda); border-radius: 18px; padding: 20px; display: flex; gap: 22px; min-height: 0; animation: entrar .45s ease-out; position: relative; overflow: hidden; }
-  .card.novo { border-color: var(--destaque); }
-  .card .barra { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--destaque); animation: tempo linear forwards; }
-  @keyframes entrar { from { transform: translateY(-20px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes tempo { from { width: 100%; } to { width: 0; } }
-  .resp { flex: 0 0 34%; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
-  .resp img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 12px; background: #0b1118; max-height: calc(100% - 70px); }
-  .resp .nome { font-size: 24px; font-weight: 700; text-align: center; line-height: 1.15; }
-  .resp .parentesco { color: var(--suave); font-size: 17px; }
-  .criancas { flex: 1; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-content: start; overflow: hidden; min-width: 0; }
-  .crianca { background: #101a24; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .crianca img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #0b1118; }
-  .crianca .nome { font-size: 20px; font-weight: 600; text-align: center; line-height: 1.15; }
-  .turma { background: var(--turma); color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 700; }
-  .rotulo { color: var(--suave); font-size: 14px; text-transform: uppercase; letter-spacing: 1px; grid-column: 1 / -1; }
-  .hora { position: absolute; top: 12px; right: 16px; color: var(--suave); font-size: 15px; }
-  .sem-vinculo { grid-column: 1 / -1; color: var(--alerta); font-size: 20px; }
-  .placeholder { display: flex; align-items: center; justify-content: center; font-size: 56px; color: var(--suave); }
-  #ativar { position: fixed; bottom: 18px; right: 18px; background: var(--superficie); color: var(--suave); border: 1px solid var(--borda); padding: 10px 16px; border-radius: 10px; font-size: 15px; cursor: pointer; }
+  body { background: var(--fundo); color: var(--texto); font-family: "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+  header h1 { font-size: 24px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
+  #contador { background: var(--turma); color: #fff; border-radius: 999px; padding: 2px 14px; font-size: 20px; }
+  .direita { display: flex; align-items: center; gap: 22px; }
+  #relogio { font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--suave); }
+  .ponto { width: 11px; height: 11px; border-radius: 50%; background: var(--erro); }
+  .ponto.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .corpo { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+  #fila { padding: 18px 22px; overflow-y: auto; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); align-content: start; }
+  .vazio { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--suave); gap: 14px; min-height: 60vh; text-align: center; }
+  .vazio .icone { font-size: 72px; opacity: .5; }
+  .vazio p { font-size: 24px; }
+
+  .item { background: var(--superficie); border: 2px solid var(--borda); border-radius: 16px; padding: 16px; display: grid; grid-template-columns: 130px 1fr; gap: 16px; animation: entrar .4s ease-out; position: relative; }
+  .item.novo { border-color: var(--ok); box-shadow: 0 0 0 4px rgba(34,197,94,.18); }
+  .item.saindo { animation: sair .35s ease-in forwards; }
+  @keyframes entrar { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes sair { to { transform: translateX(40px); opacity: 0; } }
+  .pos { position: absolute; top: -10px; left: -10px; background: var(--turma); color: #fff; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; border: 3px solid var(--fundo); }
+  .resp { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+  .resp img, .resp .ph { width: 130px; height: 173px; object-fit: cover; border-radius: 12px; background: #0b1118; }
+  .resp .nome { font-size: 19px; font-weight: 700; line-height: 1.15; }
+  .resp .parentesco { color: var(--suave); font-size: 15px; }
+  .dir { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tempo { display: flex; justify-content: space-between; align-items: baseline; color: var(--suave); font-size: 15px; }
+  .espera { font-weight: 700; font-size: 16px; color: var(--ok); }
+  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); }
+  .criancas { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .crianca { background: var(--sup2); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  .crianca img, .crianca .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: #0b1118; }
+  .crianca .nome { font-size: 17px; font-weight: 600; line-height: 1.1; }
+  .turma { background: var(--turma); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 15px; font-weight: 700; }
+  .sem-vinculo { color: var(--alerta); font-size: 16px; }
+  .acoes { display: flex; gap: 10px; margin-top: auto; }
+  .acoes input { flex: 1; min-width: 0; background: var(--sup2); border: 1px solid var(--borda); color: var(--texto); border-radius: 10px; padding: 12px; font: inherit; font-size: 16px; }
+  .acoes input::placeholder { color: #61748a; }
+  .btn-ok { background: var(--ok); color: #062b13; border: 0; border-radius: 10px; padding: 0 20px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-ok:active { transform: scale(.97); }
+  .ph { display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--suave); }
+
+  aside { border-left: 1px solid var(--borda); padding: 16px; overflow-y: auto; background: #0c131b; }
+  aside h2 { font-size: 15px; color: var(--suave); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .ent { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+  .ent img, .ent .ph { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; font-size: 16px; }
+  .ent .n { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .ent .h { font-size: 13px; color: var(--suave); }
+  .ent .obs { font-size: 13px; color: var(--alerta); }
+  .ent button { background: none; border: 1px solid var(--borda); color: var(--suave); border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
+  #ativar { position: fixed; bottom: 16px; left: 16px; background: var(--superficie); color: var(--suave); border: 1px solid var(--borda); padding: 10px 16px; border-radius: 10px; font-size: 15px; cursor: pointer; }
+  @media (max-width: 900px) { .corpo { grid-template-columns: 1fr; } aside { display: none; } #fila { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Retirada de alunos</h1>
+  <h1>Fila de retirada <span id="contador">0</span></h1>
   <div class="direita">
     <div class="status"><span class="ponto" id="ponto-servidor"></span><span id="txt-servidor">Servidor</span></div>
     <div class="status"><span class="ponto" id="ponto-leitor"></span><span id="txt-leitor">Leitor facial</span></div>
     <div id="relogio">--:--</div>
   </div>
 </header>
-<main id="area"></main>
+<div class="corpo">
+  <main id="fila"></main>
+  <aside><h2>Entregues hoje</h2><div id="entregues"></div></aside>
+</div>
 <button id="ativar" title="Navegadores bloqueiam som até um clique">🔔 Ativar som</button>
 
 <script>
 (() => {
-  let cfg = { tempoExibicaoSegundos: 60, maxCardsNaTela: 4 };
-  const cards = []; // { id, el, timer }
-  const area = document.getElementById('area');
-  let audio = null;
+  const filaEl = document.getElementById('fila');
+  const elementos = new Map(); // id -> elemento do item
+  let audio = null, primeiraCarga = true, ultimaFila = { aguardando: [], entregues: [] };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const iniciais = (n) => esc(String(n || '?').split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase());
-  const foto = (arq, nome, cls = '') => arq
-    ? `<img class="${cls}" src="/fotos/${encodeURIComponent(arq)}" alt="${esc(nome)}">`
-    : `<div class="placeholder ${cls}">${iniciais(nome)}</div>`;
+  const foto = (arq, nome) => arq ? `<img src="/fotos/${encodeURIComponent(arq)}" alt="${esc(nome)}" loading="lazy">` : `<div class="ph">${iniciais(nome)}</div>`;
+  const dataLocal = (s) => new Date(String(s).replace(' ', 'T'));
+  const hhmm = (s) => dataLocal(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-  function relogio() {
-    document.getElementById('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  }
-  setInterval(relogio, 1000); relogio();
-
-  function renderVazio() {
-    area.className = cards.length === 1 ? 'um' : cards.length === 2 ? 'dois' : '';
-    const v = area.querySelector('.vazio');
-    if (!cards.length && !v) area.innerHTML = '<div class="vazio"><div class="icone">🙂</div><p>Aguardando reconhecimento facial…</p></div>';
-    if (cards.length && v) v.remove();
-  }
-
-  function remover(id) {
-    const i = cards.findIndex((c) => c.id === id);
-    if (i < 0) return;
-    clearTimeout(cards[i].timer);
-    cards[i].el.remove();
-    cards.splice(i, 1);
-    renderVazio();
+  async function post(url, corpo) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Erro');
   }
 
   function bip() {
@@ -100,40 +105,88 @@
     o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.5);
   }
 
-  function mostrar(d) {
-    const r = d.responsavel;
-    // Mesmo responsável passando de novo: reaproveita o card (reinicia o tempo)
-    const repetido = cards.find((c) => c.respId === r.id);
-    if (repetido) remover(repetido.id);
-    while (cards.length >= cfg.maxCardsNaTela) remover(cards[0].id);
-
-    const el = document.createElement('section');
-    el.className = 'card novo';
-    const hora = new Date(d.recebidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    el.innerHTML = `
-      <div class="hora">${hora}</div>
-      <div class="resp">
-        ${foto(r.foto, r.nome)}
-        <div class="nome">${esc(r.nome)}</div>
-        ${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}
-      </div>
-      <div class="criancas">
-        <div class="rotulo">Vai retirar</div>
-        ${d.criancas.length ? d.criancas.map((c) => `
-          <div class="crianca">
-            ${foto(c.foto, c.nome)}
-            <div class="nome">${esc(c.nome)}</div>
-            <div class="turma">${esc(c.turma || 'Sem turma')}</div>
-          </div>`).join('') : '<div class="sem-vinculo">⚠ Nenhum aluno vinculado a este responsável</div>'}
-      </div>
-      <div class="barra" style="animation-duration:${cfg.tempoExibicaoSegundos}s"></div>`;
-    area.prepend(el);
-    setTimeout(() => el.classList.remove('novo'), 4000);
-    const id = d.eventoId || Date.now();
-    cards.push({ id, respId: r.id, el, timer: setTimeout(() => remover(id), cfg.tempoExibicaoSegundos * 1000) });
-    renderVazio();
-    bip();
+  function atualizarEspera() {
+    const agora = Date.now();
+    for (const el of elementos.values()) {
+      const min = Math.max(0, Math.floor((agora - dataLocal(el.dataset.chegada)) / 60000));
+      const s = el.querySelector('.espera');
+      s.textContent = min < 1 ? 'agora' : `aguardando há ${min} min`;
+      s.className = 'espera' + (min >= 10 ? ' longo' : min >= 5 ? ' medio' : '');
+    }
+    document.getElementById('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
+  setInterval(atualizarEspera, 15000);
+
+  function criarItem(f) {
+    const el = document.createElement('section');
+    el.className = 'item';
+    el.dataset.chegada = f.chegada;
+    const r = f.responsavel;
+    el.innerHTML = `
+      <div class="pos"></div>
+      <div class="resp">${foto(r.foto, r.nome)}<div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div>
+      <div class="dir">
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b></span><span class="espera"></span></div>
+        <div class="criancas">${f.criancas.length ? f.criancas.map((c) => `
+          <div class="crianca">${foto(c.foto, c.nome)}<div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div>`).join('')
+          : '<div class="sem-vinculo">⚠ Nenhum aluno vinculado a este responsável</div>'}</div>
+        <div class="acoes">
+          <input type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">
+          <button class="btn-ok">✓ Entregue</button>
+        </div>
+      </div>`;
+    const input = el.querySelector('input');
+    const salvarObs = () => { if (input.value !== (input.dataset.salvo ?? (f.observacao || ''))) { input.dataset.salvo = input.value; post(`/api/fila/${f.id}/observacao`, { observacao: input.value }).catch(() => {}); } };
+    input.addEventListener('blur', salvarObs);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+    el.querySelector('.btn-ok').onclick = async (e) => {
+      e.target.disabled = true;
+      try { el.classList.add('saindo'); await post(`/api/fila/${f.id}/entregar`, { observacao: input.value }); }
+      catch (err) { el.classList.remove('saindo'); e.target.disabled = false; alert('Não foi possível registrar: ' + err.message); }
+    };
+    return el;
+  }
+
+  function renderFila(fila) {
+    ultimaFila = fila;
+    const ids = new Set(fila.aguardando.map((f) => f.id));
+    for (const [id, el] of elementos) if (!ids.has(id)) { el.classList.add('saindo'); setTimeout(() => el.remove(), 350); elementos.delete(id); }
+    let novos = 0;
+    fila.aguardando.forEach((f, i) => {
+      let el = elementos.get(f.id);
+      if (!el) {
+        el = criarItem(f); elementos.set(f.id, el);
+        if (!primeiraCarga) { novos++; el.classList.add('novo'); setTimeout(() => el.classList.remove('novo'), 8000); }
+      } else {
+        const input = el.querySelector('input');
+        if (document.activeElement !== input && f.observacao !== undefined) { input.value = f.observacao || ''; input.dataset.salvo = input.value; }
+      }
+      el.querySelector('.pos').textContent = i + 1;
+      filaEl.appendChild(el); // mantém a ordem de chegada
+    });
+    const vazio = filaEl.querySelector('.vazio');
+    if (!fila.aguardando.length && !vazio) filaEl.insertAdjacentHTML('beforeend', '<div class="vazio"><div class="icone">🙂</div><p>Ninguém aguardando.<br>Aguardando reconhecimento facial…</p></div>');
+    if (fila.aguardando.length && vazio) vazio.remove();
+    document.getElementById('contador').textContent = fila.aguardando.length;
+    renderEntregues(fila.entregues);
+    atualizarEspera();
+    if (novos) bip();
+    primeiraCarga = false;
+  }
+
+  function renderEntregues(lista) {
+    document.getElementById('entregues').innerHTML = lista.map((f) => `
+      <div class="ent">${foto(f.responsavel.foto, f.responsavel.nome)}
+        <div><div class="n">${esc(f.responsavel.nome)}</div>
+          <div class="h">${esc(f.criancas.map((c) => c.nome.split(' ')[0]).join(', ') || '—')} · ${f.entregue_em ? hhmm(f.entregue_em) : ''}</div>
+          ${f.observacao ? `<div class="obs">📝 ${esc(f.observacao)}</div>` : ''}</div>
+        <button data-desfazer="${f.id}" title="Voltar para a fila">↩</button></div>`).join('') || '<div class="h" style="color:var(--suave)">Nenhuma entrega ainda.</div>';
+  }
+
+  document.getElementById('entregues').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-desfazer]');
+    if (b && confirm('Voltar este responsável para a fila?')) post(`/api/fila/${b.dataset.desfazer}/desfazer`).catch((err) => alert(err.message));
+  });
 
   function statusLeitor(s) {
     const ok = s.habilitado && s.conectado;
@@ -146,7 +199,7 @@
     const ps = document.getElementById('ponto-servidor'), ts = document.getElementById('txt-servidor');
     es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; };
     es.onerror = () => { ps.classList.remove('ok'); ts.textContent = 'Reconectando…'; statusLeitor({ habilitado: true, conectado: false }); };
-    es.addEventListener('retirada', (e) => mostrar(JSON.parse(e.data)));
+    es.addEventListener('fila', (e) => renderFila(JSON.parse(e.data)));
     es.addEventListener('leitor', (e) => statusLeitor(JSON.parse(e.data)));
   }
 
@@ -155,7 +208,9 @@
     bip(); e.target.remove();
   };
 
-  fetch('/api/painel/config').then((r) => r.json()).then((c) => { cfg = c; }).catch(() => {}).finally(() => { renderVazio(); conectar(); });
+  renderFila(ultimaFila);
+  primeiraCarga = true; // a primeira fila vinda do servidor não toca som nem destaca
+  conectar();
 })();
 </script>
 </body>

@@ -5,7 +5,8 @@ import { networkInterfaces } from 'node:os';
 import { config, RAIZ, DIR_FOTOS, DIR_EVENTOS } from './config.js';
 import { db } from './db.js';
 import { LeitorIntelbras } from './intelbras.js';
-import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, totalPaineis, montarRetirada } from './eventos.js';
+import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, totalPaineis, montarRetirada,
+  listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { sincronizarResponsavel, sincronizarPendentes, recuperarEventos } from './sincronizacao.js';
 
 const PUBLIC = join(RAIZ, 'public');
@@ -22,25 +23,43 @@ function statusLeitor() {
 }
 
 if (leitor) {
+  // Ao (re)conectar: lê info, acerta relógio e envia cadastros pendentes.
+  async function aoConectar() {
+    console.log('[leitor] conectado');
+    try { estadoLeitor.info = await leitor.info(); } catch {}
+    try { estadoLeitor.hora = await leitor.sincronizarHora(); if (estadoLeitor.hora.ajustado) console.log('[leitor] relógio ajustado', estadoLeitor.hora); } catch (e) { console.warn('[leitor] falha ao ajustar hora:', e.message); }
+    sincronizarPendentes(leitor);
+  }
+
+  function marcarConexao(ok, erro) {
+    if (ok) estadoLeitor.erro = null; else estadoLeitor.erro = erro;
+    if (ok === estadoLeitor.conectado) return;
+    estadoLeitor.conectado = ok;
+    if (ok) aoConectar(); else console.warn('[leitor] desconectado:', erro);
+    transmitir('leitor', statusLeitor());
+  }
+
+  // Fonte principal de eventos: consulta dos registros gravados no leitor.
+  // (O firmware 2025-06-18 não envia AccessControl pelo stream attach.)
+  let falhas = 0;
+  setInterval(async () => {
+    try {
+      const r = await recuperarEventos(leitor);
+      falhas = 0;
+      leitor.ultimoContato = new Date();
+      marcarConexao(true);
+      if (r.novos) console.log(`[leitor] ${r.novos} acesso(s) novo(s)`);
+    } catch (e) {
+      if (++falhas >= 3) marcarConexao(false, e.message);
+    }
+  }, config.leitor.intervaloConsultaMs);
+
+  // Stream attach mantido como canal complementar (outros firmwares enviam AccessControl por ele).
   leitor.on('evento', (ev) => {
     if (ev.code === 'AccessControl') processarAcesso(deStreamAttach(ev));
   });
-  leitor.on('conectado', async () => {
-    estadoLeitor.conectado = true; estadoLeitor.erro = null;
-    console.log('[leitor] conectado');
-    transmitir('leitor', statusLeitor());
-    try { estadoLeitor.info = await leitor.info(); } catch {}
-    try { estadoLeitor.hora = await leitor.sincronizarHora(); if (estadoLeitor.hora.ajustado) console.log('[leitor] relógio ajustado', estadoLeitor.hora); } catch (e) { console.warn('[leitor] falha ao ajustar hora:', e.message); }
-    try { const r = await recuperarEventos(leitor); if (r.novos) console.log('[leitor] eventos recuperados:', r); } catch (e) { console.warn('[leitor] falha ao recuperar eventos:', e.message); }
-    sincronizarPendentes(leitor);
-  });
-  leitor.on('desconectado', (e) => {
-    estadoLeitor.conectado = false; estadoLeitor.erro = e?.message ?? String(e);
-    console.warn('[leitor] desconectado:', estadoLeitor.erro);
-    transmitir('leitor', statusLeitor());
-  });
   if (config.leitor.modoEventos === 'attach') leitor.iniciarStream();
-  setInterval(() => leitor.conectado && sincronizarPendentes(leitor), 60_000);
+  setInterval(() => estadoLeitor.conectado && sincronizarPendentes(leitor), 60_000);
 }
 
 // ---------------- Utilidades HTTP ----------------
@@ -238,9 +257,35 @@ rota('POST', '/api/simular/:id', (req, p) => {
   return processarAcesso({ utc: Math.floor(Date.now() / 1000), userId: p.id, liberado: true, metodo: 15, erro: 0, origem: 'simulador' });
 });
 
-// --- Painel
+// --- Painel / fila de retirada (rotas abertas na rede local: o painel da TV não tem login)
 rota('GET', '/api/painel/config', () => config.painel, { publica: true });
-rota('GET', '/api/painel/stream', (req, params, res) => { conectarPainel(req, res); res.write(`event: leitor\ndata: ${JSON.stringify(statusLeitor())}\n\n`); return undefined; }, { publica: true });
+rota('GET', '/api/painel/stream', (req, params, res) => {
+  conectarPainel(req, res);
+  res.write(`event: leitor\ndata: ${JSON.stringify(statusLeitor())}\n\n`);
+  res.write(`event: fila\ndata: ${JSON.stringify(listarFila())}\n\n`);
+  return undefined;
+}, { publica: true });
+rota('GET', '/api/fila', () => listarFila(), { publica: true });
+rota('POST', '/api/fila/:id/entregar', async (req, p) => {
+  const { observacao } = await lerJson(req);
+  if (!marcarEntregue(Number(p.id), observacao)) throw Object.assign(new Error('Item não encontrado'), { status: 404 });
+  return { ok: true };
+}, { publica: true });
+rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id)); return { ok: true }; }, { publica: true });
+rota('POST', '/api/fila/:id/observacao', async (req, p) => {
+  const { observacao } = await lerJson(req);
+  salvarObservacao(Number(p.id), observacao);
+  return { ok: true };
+}, { publica: true });
+
+// --- Histórico de retiradas (admin)
+rota('GET', '/api/retiradas', (req) => {
+  const data = new URL(req.url, 'http://x').searchParams.get('data') || new Date().toLocaleDateString('sv-SE');
+  return db.prepare(`SELECT f.*, r.nome AS responsavel, r.parentesco,
+                       (SELECT group_concat(a.nome, ', ') FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = f.responsavel_id) AS alunos
+                       FROM fila_retirada f JOIN responsaveis r ON r.id = f.responsavel_id
+                      WHERE date(f.chegada) = ? ORDER BY f.chegada DESC`).all(data);
+});
 
 // ---------------- Receptor push (Servidor de Envio de Eventos) ----------------
 function extrairJsonPush(buf, contentType = '') {

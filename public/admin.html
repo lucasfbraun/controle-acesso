@@ -203,8 +203,16 @@
         </table>`;
     },
     async eventos() {
-      const ev = await api('GET', '/api/eventos?limite=200');
-      return `<div class="barra"><h2>Histórico de acessos</h2><button class="b" data-acao="recuperar">Buscar eventos no leitor</button></div>
+      const dia = window._dia || new Date().toLocaleDateString('sv-SE');
+      const [ev, ret] = await Promise.all([api('GET', '/api/eventos?limite=200'), api('GET', `/api/retiradas?data=${dia}`)]);
+      return `<div class="barra"><h2>Retiradas do dia</h2><input type="date" id="dia" value="${dia}" style="max-width:180px"></div>
+        <table style="margin-bottom:26px"><tr><th>Chegada</th><th>Responsável</th><th>Alunos</th><th>Situação</th><th>Observação</th></tr>
+        ${ret.map((f) => `<tr><td>${esc(f.chegada.slice(11, 16))}</td><td><b>${esc(f.responsavel)}</b> <span class="dica">${esc(f.parentesco || '')}</span></td>
+          <td>${esc(f.alunos || '—')}</td>
+          <td>${f.status === 'entregue' ? `<span class="tag ok">entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="tag pendente">aguardando</span>'}</td>
+          <td>${esc(f.observacao || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="dica">Nenhuma retirada nesta data.</td></tr>'}
+        </table>
+        <div class="barra"><h2>Acessos no leitor</h2><button class="b" data-acao="recuperar">Buscar eventos no leitor</button></div>
         <table><tr><th>Data/hora</th><th>Responsável</th><th>Resultado</th><th class="esconde-m">Origem</th></tr>
         ${ev.map((e) => `<tr><td>${esc(e.criado_em)}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Desconhecido'))}</td>
           <td>${e.liberado ? '<span class="tag ok">liberado</span>' : `<span class="tag erro">negado${e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
@@ -226,6 +234,7 @@
   async function render() {
     document.querySelectorAll('#abas button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    const d = $('#dia'); if (d) d.onchange = () => { window._dia = d.value; render(); };
     const f = $('#filtro'); if (f) { f.oninput = () => { window._f = f.value; render().then(() => { const g = $('#filtro'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); }); }; }
   }
 

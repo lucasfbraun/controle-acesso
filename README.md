@@ -1,6 +1,6 @@
 # Painel de Retirada Escolar — Intelbras SS 3531 MF Lite
 
-Quando o responsável é **reconhecido pelo leitor facial**, a TV da portaria mostra a foto dele e das crianças que ele vai buscar, com a **sala/turma** de cada uma.
+Quando o responsável é **reconhecido pelo leitor facial**, ele entra na **fila de retirada** da TV da portaria, com a foto dele e das crianças que vai buscar e a **sala/turma** de cada uma. A equipe confirma a entrega com um **check manual** e pode registrar uma **observação opcional**.
 
 - Roda num PC da escola, **na rede local, sem internet** (sem dependências externas nem CDN)
 - O leitor continua liberando o acesso sozinho, mesmo com a aplicação desligada
@@ -25,7 +25,9 @@ npm start
 2. **Alunos** → nome, turma e foto
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status)
-4. O responsável passa o rosto no leitor → aparece no painel
+4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica)
+5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **✓ Entregue**. Entregas por engano podem ser desfeitas (↩) na lista "Entregues hoje"
+6. **Histórico** no admin mostra as retiradas de cada dia, com horários e observações
 
 Para testar sem o leitor: botão **▶ Testar** na lista de responsáveis, ou `npm run simular -- <id>`.
 
@@ -34,8 +36,8 @@ Para testar sem o leitor: botão **▶ Testar** na lista de responsáveis, ou `n
 |---|---|
 | `leitor.ip/usuario/senha` | Acesso ao leitor (mesmo login da interface web) |
 | `leitor.modoEventos` | `attach` (padrão, recomendado) ou `push` (Servidor de Envio de Eventos, firmware ≥ 20250625) |
-| `painel.tempoExibicaoSegundos` | Quanto tempo cada retirada fica na tela |
-| `painel.maxCardsNaTela` | Retiradas simultâneas exibidas |
+| `leitor.intervaloConsultaMs` | Intervalo de leitura dos acessos no leitor (padrão 1500 ms) |
+| `painel.janelaFilaMinutos` | Acessos mais antigos que isso (ex.: lidos após queda) vão só para o histórico, sem entrar na fila |
 | `admin.senha` | Senha da administração |
 
 ## Estrutura
