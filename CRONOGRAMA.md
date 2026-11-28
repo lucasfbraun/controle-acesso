@@ -65,6 +65,8 @@
 - [x] Status de sincronização com o leitor por responsável (pendente/ok/erro) + botão reenviar
 - [x] Botão "Testar" para simular o reconhecimento no painel
 - [x] Histórico de acessos
+- [x] Busca instantânea em Responsáveis, Alunos (com filtro por turma) e Turmas
+- [x] Busca de alunos ao vincular no cadastro do responsável (selecionados aparecem primeiro, com contador)
 - [ ] Importação em lote (planilha CSV de alunos/responsáveis)
 
 ### Fase 4 — Painel — concluída (MVP)
@@ -74,7 +76,11 @@
 - [x] **Check manual "Entregue"** na própria TV (toque/mouse) + **observação opcional**
 - [x] Lista "Entregues hoje" com opção de desfazer
 - [x] Fila persistente (sobrevive a reinício do servidor/TV) e zerada a cada dia
-- [x] Histórico de retiradas por data no admin (chegada, entrega, observação)
+- [x] Histórico de retiradas no admin (chegada, entrega, observação)
+- [x] Filtros de período (de/até + atalhos Hoje, 7 dias, Este mês), busca, situação e resultado
+- [x] Resumo do período: total, entregues, aguardando, espera média
+- [x] Exportação Excel (.xlsx nativo, com autofiltro e cabeçalho fixo — validado no Microsoft Excel)
+- [x] Exportação PDF (relatório A4 com logo, via "Salvar como PDF" do navegador)
 - [x] Aviso sonoro, indicador de conexão do servidor e do leitor
 - [ ] Modo "por turma" (painel filtrado para exibir em cada sala de aula)
 
@@ -121,6 +127,7 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (4) | Buscas em Alunos, Turmas, Responsáveis e no vínculo de alunos; Histórico com filtros de período e exportação Excel/PDF. |
 | 28/11/2026 (3) | Identidade visual configurável (tema Intercom, logo, cores) e remoção dos emojis. Correções: formulário de login ficava visível após entrar; foto do aluno era descartada sem aviso quando o arquivo não podia ser lido (ex.: HEIC) — agora mostra erro e aceita só JPG/PNG/WEBP. |
 | 28/11/2026 (2) | Painel reformulado como **fila de retirada** com check manual na TV e observação opcional. Descoberto que o firmware não envia reconhecimentos pelo stream attach → leitura dos registros a cada 1,5s. Validado com reconhecimento facial real. |
 | 28/11/2026 | Análise da documentação; arquitetura definida; MVP implementado (servidor, banco, admin, painel, integração). Validado no leitor real: Digest, info do equipamento, ajuste do relógio, stream de eventos, cadastro e remoção de usuário. Pendente: teste com rosto real. |

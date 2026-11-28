@@ -27,7 +27,7 @@ npm start
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status)
 4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica)
 5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
-6. **Histórico** no admin mostra as retiradas de cada dia, com horários e observações
+6. **Histórico** no admin: retiradas e acessos por período (de/até, Hoje, 7 dias, Este mês), com busca, resumo e exportação para **Excel** (.xlsx) e **PDF** (relatório pronto para "Salvar como PDF")
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
@@ -61,6 +61,8 @@ public/admin.html     administração
 public/tema.css       tokens do tema (cores, tipografia, espaçamento)
 public/icones.js      ícones SVG e aplicação da marca
 src/identidade.js     identidade visual configurável
+src/relatorios.js     consultas do histórico e exportação
+src/xlsx.js           gerador de planilhas .xlsx (sem dependências)
 tools/simulador.js    simula um reconhecimento
 docs/intelbras/       documentação oficial (PDF)
 ```

@@ -9,6 +9,7 @@ import { conectarPainel, processarAcesso, deStreamAttach, dePush, transmitir, to
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { sincronizarResponsavel, sincronizarPendentes, recuperarEventos } from './sincronizacao.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
+import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -237,10 +238,17 @@ rota('POST', '/api/responsaveis/:id/sincronizar', async (req, p) => {
 });
 
 // --- Eventos / status
-rota('GET', '/api/eventos', (req) => {
-  const limite = Math.min(Number(new URL(req.url, 'http://x').searchParams.get('limite')) || 100, 1000);
-  return db.prepare(`SELECT e.*, r.nome AS responsavel FROM eventos e LEFT JOIN responsaveis r ON r.id = e.responsavel_id
-                     ORDER BY e.id DESC LIMIT ?`).all(limite);
+rota('GET', '/api/eventos', (req) => consultarAcessos(lerFiltros(req.url)));
+rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
+  const tipo = p.tipo.replace(/\.xlsx$/, '');
+  const { nome, buffer } = exportarXlsx(tipo, lerFiltros(req.url), obterIdentidade().nomeEscola);
+  res.writeHead(200, {
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="${nome}"`,
+    'Content-Length': buffer.length,
+  });
+  res.end(buffer);
+  return undefined;
 });
 rota('GET', '/api/status', () => ({ leitor: statusLeitor(), paineis: totalPaineis(),
   pendentes: db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").get().n }), { publica: true });
@@ -289,13 +297,7 @@ rota('PUT', '/api/identidade', async (req) => {
 });
 
 // --- Histórico de retiradas (admin)
-rota('GET', '/api/retiradas', (req) => {
-  const data = new URL(req.url, 'http://x').searchParams.get('data') || new Date().toLocaleDateString('sv-SE');
-  return db.prepare(`SELECT f.*, r.nome AS responsavel, r.parentesco,
-                       (SELECT group_concat(a.nome, ', ') FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = f.responsavel_id) AS alunos
-                       FROM fila_retirada f JOIN responsaveis r ON r.id = f.responsavel_id
-                      WHERE date(f.chegada) = ? ORDER BY f.chegada DESC`).all(data);
-});
+rota('GET', '/api/retiradas', (req) => consultarRetiradas(lerFiltros(req.url)));
 
 // ---------------- Receptor push (Servidor de Envio de Eventos) ----------------
 function extrairJsonPush(buf, contentType = '') {
