@@ -15,7 +15,10 @@
   nav::-webkit-scrollbar { display: none; }
   nav button { white-space: nowrap; flex: none; }
   #status { flex: none; }
-  @media (max-width: 760px) { .topo { flex-wrap: wrap; padding-top: var(--s-xs); padding-bottom: var(--s-xs); } nav { order: 3; width: 100%; } }
+  /* Abas sempre em linha própria (marca e status na linha de cima) */
+  .topo { flex-wrap: wrap; row-gap: var(--s-xs); padding-top: var(--s-sm); padding-bottom: var(--s-sm); }
+  nav { order: 3; width: 100%; }
+  #status { margin-left: auto; }
   .topo .marca img { height: 36px; }
   .topo .marca .nome-escola { font-size: 18px; }
   nav { display: flex; gap: var(--s-xxs); flex-wrap: wrap; background: var(--surface-2); padding: var(--s-xxs); border-radius: var(--r-pill); }
@@ -152,7 +155,7 @@
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#111111', corDestaque: '#ff5600', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  const filtros = { disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
   let historicoAtual = { ret: [], ev: [] };
   let dadosUsuarios = { usuarios: [], perfis: [] };
   let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
@@ -167,9 +170,10 @@
     const tab = document.getElementById(id); if (!tab) return;
     const termo = ($(`[data-busca="${id}"]`)?.value || '').trim().toLowerCase();
     const turma = $(`[data-busca-turma="${id}"]`)?.value ?? '';
+    const sit = $(`[data-busca-sit="${id}"]`)?.value ?? '';
     let visiveis = 0;
     tab.querySelectorAll('tr[data-txt]').forEach((tr) => {
-      const ok = (!termo || termo.split(/\s+/).every((p) => tr.dataset.txt.includes(p))) && (!turma || tr.dataset.turma === turma);
+      const ok = (!termo || termo.split(/\s+/).every((p) => tr.dataset.txt.includes(p))) && (!turma || tr.dataset.turma === turma) && (!sit || tr.dataset.sit === sit);
       tr.hidden = !ok; if (ok) visiveis++;
     });
     const sem = tab.querySelector('.sem-resultado');
@@ -525,6 +529,10 @@
       const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', vencida: '<span class="selo selo-erro">Vencida</span>' };
       const venc = res.proximoVencimento ? diasAte(res.proximoVencimento) : null;
       return `<div class="barra"><h2>Dispositivos</h2>
+          <input class="campo" type="search" data-busca="tab-disp" placeholder="Buscar nome, local, modelo, IP ou S/N" value="${esc(filtros.disp)}">
+          <select class="campo" data-busca-sit="tab-disp" style="max-width:190px">
+            ${[['', 'Todas as situações'], ['conectado', 'Conectados'], ['desconectado', 'Desconectados'], ['pausado', 'Pausados'], ['licenca_vencida', 'Licença vencida']]
+              .map(([v, t]) => `<option value="${v}" ${filtros.dispSit === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
           ${gerencia ? `<button class="btn btn-secundario" data-acao="inserir-token">Inserir token</button>
           <button class="btn btn-primario" data-acao="novo-dispositivo" ${res.disponiveis ? '' : 'disabled title="Sem licenças disponíveis. Insira um token."'}>Novo dispositivo</button>` : ''}</div>
         <div class="resumo">
@@ -535,8 +543,8 @@
             ${venc !== null ? `<div class="sub" style="${venc <= 30 ? 'color:var(--alerta)' : ''}">${venc === 0 ? 'vence hoje' : `em ${venc} dia(s)`}</div>` : ''}</div>
         </div>
         ${res.vencidas ? `<p class="dica" style="color:var(--erro);margin:0 0 var(--s-md)">${res.vencidas} licença(s) vencida(s). Dispositivos com licença vencida param de enviar reconhecimentos para a fila.</p>` : ''}
-        <table class="tabela"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th><th class="esconde-m">Licença até</th><th class="esconde-m">Último contato</th><th></th></tr>
-        ${dispositivos.map((d) => `<tr><td><div class="nome-linha">${esc(d.nome)}</div><div class="sub">${esc(d.local || '')}${d.serial ? ` · S/N ${esc(d.serial)}` : ''}</div></td>
+        <table class="tabela" id="tab-disp"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th><th class="esconde-m">Licença até</th><th class="esconde-m">Último contato</th><th></th></tr>
+        ${dispositivos.map((d) => `<tr data-txt="${esc([d.nome, d.local, d.modelo, d.ip, d.serial, d.firmware].join(' ').toLowerCase())}" data-sit="${d.situacao}"><td><div class="nome-linha">${esc(d.nome)}</div><div class="sub">${esc(d.local || '')}${d.serial ? ` · S/N ${esc(d.serial)}` : ''}</div></td>
           <td>${esc(d.modelo)}<div class="sub">${esc(d.firmware || '')}</div></td>
           <td class="esconde-m">${esc(d.ip)}${d.porta !== 80 ? ':' + d.porta : ''}</td>
           <td>${SIT[d.situacao] || ''}${d.erro && d.situacao === 'desconectado' ? `<div class="sub" title="${esc(d.erro)}">${esc(d.erro.slice(0, 40))}</div>` : ''}</td>
@@ -548,6 +556,7 @@
               <button class="btn btn-secundario btn-icone" data-acao="recuperar" data-id="${d.id}" title="Buscar acessos no dispositivo" aria-label="Recuperar eventos">${icone('sincronizar')}</button>` : ''}
             ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
           || vazio(7, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum dispositivo encontrado.</td></tr>
         </table>
         ${gerencia ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Licenças</h3></div>
         <table class="tabela"><tr><th>Licença</th><th>Vencimento</th><th>Situação</th><th>Dispositivo</th><th class="esconde-m">Inserida em</th><th></th></tr>
@@ -788,12 +797,14 @@
       };
     }
     // Buscas instantâneas (responsáveis, alunos, turmas)
-    const chave = { 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
+    const chave = { 'tab-disp': 'disp', 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
     document.querySelectorAll('[data-busca]').forEach((inp) => {
       const id = inp.dataset.busca;
       inp.oninput = () => { filtros[chave[id]] = inp.value; filtrarTabela(id); };
       filtrarTabela(id);
     });
+    const selSit = $('[data-busca-sit]');
+    if (selSit) selSit.onchange = () => { filtros.dispSit = selSit.value; filtrarTabela(selSit.dataset.buscaSit); };
     const selTurma = $('[data-busca-turma]');
     if (selTurma) selTurma.onchange = () => { filtros.alunosTurma = selTurma.value; filtrarTabela(selTurma.dataset.buscaTurma); };
 

@@ -123,6 +123,7 @@
 - [x] Admin → Dispositivos: licenças liberadas, em uso, disponíveis e próximo vencimento; inserir/remover tokens
 - [x] Cadastro de dispositivo: nome, local, modelo (só os 10 homologados da documentação), IP, porta, usuário, senha
 - [x] "Testar conexão": confere login e lê modelo, número de série e firmware; avisa modelo divergente
+- [x] Busca de dispositivos (nome, local, modelo, IP, nº de série) e filtro por situação
 - [x] Excluir dispositivo libera a licença; licença vencida desativa o dispositivo; "Renovar licença" com token novo
 - [x] Vários leitores ao mesmo tempo: cada pessoa é enviada a todos os leitores com acesso; reconhecimentos de qualquer leitor entram na mesma fila (com o nome do leitor)
 - [x] Leitor deixa de ser configurado no `config.json` (agora é cadastrado e licenciado no admin)
@@ -182,6 +183,7 @@
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (8) | Busca e filtro por situação em Dispositivos; abas do admin em linha própria (a aba Backup ficava escondida na rolagem). |
 | 28/11/2026 (7) | Licenciador com acesso total; backup criptografado com agendamento e pasta configurável; importação de banco pelo licenciador com senha; mensagens de recusa de foto detalhadas. |
 | 28/11/2026 (6) | Dispositivos licenciados por token (acesso do licenciador), vários leitores, funcionários, inativação no leitor, acesso por dispositivo, filtros por leitor e tipo nos relatórios. Leitor real migrado para o cadastro de dispositivos (licença até 28/11/2027). |
 | 28/11/2026 (5) | Usuários e perfis de acesso com login no admin e no painel; registro de quem confirmou cada entrega; tela de login personalizável. Próximo: cadastro de dispositivos licenciado. |
