@@ -1,0 +1,112 @@
+# Guia de instalação — Painel de Retirada Escolar
+
+Para quem vai instalar o sistema no computador da escola. Leva cerca de 30 minutos.
+
+## 1. O que é preciso
+
+| Item | Detalhe |
+|---|---|
+| Computador servidor | Windows 10/11, ligado durante o horário escolar, cabo de rede (evite Wi-Fi) |
+| Node.js | Versão **22.5 ou superior** (https://nodejs.org → "LTS"). Não é preciso instalar mais nada |
+| Leitor facial | Modelo homologado (Admin → Dispositivos), na mesma rede do computador |
+| TV da portaria | Qualquer TV com navegador ou um mini PC/stick ligado à TV |
+| Token de licença | Um por leitor, fornecido pelo licenciador |
+
+## 2. Rede (IP fixo)
+
+O sistema e o leitor se encontram pelo IP, por isso os dois precisam de **IP fixo**:
+
+1. **Leitor:** na interface web do leitor (`http://<ip-do-leitor>`), em Rede, defina IP fixo, máscara e gateway. Anote o IP.
+2. **Computador:** reserve um IP no roteador (DHCP reservado) ou configure IP fixo no Windows
+   (Configurações → Rede → Propriedades → Editar atribuição de IP). Anote o IP.
+
+## 3. Copiar o sistema
+
+Copie a pasta do sistema para o computador, por exemplo `C:\retirada-escolar`. Abra o **PowerShell** nessa pasta.
+
+```powershell
+copy config.example.json config.json
+```
+
+Edite `config.json` e troque `admin.senha` por uma senha inicial (será exigida a troca no primeiro acesso).
+
+## 4. Configurar licenciamento, backup e HTTPS
+
+Execute os comandos abaixo **uma vez**. Eles gravam as chaves no `config.json`, que nunca deve ser publicado.
+
+```powershell
+# Licenciamento: use a MESMA chave do fornecedor (o terceiro parâmetro é o segredo fornecido)
+npm run licenca:configurar -- <login-licenciador> <senha-licenciador> <segredo>
+
+# Backup criptografado: guarde a senha em local seguro; sem ela nenhum backup pode ser restaurado
+npm run backup:configurar -- <senha-de-backup>
+
+# HTTPS na rede (necessário para usar a webcam no cadastro a partir de outros computadores)
+npm run https:configurar
+```
+
+## 5. Liberar o firewall
+
+Execute no PowerShell **como Administrador**:
+
+```powershell
+New-NetFirewallRule -DisplayName "Retirada Escolar" -Direction Inbound -Protocol TCP -LocalPort 3000,3443 -Action Allow -Profile Private,Domain
+```
+
+## 6. Instalar como serviço (inicia com o computador)
+
+No PowerShell **como Administrador**, na pasta do sistema:
+
+```powershell
+npm run servico:instalar
+npm run servico:status
+```
+
+O serviço inicia sozinho ao ligar o computador, mesmo sem ninguém logado, e reinicia o servidor se ele cair.
+Logs em `data\logs\servidor.log`. Para parar ou remover: `npm run servico:parar` / `npm run servico:remover`.
+
+> O serviço roda como SYSTEM: pastas de rede mapeadas (ex.: `Z:\`) não ficam visíveis para ele.
+> Para o backup em rede, use o caminho completo (`\\servidor\pasta`) ou um disco externo/pendrive.
+
+## 7. Primeiro acesso
+
+1. Abra `http://localhost:3000/admin`, entre com `admin` e a senha do `config.json` e **crie uma nova senha**.
+2. **Dispositivos** → *Inserir token* → *Novo dispositivo*: nome (ex.: "Portaria principal"), modelo, IP, usuário e senha do leitor → *Testar conexão* → *Salvar*.
+3. **Identidade visual**: nome da escola, logo e cores.
+4. **Usuários**: crie um usuário para cada pessoa da portaria e da secretaria (perfis Portaria/Secretaria).
+5. **Backup**: ative o backup automático e escolha uma pasta em **disco externo ou pasta sincronizada**. Clique em *Executar agora* e confira que o arquivo apareceu.
+6. **Turmas → Alunos → Responsáveis**: cadastre e marque *Termo de consentimento (LGPD) assinado* quando houver o termo (modelo em `docs/LGPD-TERMO-CONSENTIMENTO.md`).
+
+## 8. TV da portaria
+
+1. No navegador da TV, abra `http://<ip-do-computador>:3000/painel.html`.
+2. Entre com um usuário de perfil **Portaria**.
+3. Pressione **F11** (tela cheia) e clique em **Ativar som**.
+4. Configure o navegador para abrir essa página ao iniciar.
+
+## 9. Certificado HTTPS nos outros computadores (opcional)
+
+Para usar a webcam no cadastro a partir de outro computador sem aviso do navegador:
+copie `data\https\servidor.cer` para esse computador, dê dois cliques → *Instalar certificado* →
+*Máquina local* → *Colocar todos os certificados no repositório a seguir* → **Autoridades de Certificação Raiz Confiáveis**.
+Depois acesse `https://<ip-do-computador>:3443/admin`. Se o IP do servidor mudar, gere o certificado de novo.
+
+## 10. Conferência final
+
+- [ ] `npm run servico:status` mostra o serviço em execução
+- [ ] Admin → Dispositivos mostra o leitor **Conectado**
+- [ ] Um responsável cadastrado aparece como **No leitor**
+- [ ] Ao passar o rosto, o responsável entra na fila da TV em até ~2 segundos
+- [ ] Backup automático ativo, com um arquivo na pasta escolhida
+- [ ] Senha do admin trocada; usuários individuais criados
+- [ ] Senha de backup e `config.json` guardados em local seguro (cópia fora do computador)
+
+## Problemas comuns
+
+| Sintoma | O que verificar |
+|---|---|
+| Leitor "Desconectado" | IP, usuário e senha do leitor; cabo de rede; *Testar conexão* |
+| Foto recusada | A mensagem mostra o motivo (rosto de lado, muito perto, escuro…). Use foto 3x4, rosto de frente ocupando cerca de metade da imagem |
+| TV não atualiza | Indicador "Servidor" no topo; recarregue a página (F5) |
+| Webcam não abre | Use `https://…:3443` ou o próprio servidor (`localhost`) |
+| Horário errado nos eventos | O relógio do leitor é acertado sozinho; confira a hora do computador |

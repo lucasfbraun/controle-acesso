@@ -130,19 +130,6 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   return { novo, exibido: false };
 }
 
-/** Converte evento do stream attach (eventManager) para o formato interno. */
-export function deStreamAttach(ev) {
-  const d = ev.data || {};
-  return {
-    utc: Number(d.UTC || d.CreateTime || Math.floor(Date.now() / 1000)),
-    userId: d.UserID,
-    liberado: Number(d.Status) === 1,
-    metodo: d.Method !== undefined ? Number(d.Method) : null,
-    erro: d.ErrorCode !== undefined ? Number(d.ErrorCode) : null,
-    origem: 'attach',
-  };
-}
-
 /** Converte registro do recordFinder (AccessControlCardRec). */
 export function deRegistro(rec) {
   return {

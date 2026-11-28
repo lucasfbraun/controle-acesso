@@ -13,6 +13,13 @@
     "simular": "node tools/simulador.js",
     "test": "node --no-warnings=ExperimentalWarning --test \"test/**/*.test.js\"",
     "licenca:configurar": "node tools/configurar-licenca.js",
-    "backup:configurar": "node tools/configurar-backup.js"
+    "backup:configurar": "node tools/configurar-backup.js",
+    "https:configurar": "node tools/configurar-https.js",
+    "servico:instalar": "node tools/servico.js instalar",
+    "servico:remover": "node tools/servico.js remover",
+    "servico:iniciar": "node tools/servico.js iniciar",
+    "servico:parar": "node tools/servico.js parar",
+    "servico:status": "node tools/servico.js status",
+    "supervisor": "node tools/supervisor.js"
   }
 }

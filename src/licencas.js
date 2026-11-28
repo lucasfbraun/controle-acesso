@@ -65,7 +65,7 @@ export function garantirLicenciador() {
   }
   const u = LICENCIADOR && SEGREDO && db.prepare('SELECT id FROM usuarios WHERE login = ?').get(LICENCIADOR.login);
   if (!LICENCIADOR || !SEGREDO) { /* nada a criar */ } else if (u) {
-    db.prepare('UPDATE usuarios SET nome = ?, senha_hash = ?, perfil_id = ?, ativo = 1, oculto = 1 WHERE id = ?')
+    db.prepare('UPDATE usuarios SET nome = ?, senha_hash = ?, perfil_id = ?, ativo = 1, oculto = 1, trocar_senha = 0 WHERE id = ?')
       .run(LICENCIADOR.nome, LICENCIADOR.senhaHash, perfil.id, u.id);
   } else {
     db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, ativo, oculto) VALUES (?, ?, ?, ?, 1, 1)')

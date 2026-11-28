@@ -85,6 +85,8 @@ db.exec(`
   if (!cols.includes('tipo')) db.exec("ALTER TABLE responsaveis ADD COLUMN tipo TEXT NOT NULL DEFAULT 'responsavel'");
   if (!cols.includes('cargo')) db.exec('ALTER TABLE responsaveis ADD COLUMN cargo TEXT');
   if (!cols.includes('dispositivos')) db.exec('ALTER TABLE responsaveis ADD COLUMN dispositivos TEXT');
+  // LGPD: data em que o termo de consentimento (foto/biometria) foi registrado
+  if (!cols.includes('consentimento_em')) db.exec('ALTER TABLE responsaveis ADD COLUMN consentimento_em TEXT');
 }
 
 export function getEstado(chave, padrao = null) {

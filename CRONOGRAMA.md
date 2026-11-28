@@ -25,39 +25,46 @@
 | 4e | Funcionários, inativação e acesso por dispositivo | 28/11 | Concluído (falta validar em campo) |
 | 4f | Backup criptografado agendado e importação pelo licenciador | 28/11 | Concluído |
 | 5 | Resiliência offline | 28/11 | Concluído (Service Worker opcional) |
-| 6 | Validação em campo com o equipamento real | 30/11 – 03/12 | Em andamento |
-| 7 | Implantação: serviço Windows, senha inicial, guia de instalação, testes automatizados | 01/12 – 05/12 | Pendente |
-| 8 | LGPD e segurança (termo, retenção de dados, cifrar senhas dos leitores, HTTPS) | 03/12 – 10/12 | Pendente |
+| 6 | Validação em campo com o equipamento real | 30/11 – 03/12 | Em andamento (depende de você) |
+| 7 | Implantação: serviço Windows, senha inicial, guia de instalação, testes automatizados | 28/11 | Concluído (falta instalar o serviço no PC da escola) |
+| 8 | LGPD e segurança (termo, retenção de dados, cifrar senhas dos leitores, HTTPS) | 28/11 | Concluído (falta a escola colher os termos) |
 | 9 | Piloto na escola (uma turma, uma semana) e ajustes | 08/12 – 19/12 | Pendente |
 
 ---
 
 ## O que falta para finalizar
 
-Em ordem de prioridade. Os itens marcados como **(você)** dependem de testes com o equipamento e pessoas reais.
+Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depende de testes com pessoas reais e de ações na escola.
 
-### Obrigatório para entrar em produção
-| # | Pendência | Quem | Previsão |
-|---|---|---|---|
-| 1 | Confirmar que pessoa **inativa** é negada pelo leitor ao passar o rosto | você | 30/11 |
-| 2 | Testar com várias pessoas: responsáveis com 2+ filhos, funcionário (não entra na fila), rosto desconhecido | você | 30/11 – 01/12 |
-| 3 | Teste de queda: cabo do leitor desconectado e servidor desligado durante reconhecimentos (eventos devem entrar ao voltar, se recentes) | você + dev | 01/12 |
-| 4 | Medir o tempo entre o reconhecimento e o item aparecer na TV (meta: até ~2 s, consulta a cada 1,5 s) | você | 01/12 |
-| 5 | **Forçar troca da senha inicial do admin** no primeiro acesso (o servidor atual ainda usa a senha padrão) | dev | 01/12 |
-| 6 | **Instalar como serviço do Windows**: iniciar com o PC e reiniciar sozinho se cair | dev | 02/12 |
-| 7 | **Guia de instalação**: Node.js, `config.json`, `licenca:configurar`, `backup:configurar`, IP fixo do PC e do leitor, liberar a porta 3000 no firewall, abrir o painel em tela cheia na TV | dev | 03/12 |
-| 8 | Ativar o **backup automático** apontando para disco externo ou pasta sincronizada; testar uma restauração completa pelo licenciador | você | 03/12 |
-| 9 | **LGPD**: termo de consentimento dos responsáveis (fotos de menores e biometria — arts. 11 e 14) e definição de quem acessa os dados | escola | antes do piloto |
-
-### Recomendado (qualidade e segurança)
+### Depende de você (validação em campo)
 | # | Pendência | Previsão |
 |---|---|---|
-| 10 | Levar para o repositório os testes de integração usados no desenvolvimento (permissões, licenças, backup, funcionários) — hoje há só 5 testes unitários | 04/12 |
-| 11 | Política de retenção: apagar automaticamente históricos de acesso/retirada com mais de X meses (LGPD) | 05/12 |
-| 12 | Cifrar no banco as senhas dos leitores (hoje ficam em texto, necessárias para a autenticação Digest) | 05/12 |
-| 13 | HTTPS na rede local — a câmera do navegador só funciona em `localhost` ou HTTPS; cadastrar foto por webcam a partir de outro computador não funciona hoje | 08/12 |
-| 14 | Ressincronizar o relógio dos leitores periodicamente (hoje só ao conectar) | 04/12 |
-| 15 | Limpeza: remover o código do stream `attach` (não é usado) e as chaves antigas `leitor.ip/usuario/senha` do `config.json` | 04/12 |
+| 1 | Confirmar que pessoa **inativa** é negada pelo leitor ao passar o rosto | 30/11 |
+| 2 | Testar com várias pessoas: responsável com 2+ filhos, funcionário (não entra na fila), rosto desconhecido | 30/11 – 01/12 |
+| 3 | Teste de queda: cabo do leitor desconectado e servidor desligado durante reconhecimentos | 01/12 |
+| 4 | Medir o tempo entre o reconhecimento e o item aparecer na TV (meta: até ~2 s) | 01/12 |
+| 5 | Trocar a senha do admin no próximo login (agora obrigatório) | no próximo acesso |
+| 6 | Ativar o backup automático em disco externo/pasta sincronizada e testar uma restauração completa | 03/12 |
+| 7 | Instalar o serviço no computador da escola: `npm run servico:instalar` como Administrador (ver [guia](docs/INSTALACAO.md)) | na implantação |
+
+### Depende da escola
+| # | Pendência | Previsão |
+|---|---|---|
+| 8 | Colher o **termo de consentimento** (modelo em `docs/LGPD-TERMO-CONSENTIMENTO.md`, revisar com o jurídico) e marcar no cadastro | antes do piloto |
+| 9 | Definir o encarregado (DPO) e confirmar os prazos de retenção (padrão 12 meses / 30 dias) | antes do piloto |
+| 10 | Piloto com uma turma por uma semana | 08/12 – 19/12 |
+
+### Resolvido em 28/11 (antes pendente)
+- [x] Troca obrigatória da senha inicial e de senhas definidas por outra pessoa (a API bloqueia tudo até trocar)
+- [x] Serviço do Windows (tarefa agendada como SYSTEM ao ligar) + supervisor que reinicia o servidor se cair, com logs rotativos — reinício automático **testado**
+- [x] Guia de instalação (`docs/INSTALACAO.md`): IP fixo, firewall, licença, backup, HTTPS, serviço, TV, conferência final
+- [x] Retenção LGPD: eliminação automática (12 meses de histórico, 30 dias de fotos de eventos, configurável) e **política explícita no Histórico, no Excel e no PDF**
+- [x] Registro do termo de consentimento em responsáveis e funcionários, com selo "Sem termo"; modelo de termo
+- [x] Senhas dos leitores cifradas no banco (AES-256-GCM, chave fora do banco)
+- [x] HTTPS na rede local (`npm run https:configurar`, porta 3443) — webcam funciona a partir de outros computadores
+- [x] Relógio dos leitores conferido a cada 6 horas, além da conexão
+- [x] Código sem uso removido (stream attach) e chaves antigas do `config.json`
+- [x] Testes de integração no repositório: `npm test` executa 10 testes (5 de integração cobrindo senha inicial, permissões, fila, licenças, cifra, retenção e backup)
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
@@ -148,6 +155,19 @@ Em ordem de prioridade. Os itens marcados como **(você)** dependem de testes co
 - [x] Licenciador importa o banco somente com a senha; backup de segurança antes de importar
 - [x] 26 verificações automatizadas (senha errada, adulteração, restauração, retenção, permissões)
 
+### Fase 7 — Implantação — concluída
+- [x] Troca obrigatória da senha inicial (admin) e de senhas definidas pelo administrador
+- [x] Serviço do Windows: `npm run servico:instalar | status | parar | iniciar | remover`
+- [x] Supervisor com reinício automático (espera crescente até 60 s) e logs em `data/logs/servidor.log` (5 arquivos de 5 MB)
+- [x] Guia de instalação completo em `docs/INSTALACAO.md`
+- [x] 10 testes automatizados (`npm test`), incluindo integração com servidor isolado
+
+### Fase 8 — LGPD e segurança — concluída
+- [x] Retenção configurável com eliminação automática a cada 6 horas; política exibida no Histórico, Excel e PDF, com alerta quando o período escolhido é anterior ao limite
+- [x] Termo de consentimento: modelo (`docs/LGPD-TERMO-CONSENTIMENTO.md`) e registro da data no cadastro
+- [x] Senhas dos leitores cifradas no banco; HTTPS opcional na rede local
+- [x] Já existentes: login individual por perfil, fotos protegidas, backups criptografados, segredos fora do código
+
 ### Fase 5 — Resiliência offline — concluída
 - [x] Tudo roda na rede local, sem internet e sem CDN
 - [x] Cadastros feitos com o leitor fora do ar são enviados quando ele volta (inclusive exclusões e inativações)
@@ -160,6 +180,7 @@ Em ordem de prioridade. Os itens marcados como **(você)** dependem de testes co
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (10) | Pendências de desenvolvimento resolvidas: troca obrigatória de senha, serviço do Windows com supervisor, guia de instalação, retenção LGPD explícita nos relatórios, termo de consentimento, senhas dos leitores cifradas, HTTPS local, relógio a cada 6 h, limpeza de código e testes de integração. Restam validações em campo e ações da escola. |
 | 28/11/2026 (9) | Cronograma revisado: corrigidas informações desatualizadas (stream attach não é mais usado, limite de 100 KB nas logos, permissões novas) e criada a lista do que falta para finalizar com prioridades e datas. Botão "Executar agora" no backup. |
 | 28/11/2026 (8) | Busca e filtro por situação em Dispositivos; abas do admin em linha própria (a aba Backup ficava escondida na rolagem). |
 | 28/11/2026 (7) | Licenciador com acesso total; backup criptografado com agendamento e pasta configurável; importação de banco pelo licenciador com senha; mensagens de recusa de foto detalhadas. |

@@ -84,7 +84,8 @@ function descreverFiltros(f) {
   return partes.length ? ` (${partes.join(', ')})` : '';
 }
 
-export function exportarXlsx(tipo, filtros, nomeEscola = '') {
+export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
+  const rodape = aviso ? [aviso] : [];
   const cab = nomeEscola ? nomeEscola + ' — ' : '';
   if (tipo === 'retiradas') {
     const linhas = consultarRetiradas(filtros).map((f) => [
@@ -101,6 +102,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '') {
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Leitor', largura: 22 }, { titulo: 'Situação', largura: 13 },
           { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
         linhas,
+        rodape,
       }),
     };
   }
@@ -119,6 +121,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '') {
           { titulo: 'Tipo', largura: 16 }, { titulo: 'Cargo / parentesco', largura: 20 }, { titulo: 'Leitor', largura: 22 },
           { titulo: 'Resultado', largura: 12 }, { titulo: 'Motivo', largura: 28 }],
         linhas,
+        rodape,
       }),
     };
   }

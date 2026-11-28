@@ -25,4 +25,3 @@ if (!existsSync(caminho)) {
 
 export const config = mesclar(PADRAO, local);
 if (process.env.PORTA) config.servidor.porta = Number(process.env.PORTA);
-if (process.env.LEITOR_HABILITADO === '0') config.leitor.habilitado = false;

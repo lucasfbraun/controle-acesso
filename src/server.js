@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createServer as createServerHttps } from 'node:https';
 import { readFileSync, existsSync, writeFileSync, unlinkSync, statSync } from 'node:fs';
 import { join, extname, normalize, basename } from 'node:path';
 import { networkInterfaces } from 'node:os';
@@ -10,6 +11,7 @@ import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './i
 import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx } from './relatorios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
+import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
@@ -25,6 +27,7 @@ const statusLeitor = () => statusDispositivos();
 aoMudarStatus(() => transmitir('leitor', statusLeitor()));
 iniciarTodos();
 iniciarAgendador();
+iniciarRetencao();
 
 // ---------------- Utilidades HTTP ----------------
 function enviar(res, status, corpo, tipo = 'application/json; charset=utf-8') {
@@ -163,6 +166,7 @@ function gravarVinculos(id, alunos = []) {
 }
 
 const agendarSync = (id) => sincronizarEmTodos(id);
+const agoraLocal = () => new Date().toLocaleString('sv-SE');
 
 for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   const rotulo = tipo === 'responsavel' ? 'Responsável' : 'Funcionário';
@@ -181,13 +185,14 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   });
 
   rota('POST', `/api/${rotaBase}`, async (req) => {
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos } = await lerJson(req);
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = await lerJson(req);
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     if (!foto) throw erro400('A foto do rosto é obrigatória (usada no reconhecimento facial)');
+    const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
     const f = salvarFoto(foto, prefixoFoto);
-    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp);
+    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm);
     const id = Number(r.lastInsertRowid);
     if (tipo === 'responsavel') gravarVinculos(id, alunos);
     agendarSync(id);
@@ -195,14 +200,15 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   });
 
   rota('PUT', `/api/${rotaBase}/:id`, async (req, p) => {
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos } = await lerJson(req);
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = await lerJson(req);
     const atual = obter(p.id);
+    const consentimentoEm = consentimento === undefined ? atual.consentimento_em : consentimento ? (atual.consentimento_em || agoraLocal()) : null;
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
-    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, sync_status = 'pendente' WHERE id = ?")
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, p.id);
+    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, sync_status = 'pendente' WHERE id = ?")
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, p.id);
     if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
     agendarSync(Number(p.id));
     return { ok: true };
@@ -242,7 +248,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
 rota('GET', '/api/eventos', (req) => consultarAcessos(lerFiltros(req.url)));
 rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
   const tipo = p.tipo.replace(/\.xlsx$/, '');
-  const { nome, buffer } = exportarXlsx(tipo, lerFiltros(req.url), obterIdentidade().nomeEscola);
+  const { nome, buffer } = exportarXlsx(tipo, lerFiltros(req.url), obterIdentidade().nomeEscola, textoPolitica());
   res.writeHead(200, {
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'Content-Disposition': `attachment; filename="${nome}"`,
@@ -266,6 +272,10 @@ rota('POST', '/api/dispositivos/:id/renovar', (req, p) => renovarLicenca(Number(
 rota('GET', '/api/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l) }), { perm: 'dispositivos' });
 rota('POST', '/api/licencas', async (req) => { const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor()); return l; }, { perm: 'dispositivos' });
 rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
+
+// --- Retenção de dados (LGPD): leitura para quem vê o histórico; alteração para quem administra backup
+rota('GET', '/api/retencao', () => obterRetencao(), { perm: 'historico|backup' });
+rota('PUT', '/api/retencao', async (req) => salvarRetencao(await lerJson(req)), { perm: 'backup' });
 
 // --- Backup (escola: configurar e gerar; licenciador: importar)
 rota('GET', '/api/backup', () => ({ config: obterConfigBackup(), backups: listarBackups() }), { perm: 'backup' });
@@ -389,7 +399,7 @@ async function receberPush(req, res) {
 }
 
 // ---------------- Servidor ----------------
-const servidor = createServer(async (req, res) => {
+async function tratarRequisicao(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const caminho = decodeURIComponent(url.pathname);
 
@@ -403,6 +413,10 @@ const servidor = createServer(async (req, res) => {
         if (!r.publica) {
           req.usuario = usuarioDaRequisicao(req);
           if (!req.usuario) return naoAutenticado(res);
+          // Senha inicial ou redefinida: só pode consultar a si mesmo, trocar a senha ou sair.
+          if (req.usuario.trocarSenha && !['/api/eu', '/api/eu/senha'].includes(caminho)) {
+            return enviar(res, 403, { erro: 'Troque sua senha para continuar', codigo: 'trocar_senha' });
+          }
           if (!temPermissao(req.usuario, r.perm)) return semPermissao(res, r.perm);
         }
         const params = Object.fromEntries(r.chaves.map((k, i) => [k, m[i + 1]]));
@@ -437,7 +451,9 @@ const servidor = createServer(async (req, res) => {
     console.error('[http]', req.method, caminho, e.message);
     if (!res.headersSent) enviar(res, e.status || 500, { erro: e.message });
   }
-});
+}
+
+const servidor = createServer(tratarRequisicao);
 
 servidor.listen(config.servidor.porta, config.servidor.host, () => {
   const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
@@ -447,3 +463,24 @@ servidor.listen(config.servidor.porta, config.servidor.host, () => {
   const s = statusDispositivos();
   console.log(`  Dispositivos: ${s.total} cadastrado(s), ${s.ativos} ativo(s) com licença\n`);
 });
+
+// HTTPS na rede local (opcional): necessário para usar a câmera do navegador em outros computadores.
+// Certificado gerado por: npm run https:configurar
+if (config.https?.pfx) {
+  const caminhoPfx = join(RAIZ, config.https.pfx);
+  if (existsSync(caminhoPfx)) {
+    try {
+      const seguro = createServerHttps({ pfx: readFileSync(caminhoPfx), passphrase: config.https.senha || '' }, tratarRequisicao);
+      const porta = config.https.porta || 3443;
+      seguro.listen(porta, config.servidor.host, () => {
+        const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+        console.log(`  HTTPS:   https://localhost:${porta}/admin` + ips.map((ip) => `\n  HTTPS:   https://${ip}:${porta}/admin`).join('') + '\n');
+      });
+      seguro.on('error', (e) => console.warn('[https] não foi possível iniciar:', e.message));
+    } catch (e) {
+      console.warn('[https] certificado inválido:', e.message);
+    }
+  } else {
+    console.warn(`[https] certificado não encontrado em ${caminhoPfx} (execute npm run https:configurar)`);
+  }
+}

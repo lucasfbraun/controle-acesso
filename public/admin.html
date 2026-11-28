@@ -84,6 +84,9 @@
   .previa .p-corpo { background: var(--canvas); padding: var(--s-lg); }
   .previa .p-item { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md); display: grid; gap: var(--s-sm); }
   .p-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: 14px; font-weight: 500; }
+  .aviso-lgpd { display: flex; gap: var(--s-sm); align-items: flex-start; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-sm) var(--s-md); margin-bottom: var(--s-md); font-size: 14px; color: var(--ink-muted); }
+  .aviso-lgpd .ico { margin-top: 3px; color: var(--ink-subtle); }
+  .aviso-lgpd b { color: var(--ink); font-weight: 500; }
   .sep-secao { border-top: 1px solid var(--hairline); padding-top: var(--s-lg); display: grid; gap: 4px; }
   .logo-area.pequena { height: 96px; }
   .previa-login { height: 300px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; }
@@ -157,6 +160,7 @@
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
   const filtros = { disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
   let historicoAtual = { ret: [], ev: [] };
+  let retencaoAtual = null;
   let dadosUsuarios = { usuarios: [], perfis: [] };
   let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
   let permissoesDisp = {};
@@ -226,6 +230,7 @@
       table { width: 100%; border-collapse: collapse; } th { text-align: left; font-weight: 600; font-size: 10px; color: #626260; background: #ebe7e1; padding: 6px; }
       td { padding: 5px 6px; border-bottom: 1px solid #ebe7e1; vertical-align: top; } tr { break-inside: avoid; }
       footer { margin-top: 12px; color: #9c9fa5; font-size: 9px; display: flex; justify-content: space-between; }
+      .lgpd { margin-top: 14px; padding: 8px 10px; border: 1px solid #d3cec6; border-radius: 6px; font-size: 10px; color: #626260; }
     </style></head><body>
       <header><div>${marca}</div><div class="meta">Gerado em ${new Date().toLocaleString('pt-BR')}</div></header>
       <h1>${esc(titulo)}</h1><div class="meta">Período: ${esc(periodo)}${filtrosTxt ? ' · ' + esc(filtrosTxt) : ''} · ${linhas.length} registro(s)</div>
@@ -233,6 +238,7 @@
       <table><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>
       ${linhas.map((l) => `<tr>${l.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}">Nenhum registro no período.</td></tr>`}
       </tbody></table>
+      ${retencaoAtual ? `<p class="lgpd">${esc(retencaoAtual.texto)}</p>` : ''}
       <footer><span>${esc(identidade.nomeEscola)}</span><span>Use "Salvar como PDF" no destino da impressão</span></footer>
       <script>window.onload = () => setTimeout(() => window.print(), 300);<\/script>
     </body></html>`);
@@ -246,6 +252,7 @@
       body: corpo ? JSON.stringify(corpo) : undefined });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 && url !== '/api/login') { mostrarLogin(); throw new Error('Sessão expirada. Entre novamente.'); }
+    if (r.status === 403 && j.codigo === 'trocar_senha') { await exigirTrocaSenha(eu); return api(metodo, url, corpo); }
     if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
     return j;
   }
@@ -391,7 +398,7 @@
       return `<div class="barra"><h2>Responsáveis</h2><input class="campo" type="search" data-busca="tab-resp" placeholder="Buscar responsável ou aluno" value="${esc(filtros.resp)}">
         <button class="btn btn-primario" data-acao="novo-resp">Novo responsável</button></div>
         <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
-        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.map((id) => aluno(id)?.nome)].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.map((id) => aluno(id)?.nome)].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td class="esconde-m">${esc(r.parentesco || '')}</td>
           <td>${r.alunos.map((id) => { const a = aluno(id); return a ? `<span class="selo">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="esconde-m">${acessoTxt(r)}</td>
@@ -409,7 +416,7 @@
         <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
         <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
         ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
-          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td>${esc(r.cargo || '—')}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
           <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
             ${botaoAtivo(r, 'funcionarios')}
@@ -449,12 +456,16 @@
         api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=2000`),
       ]);
       const leitores = (await api('GET', '/api/dispositivos')).dispositivos;
+      retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
       historicoAtual = { ret, ev };
       const entregues = ret.filter((f) => f.status === 'entregue');
       const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
       const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
       const multiDia = filtros.inicio !== filtros.fim;
+      const antesDoLimite = retencaoAtual && filtros.inicio < retencaoAtual.limiteHistorico;
       return `<div class="barra"><h2>Histórico</h2></div>
+        ${retencaoAtual ? `<div class="aviso-lgpd">${icone('alerta')}<div><b>Política de retenção (LGPD).</b> ${esc(retencaoAtual.texto.replace(/^Política de retenção \(LGPD\): (.)/, (m, c) => c.toUpperCase()))}
+          ${antesDoLimite ? `<div style="color:var(--alerta);margin-top:4px">O período escolhido começa antes de ${retencaoAtual.limiteHistorico.split('-').reverse().join('/')}: registros anteriores a essa data já foram eliminados.</div>` : ''}</div></div>` : ''}
         <form class="cartao filtros" id="form-filtros">
           <label class="l">De<input class="campo" type="date" name="inicio" value="${filtros.inicio}"></label>
           <label class="l">Até<input class="campo" type="date" name="fim" value="${filtros.fim}"></label>
@@ -591,7 +602,7 @@
         </table></div>`;
     },
     async backup() {
-      const { config: c, backups } = await api('GET', '/api/backup');
+      const [{ config: c, backups }, ret] = await Promise.all([api('GET', '/api/backup'), api('GET', '/api/retencao')]);
       const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
       const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
       const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -629,6 +640,19 @@
           <div style="display:flex;justify-content:flex-end;gap:var(--s-xs)">
             <button type="button" class="btn btn-secundario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'}>Executar agora</button>
             <button class="btn btn-primario">Salvar configuração</button></div>
+        </form>
+        <form class="cartao secao" id="form-retencao" style="display:grid;gap:var(--s-md)">
+          <h3 class="t-card-title" style="margin:0">Retenção de dados (LGPD)</h3>
+          <p class="dica" style="margin:0">A LGPD exige guardar dados pessoais só pelo tempo necessário para a finalidade (art. 6º, III) e eliminá-los depois (arts. 15 e 16).
+            Os registros mais antigos que os prazos abaixo são apagados automaticamente, e a política aparece no Histórico e nos relatórios.</p>
+          <div class="linha">
+            <label class="l">Acessos e retiradas (meses)<input class="campo" type="number" min="1" max="60" name="mesesHistorico" value="${ret.mesesHistorico}"><span class="dica">Padrão: 12 meses</span></label>
+            <label class="l">Fotos registradas pelos leitores (dias)<input class="campo" type="number" min="1" max="365" name="diasFotosEventos" value="${ret.diasFotosEventos}"><span class="dica">Padrão: 30 dias</span></label>
+          </div>
+          <p class="dica" style="margin:0">Última limpeza: ${ret.ultimaExecucao ? new Date(ret.ultimaExecucao).toLocaleString('pt-BR') : '—'}${ret.ultimoResultado ? ` · eliminados ${ret.ultimoResultado.eventos} acesso(s), ${ret.ultimoResultado.retiradas} retirada(s), ${ret.ultimoResultado.fotos} foto(s)` : ''}.
+            Os backups seguem a quantidade configurada acima; cópias antigas são apagadas pela retenção de backups.</p>
+          <div class="erro-txt" id="retencao-erro"></div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primario">Salvar prazos</button></div>
         </form>
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Backups na pasta</h3></div>
         <table class="tabela"><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr>
@@ -785,6 +809,13 @@
       <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
     if (aba === 'identidade') montarIdentidade();
+    const fr = $('#form-retencao');
+    if (fr) fr.onsubmit = async (e) => {
+      e.preventDefault(); $('#retencao-erro').textContent = '';
+      try { const r = await api('PUT', '/api/retencao', { mesesHistorico: Number(fr.mesesHistorico.value), diasFotosEventos: Number(fr.diasFotosEventos.value) });
+        toast(`Prazos salvos. Limpeza executada: ${r.ultimoResultado.eventos + r.ultimoResultado.retiradas} registro(s) eliminado(s).`); render(); }
+      catch (err) { $('#retencao-erro').textContent = err.message; }
+    };
     const fb = $('#form-backup');
     if (fb) {
       const mostrar = () => fb.querySelectorAll('[data-mostrar]').forEach((el) => { el.hidden = !el.dataset.mostrar.split(' ').includes(fb.periodicidade.value); });
@@ -885,6 +916,9 @@
   const lerDispositivosForm = (f) => f.querySelector('[name=acesso]:checked')?.value === 'selecionar'
     ? [...f.querySelectorAll('[name=disp]:checked')].map((i) => Number(i.value)) : null;
   const ligarDispositivosForm = (f) => f.querySelectorAll('[name=acesso]').forEach((r) => r.onchange = () => { $('#lista-disp', f).hidden = r.value !== 'selecionar' || !r.checked; });
+  const campoConsentimento = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="consentimento" ${p.consentimento_em ? 'checked' : ''}>
+    Termo de consentimento (LGPD) assinado <span class="dica">${p.consentimento_em ? 'registrado em ' + new Date(p.consentimento_em.replace(' ', 'T')).toLocaleDateString('pt-BR') : 'uso de foto e biometria facial'}</span></label>`;
+  const seloTermo = (p) => p.consentimento_em ? '' : ' <span class="selo selo-alerta" title="Termo de consentimento LGPD não registrado">Sem termo</span>';
   const campoAtivo = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo
     <span class="dica">Inativo continua cadastrado no leitor, mas o acesso é negado</span></label>`;
 
@@ -897,10 +931,11 @@
       <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
       <div class="l">Foto do rosto <span class="dica">Enviada aos leitores</span><div id="f-foto"></div></div>
       ${blocoDispositivos(r)}
+      ${campoConsentimento(r)}
       ${campoAtivo(r)}`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
-          ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f) };
+          ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
         if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
         toast('Funcionário salvo. Enviando aos leitores.');
@@ -928,10 +963,11 @@
           || '<span class="dica">Cadastre alunos primeiro.</span>'}
           <span class="dica" id="alunos-nenhum" hidden>Nenhum aluno encontrado.</span></div></div>
       ${blocoDispositivos(r)}
+      ${campoConsentimento(r)}
       ${campoAtivo(r)}`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
-          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f) };
+          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
         if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
         toast('Responsável salvo. Enviando ao leitor.');
@@ -1156,6 +1192,7 @@
 
   async function iniciar() {
     eu = await api('GET', '/api/eu');
+    if (eu.trocarSenha) { $('#login').hidden = true; await exigirTrocaSenha(eu); eu = await api('GET', '/api/eu'); }
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
     const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup'];

@@ -16,7 +16,7 @@ function coluna(n) {
  * @param {{titulo:string, colunas:{titulo:string, largura?:number}[], linhas:any[][], nomeAba?:string}} p
  * @returns {Buffer}
  */
-export function gerarXlsx({ titulo, colunas, linhas, nomeAba = 'Relatório' }) {
+export function gerarXlsx({ titulo, colunas, linhas, nomeAba = 'Relatório', rodape = [] }) {
   const celula = (ref, v, estilo = 0) => {
     if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${estilo}"><v>${v}</v></c>`;
     return `<c r="${ref}" s="${estilo}" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`;
@@ -30,6 +30,8 @@ export function gerarXlsx({ titulo, colunas, linhas, nomeAba = 'Relatório' }) {
     r++;
     rows.push(`<row r="${r}">${l.map((v, i) => celula(`${coluna(i)}${r}`, v)).join('')}</row>`);
   }
+  const ultimaLinhaDados = r;
+  for (const texto of rodape) { r += 2; rows.push(`<row r="${r}">${celula(`A${r}`, texto, 0)}</row>`); }
   const ultima = coluna(colunas.length - 1);
 
   const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -37,7 +39,7 @@ export function gerarXlsx({ titulo, colunas, linhas, nomeAba = 'Relatório' }) {
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="${linhaCab}" topLeftCell="A${linhaCab + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${colunas.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.largura || 18}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${rows.join('')}</sheetData>
-${linhas.length ? `<autoFilter ref="A${linhaCab}:${ultima}${r}"/>` : ''}
+${linhas.length ? `<autoFilter ref="A${linhaCab}:${ultima}${ultimaLinhaDados}"/>` : ''}
 </worksheet>`;
 
   const arquivos = {
@@ -56,7 +58,7 @@ ${linhas.length ? `<autoFilter ref="A${linhaCab}:${ultima}${r}"/>` : ''}
     'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheets><sheet name="${escXml(nomeAba.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets>
-${linhas.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${escXml(nomeAba.slice(0, 31))}'!$A$${linhaCab}:$${ultima}$${r}</definedName></definedNames>` : ''}
+${linhas.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${escXml(nomeAba.slice(0, 31))}'!$A$${linhaCab}:$${ultima}$${ultimaLinhaDados}</definedName></definedNames>` : ''}
 </workbook>`,
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">

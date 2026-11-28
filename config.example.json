@@ -27,5 +27,10 @@
   "backup": {
     "chavePublica": "",
     "chavePrivada": ""
+  },
+  "https": {
+    "porta": 3443,
+    "pfx": "",
+    "senha": ""
   }
 }

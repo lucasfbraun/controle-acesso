@@ -291,6 +291,7 @@
     const r = await fetch('/api/eu');
     if (r.status === 401) return mostrarLogin();
     eu = await r.json();
+    if (eu.trocarSenha) { document.getElementById('tela-login').hidden = true; await exigirTrocaSenha(eu); eu = await (await fetch('/api/eu')).json(); }
     if (!eu.permissoes.includes('painel.ver')) return mostrarLogin(`O perfil ${eu.perfil} não tem acesso ao painel.`);
     document.getElementById('tela-login').hidden = true;
     mostrarUsuario();

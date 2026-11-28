@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { config } from './config.js';
 import { LeitorIntelbras, parseChaveValor } from './intelbras.js';
+import { cifrar, decifrar, estaCifrado } from './cripto.js';
 import { vincularLicenca, liberarLicenca, licencaDoDispositivo, licencaValida } from './licencas.js';
 import { sincronizarPendentes, sincronizarResponsavel, recuperarEventos, atualizarTodosAgregados, marcarParaResincronizar, idsDispositivosAtivos } from './sincronizacao.js';
 
@@ -40,6 +41,10 @@ db.exec(`
     criado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
 `);
+// Migração: senhas dos leitores passam a ficar cifradas no banco.
+for (const d of db.prepare('SELECT id, senha FROM dispositivos').all()) {
+  if (!estaCifrado(d.senha)) db.prepare('UPDATE dispositivos SET senha = ? WHERE id = ?').run(cifrar(d.senha), d.id);
+}
 // Eventos passam a registrar de qual dispositivo vieram.
 if (!db.prepare('PRAGMA table_info(eventos)').all().some((c) => c.name === 'dispositivo_id')) {
   db.exec('ALTER TABLE eventos ADD COLUMN dispositivo_id INTEGER');
@@ -95,14 +100,17 @@ export function statusDispositivos() {
 function parar(id) {
   const c = conexoes.get(id);
   if (!c) return;
-  clearInterval(c.timer); clearInterval(c.timerSync);
+  clearInterval(c.timer); clearInterval(c.timerSync); clearInterval(c.timerHora);
   conexoes.delete(id);
 }
 
 function iniciar(d) {
   parar(d.id);
   if (!d.ativo || !licencaValida(licencaDoDispositivo(d.id))) return;
-  const leitor = new LeitorIntelbras({ ip: d.ip, porta: d.porta, usuario: d.usuario, senha: d.senha });
+  let senha;
+  try { senha = decifrar(d.senha); }
+  catch (e) { conexoes.set(d.id, { conectado: false, erro: e.message, falhas: 0 }); console.warn(`[dispositivo ${d.nome}] ${e.message}`); return; }
+  const leitor = new LeitorIntelbras({ ip: d.ip, porta: d.porta, usuario: d.usuario, senha });
   const c = { leitor, conectado: false, erro: null, ultimoContato: null, falhas: 0 };
   conexoes.set(d.id, c);
 
@@ -138,6 +146,8 @@ function iniciar(d) {
     }
   }, config.leitor?.intervaloConsultaMs || 1500);
   c.timerSync = setInterval(() => c.conectado && sincronizarPendentes(leitor, d.id), 60_000);
+  // Relógio do leitor: além de acertar ao conectar, confere a cada 6 horas (evita desvio em uso contínuo).
+  c.timerHora = setInterval(() => { if (c.conectado) leitor.sincronizarHora().then((h) => { c.hora = h; }).catch(() => {}); }, 6 * 3600_000);
 }
 
 /** Inicia as conexões de todos os dispositivos ativos e licenciados. */
@@ -161,7 +171,7 @@ export function criarDispositivo(dados) {
   db.exec('BEGIN');
   try {
     const r = db.prepare('INSERT INTO dispositivos (nome, modelo, ip, porta, usuario, senha, local, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(dados.nome.trim(), dados.modelo, dados.ip.trim(), porta, dados.usuario.trim(), dados.senha, dados.local?.trim() || null, dados.ativo === false ? 0 : 1);
+      .run(dados.nome.trim(), dados.modelo, dados.ip.trim(), porta, dados.usuario.trim(), cifrar(dados.senha), dados.local?.trim() || null, dados.ativo === false ? 0 : 1);
     id = Number(r.lastInsertRowid);
     vincularLicenca(id); // consome 1 licença (falha se não houver)
     db.exec('COMMIT');
@@ -179,7 +189,7 @@ export function atualizarDispositivo(id, dados) {
   const atual = obter(id);
   const porta = validar(dados, true);
   db.prepare('UPDATE dispositivos SET nome = ?, modelo = ?, ip = ?, porta = ?, usuario = ?, senha = ?, local = ?, ativo = ? WHERE id = ?')
-    .run(dados.nome.trim(), dados.modelo, dados.ip.trim(), porta, dados.usuario.trim(), dados.senha || atual.senha, dados.local?.trim() || null, dados.ativo === false ? 0 : 1, id);
+    .run(dados.nome.trim(), dados.modelo, dados.ip.trim(), porta, dados.usuario.trim(), dados.senha ? cifrar(dados.senha) : atual.senha, dados.local?.trim() || null, dados.ativo === false ? 0 : 1, id);
   iniciar(obter(id));
   atualizarTodosAgregados();
   ouvintes.status();
@@ -210,7 +220,7 @@ export function renovarLicenca(id) {
 /** Testa a conexão com os dados informados (antes ou depois de salvar). */
 export async function testarConexao({ id, ip, porta, usuario, senha, modelo }) {
   const salvo = id ? obter(id) : null;
-  const leitor = new LeitorIntelbras({ ip: ip || salvo?.ip, porta: Number(porta || salvo?.porta || 80), usuario: usuario || salvo?.usuario, senha: senha || salvo?.senha });
+  const leitor = new LeitorIntelbras({ ip: ip || salvo?.ip, porta: Number(porta || salvo?.porta || 80), usuario: usuario || salvo?.usuario, senha: senha || (salvo ? decifrar(salvo.senha) : undefined) });
   const info = await leitor.info();
   const sn = parseChaveValor(await leitor.req('magicBox.cgi?action=getSerialNo')).sn || null;
   const homologado = MODELOS_HOMOLOGADOS.some((m) => m.modelo.toLowerCase() === String(info.modelo).toLowerCase());
@@ -239,7 +249,7 @@ export async function sincronizarAgora(rid) {
 
 export async function acaoDispositivo(id, acao) {
   const c = conexoes.get(Number(id));
-  if (!c) throw erro('Dispositivo pausado, sem licença válida ou não encontrado');
+  if (!c || !c.leitor) throw erro(c?.erro || 'Dispositivo pausado, sem licença válida ou não encontrado');
   if (acao === 'hora') return c.leitor.sincronizarHora(0);
   if (acao === 'recuperar') return (await recuperarEventos(c.leitor, Number(id))) ?? { encontrados: 0, novos: 0, ocupado: true };
   throw erro('Ação desconhecida');

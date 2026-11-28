@@ -134,7 +134,8 @@
   async function iniciar() {
     const r = await fetch('/api/eu');
     if (r.status === 401) return mostrarLogin();
-    const eu = await r.json();
+    let eu = await r.json();
+    if (eu.trocarSenha) { $('#tela-login').hidden = true; await exigirTrocaSenha(eu); eu = await (await fetch('/api/eu')).json(); }
     if (!eu.permissoes.includes('licencas.gerar')) return mostrarLogin('Este usuário não tem acesso ao licenciamento.');
     $('#tela-login').hidden = true; $('#app').hidden = false;
     $('.topo .usuario').innerHTML = `<a class="btn btn-terciario" href="/admin">Administração</a> ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;

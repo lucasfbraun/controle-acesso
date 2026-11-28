@@ -46,7 +46,7 @@ db.exec(`
 `);
 
 // Migração: colunas de usuário/perfil oculto (licenciador).
-for (const [tabela, col] of [['usuarios', 'oculto'], ['perfis', 'oculto']]) {
+for (const [tabela, col] of [['usuarios', 'oculto'], ['perfis', 'oculto'], ['usuarios', 'trocar_senha']]) {
   if (!db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
 }
 
@@ -80,9 +80,14 @@ if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_dispositivos'").ge
 
 if (!db.prepare('SELECT 1 FROM usuarios WHERE oculto = 0 LIMIT 1').get()) {
   const adm = db.prepare("SELECT id FROM perfis WHERE nome = 'Administrador'").get() || db.prepare('SELECT id FROM perfis WHERE oculto = 0 LIMIT 1').get();
-  db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id) VALUES (?, ?, ?, ?)')
+  db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, trocar_senha) VALUES (?, ?, ?, ?, 1)')
     .run('Administrador', 'admin', hashSenha(config.admin.senha), adm.id);
-  console.log("[auth] usuário inicial criado: login 'admin' com a senha de config.json (admin.senha). Troque após entrar.");
+  console.log("[auth] usuário inicial criado: login 'admin' com a senha de config.json (admin.senha). A troca será exigida no primeiro acesso.");
+}
+// Quem ainda usa a senha inicial do config.json precisa trocá-la no próximo acesso.
+{
+  const adm = db.prepare("SELECT id, senha_hash FROM usuarios WHERE login = 'admin' AND oculto = 0").get();
+  if (adm && conferirSenha(config.admin.senha, adm.senha_hash)) db.prepare('UPDATE usuarios SET trocar_senha = 1 WHERE id = ?').run(adm.id);
 }
 
 // ---------------- Senhas ----------------
@@ -139,17 +144,17 @@ export function usuarioDaRequisicao(req) {
   const t = lerCookie(req, COOKIE);
   if (!t) return null;
   const s = db.prepare(`
-    SELECT u.id, u.nome, u.login, u.ativo, p.id AS perfil_id, p.nome AS perfil, p.permissoes, s.expira_em
+    SELECT u.id, u.nome, u.login, u.ativo, u.trocar_senha, p.id AS perfil_id, p.nome AS perfil, p.permissoes, s.expira_em
       FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id JOIN perfis p ON p.id = u.perfil_id
      WHERE s.token = ?`).get(t);
   if (!s || s.expira_em < Date.now() || !s.ativo) return null;
   if (s.expira_em - Date.now() < DURACAO_MS() - 3600_000) {
     db.prepare('UPDATE sessoes SET expira_em = ? WHERE token = ?').run(Date.now() + DURACAO_MS(), t);
   }
-  return { id: s.id, nome: s.nome, login: s.login, perfilId: s.perfil_id, perfil: s.perfil, permissoes: JSON.parse(s.permissoes) };
+  return { id: s.id, nome: s.nome, login: s.login, perfilId: s.perfil_id, perfil: s.perfil, permissoes: JSON.parse(s.permissoes), trocarSenha: !!s.trocar_senha };
 }
 
-export const temPermissao = (u, perm) => !!u && (!perm || u.permissoes.includes(perm));
+export const temPermissao = (u, perm) => !!u && (!perm || String(perm).split('|').some((p) => u.permissoes.includes(p)));
 
 // ---------------- Cadastro de usuários e perfis ----------------
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -178,12 +183,13 @@ export function salvarUsuario(id, { nome, login: lg, senha, perfil_id, ativo }) 
     const vaiGerenciar = ativoN && JSON.parse(perfil.permissoes).includes('usuarios');
     if (!vaiGerenciar && contarAdminsAtivos(id) === 0) throw erro('Este é o último usuário com permissão de gerenciar usuários');
     db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil_id = ?, ativo = ? WHERE id = ?').run(nome.trim(), lg, perfil_id, ativoN, id);
-    if (senha) { validarSenhaNova(senha); db.prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ?').run(hashSenha(senha), id); }
+    // Senha definida por outra pessoa: o usuário precisa trocá-la no próximo acesso.
+    if (senha) { validarSenhaNova(senha); db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?').run(hashSenha(senha), id); }
     if (!ativoN || senha) db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').run(id); // derruba sessões
     return { id: Number(id) };
   }
   validarSenhaNova(senha);
-  const r = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, ativo) VALUES (?, ?, ?, ?, ?)')
+  const r = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, ativo, trocar_senha) VALUES (?, ?, ?, ?, ?, 1)')
     .run(nome.trim(), lg, hashSenha(senha), perfil_id, ativoN);
   return { id: Number(r.lastInsertRowid) };
 }
@@ -199,7 +205,9 @@ export function trocarMinhaSenha(usuarioId, atual, nova) {
   const u = db.prepare('SELECT senha_hash FROM usuarios WHERE id = ?').get(usuarioId);
   if (!u || !conferirSenha(atual, u.senha_hash)) throw erro('Senha atual incorreta');
   validarSenhaNova(nova);
-  db.prepare('UPDATE usuarios SET senha_hash = ? WHERE id = ?').run(hashSenha(nova), usuarioId);
+  if (nova === atual) throw erro('A nova senha deve ser diferente da atual');
+  if (nova === config.admin.senha) throw erro('Não use a senha inicial do sistema');
+  db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 0 WHERE id = ?').run(hashSenha(nova), usuarioId);
 }
 
 export function listarPerfis() {

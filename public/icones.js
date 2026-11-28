@@ -19,6 +19,43 @@ window.ICONES = {
 window.icone = (nome, extra = '') =>
   `<svg class="ico ${extra}" viewBox="0 0 24 24" aria-hidden="true">${window.ICONES[nome] || ''}</svg>`;
 
+/**
+ * Troca obrigatória de senha (senha inicial ou redefinida por outra pessoa).
+ * Mostra uma tela por cima de tudo e só resolve depois que a senha for trocada.
+ */
+window.exigirTrocaSenha = (eu) => new Promise((resolver) => {
+  if (document.getElementById('troca-obrigatoria')) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tela = document.createElement('div');
+  tela.id = 'troca-obrigatoria';
+  tela.className = 'tela-login';
+  tela.style.zIndex = 60;
+  tela.innerHTML = `<form class="cartao login-cartao">
+    <div class="login-logo" data-login-logo></div>
+    <h1>Crie uma nova senha</h1>
+    <p class="login-msg">Olá, ${esc(eu?.nome || '')}. Por segurança, troque a senha ${eu?.login === 'admin' ? 'inicial do sistema' : 'definida pelo administrador'} antes de continuar.</p>
+    <label>Senha atual<input class="campo" type="password" name="atual" required autocomplete="current-password"></label>
+    <label>Nova senha<input class="campo" type="password" name="nova" required minlength="6" autocomplete="new-password"></label>
+    <label>Repita a nova senha<input class="campo" type="password" name="nova2" required minlength="6" autocomplete="new-password"></label>
+    <div class="erro-txt"></div>
+    <button class="btn btn-primario">Salvar e continuar</button>
+  </form>`;
+  document.body.appendChild(tela);
+  const logo = document.querySelector('[data-login-logo]:not(#troca-obrigatoria [data-login-logo])');
+  if (logo) tela.querySelector('[data-login-logo]').innerHTML = logo.innerHTML;
+  const f = tela.querySelector('form');
+  setTimeout(() => f.atual.focus(), 50);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const erro = f.querySelector('.erro-txt'); erro.textContent = '';
+    if (f.nova.value !== f.nova2.value) { erro.textContent = 'As senhas novas não conferem'; return; }
+    const r = await fetch('/api/eu/senha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ atual: f.atual.value, nova: f.nova.value }) });
+    if (!r.ok) { erro.textContent = (await r.json().catch(() => ({}))).erro || 'Não foi possível trocar a senha'; return; }
+    tela.remove();
+    resolver();
+  };
+});
+
 // Aplica nome/logo da escola em elementos .marca e no título da página.
 window.aplicarMarca = (ident, sufixoTitulo) => {
   document.querySelectorAll('[data-marca]').forEach((el) => {

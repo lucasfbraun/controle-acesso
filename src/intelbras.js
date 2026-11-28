@@ -1,5 +1,5 @@
 // Cliente da API CGI da linha de faciais Intelbras (testado com SS 3531 MF Lite, fw 3.002 build 2025-06-18).
-import { EventEmitter } from 'node:events';
+// Eventos são lidos pelos registros (recordFinder): este firmware não envia reconhecimentos pelo stream attach.
 import { digestFetch } from './digest.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -27,32 +27,6 @@ export function parseRegistros(texto) {
     (lista[Number(m[1])] ||= {})[m[2]] = v;
   }
   return lista.filter(Boolean);
-}
-
-/**
- * Parser incremental do stream multipart do eventManager.cgi?action=attach.
- * Cada parte: "Code=AccessControl;action=Pulse;index=0;data={...}" ou "Heartbeat".
- */
-export class ParserStreamEventos {
-  constructor() { this.buffer = ''; }
-  alimentar(texto) {
-    this.buffer += texto;
-    const partes = this.buffer.split('--myboundary');
-    this.buffer = partes.pop(); // última pode estar incompleta
-    return partes.map(parseParte).filter(Boolean);
-  }
-}
-
-export function parseParte(parte) {
-  const sep = parte.indexOf('\r\n\r\n');
-  const corpo = (sep >= 0 ? parte.slice(sep + 4) : parte).trim();
-  if (!corpo) return null;
-  if (corpo === 'Heartbeat') return { code: 'Heartbeat' };
-  const m = /^Code=([^;]+);action=([^;]+);index=(\d+)(?:;data=([\s\S]*))?$/.exec(corpo);
-  if (!m) return null;
-  let data = {};
-  if (m[4]) { try { data = JSON.parse(m[4]); } catch { data = { bruto: m[4] }; } }
-  return { code: m[1], action: m[2], index: Number(m[3]), data };
 }
 
 /** Mensagem amigável para falhas de cadastro de face (códigos observados no SS 3531 MF Lite). */
@@ -88,14 +62,10 @@ export function traduzirErroFace(msg) {
   return `Foto não aceita: ${motivo}. Use foto 3x4 nítida, rosto de frente ocupando cerca de metade da imagem, fundo neutro, sem óculos/boné.`;
 }
 
-export class LeitorIntelbras extends EventEmitter {
+export class LeitorIntelbras {
   constructor({ ip, porta = 80, usuario, senha }) {
-    super();
     this.base = `http://${ip}${porta && porta !== 80 ? ':' + porta : ''}/cgi-bin/`;
     this.cred = { usuario, senha };
-    this.conectado = false;
-    this.ultimoContato = null;
-    this._parar = false;
   }
 
   async req(caminho, { method = 'GET', json, timeoutMs = 15000 } = {}) {
@@ -197,71 +167,5 @@ export class LeitorIntelbras extends EventEmitter {
       `recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=${inicioUtc}&EndTime=${fimUtc}&count=${count}`,
     );
     return parseRegistros(t);
-  }
-
-  // ---- Stream de eventos em tempo real -----------------------------------
-  /**
-   * Mantém conexão eventManager attach aberta, reconectando automaticamente.
-   * Emite: 'evento' (obj), 'conectado', 'desconectado' (erro).
-   */
-  iniciarStream() {
-    this._parar = false;
-    const loop = async () => {
-      let espera = 2000;
-      while (!this._parar) {
-        try {
-          await this._streamUmaVez();
-          espera = 2000;
-        } catch (e) {
-          if (this._parar) break;
-          this._marcar(false, e);
-        }
-        await new Promise((r) => setTimeout(r, espera));
-        espera = Math.min(espera * 2, 30000);
-      }
-    };
-    loop();
-  }
-
-  pararStream() {
-    this._parar = true;
-    this._ctrl?.abort();
-  }
-
-  _marcar(conectado, erro) {
-    if (conectado === this.conectado) return;
-    this.conectado = conectado;
-    this.emit(conectado ? 'conectado' : 'desconectado', erro);
-  }
-
-  async _streamUmaVez() {
-    this._ctrl = new AbortController();
-    const url = this.base + 'eventManager.cgi?action=attach&codes=%5BAll%5D&heartbeat=5';
-    const r = await digestFetch(url, { ...this.cred, signal: this._ctrl.signal, timeoutMs: 0 });
-    if (r.status !== 200) throw new Error(`attach retornou HTTP ${r.status}`);
-
-    // Watchdog: heartbeat a cada 5s; sem dados por 20s => conexão morta.
-    let vigia;
-    const armar = () => {
-      clearTimeout(vigia);
-      vigia = setTimeout(() => this._ctrl.abort(new Error('Sem heartbeat do leitor')), 20000);
-    };
-    armar();
-
-    const parser = new ParserStreamEventos();
-    const dec = new TextDecoder();
-    try {
-      for await (const chunk of r.body) {
-        armar();
-        this.ultimoContato = new Date();
-        this._marcar(true);
-        for (const ev of parser.alimentar(dec.decode(chunk, { stream: true }))) {
-          if (ev.code !== 'Heartbeat') this.emit('evento', ev);
-        }
-      }
-      throw new Error('Stream encerrado pelo leitor');
-    } finally {
-      clearTimeout(vigia);
-    }
   }
 }

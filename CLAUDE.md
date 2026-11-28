@@ -6,7 +6,7 @@
 - Node.js 22 puro, sem dependências npm (requisito de instalação offline). Não adicionar pacotes sem necessidade forte.
 - Credenciais ficam em `config.json` (no .gitignore) — nunca commitar.
 - Documentação oficial da API em `docs/intelbras/*.pdf`; resumo validado em `docs/API-INTELBRAS.md`.
-- Testes: `npm test`. Teste isolado: `DIR_DADOS=<tmp> PORTA=39xx npm start` (banco limpo, sem dispositivos) + botão Testar / `npm run simular -- <id>`.
+- Testes: `npm test` (unitários + integração com servidor isolado em pasta temporária; não usa o leitor real). Teste isolado: `DIR_DADOS=<tmp> PORTA=39xx npm start` (banco limpo, sem dispositivos) + botão Testar / `npm run simular -- <id>`.
 - Leitores são cadastrados no admin (Dispositivos) e exigem token de licença; o acesso de licenciador fica em `/licenciador`.
 - **Segredos de licenciamento (chave HMAC, hash da senha do licenciador) ficam só em `config.json` → `licenca`. Nunca colocar no código nem commitar.**
 - Ao testar com o leitor real em banco temporário, inicie os IDs de pessoas em 90000 (o ID 1 já existe no leitor) e use 192.0.2.x para dispositivo inexistente.

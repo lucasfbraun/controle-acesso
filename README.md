@@ -12,6 +12,8 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 - Windows/Linux com **Node.js 22.5+** (não precisa de `npm install`)
 - PC e leitor na mesma rede
 
+**Instalação na escola:** siga o [guia de instalação](docs/INSTALACAO.md) (serviço do Windows, IP fixo, firewall, HTTPS, backup).
+
 ## Como rodar
 ```bash
 copy config.example.json config.json   # ajuste a senha inicial do admin
@@ -19,7 +21,7 @@ npm start
 ```
 - **Painel (TV):** `http://<ip-do-pc>:3000/painel.html` — abra em tela cheia (F11) e clique em "Ativar som"
 - **Administração:** `http://localhost:3000/admin`
-- **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha` (troque em "Minha conta")
+- **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha`; a troca da senha é exigida no primeiro login
 
 ## Fluxo de uso
 0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
@@ -53,6 +55,11 @@ Sem essa configuração a instalação não valida tokens nem tem acesso de lice
 - **Inativar**: a pessoa continua no leitor com validade vencida, então o leitor nega o acesso; reativar devolve o acesso sem reenviar a foto.
 - **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
 - No Histórico, os acessos podem ser filtrados por responsáveis, funcionários, ambos ou não identificados, e por leitor.
+
+## LGPD
+- **Retenção:** acessos e retiradas são mantidos por 12 meses e fotos registradas pelos leitores por 30 dias (configurável em Admin → Backup → Retenção de dados); depois são eliminados automaticamente. A política aparece no Histórico, no Excel e no PDF.
+- **Consentimento:** modelo de termo em [docs/LGPD-TERMO-CONSENTIMENTO.md](docs/LGPD-TERMO-CONSENTIMENTO.md); marque *Termo de consentimento assinado* no cadastro (cadastros sem termo mostram o selo "Sem termo").
+- **Acesso:** login individual com perfis; fotos só para usuários logados; senhas dos leitores cifradas no banco; backups criptografados.
 
 ## Backup
 Aba **Backup** do admin: backup automático (diário, semanal ou a cada N horas), pasta de destino nesta máquina, quantos manter, backup imediato e download.
@@ -104,6 +111,8 @@ O tema base segue o design da Intercom (getdesign.md/intercom) e fica em `public
 | `admin.senha` | Senha inicial do usuário `admin` (usada só na primeira execução) |
 | `licenca.segredo / licenciadorLogin / licenciadorSenhaHash` | Licenciamento (gerado por `npm run licenca:configurar`; nunca publicar) |
 | `backup.chavePublica / chavePrivada` | Chaves de backup (geradas por `npm run backup:configurar`; a privada é protegida pela senha) |
+| `https.porta / pfx / senha` | HTTPS na rede local (gerado por `npm run https:configurar`) |
+| `cripto.chave` | Chave que cifra as senhas dos leitores no banco (gerada automaticamente) |
 | `sessaoDias` | Duração da sessão de login (padrão 30 dias, renovada com o uso) |
 | `identidade.nomeEscola/corPrimaria/corDestaque` | Padrões da identidade (o que for salvo pelo admin tem prioridade) |
 
@@ -124,6 +133,11 @@ src/relatorios.js     consultas do histórico e exportação
 src/auth.js           usuários, perfis, permissões e sessões
 src/licencas.js       tokens de licença e acesso do licenciador
 src/backup.js         backup criptografado, agendamento e importação
+src/retencao.js       política de retenção (LGPD)
+src/cripto.js         cifra de dados sensíveis no banco
+tools/supervisor.js   reinicia o servidor se cair (usado pelo serviço)
+tools/servico.js      instala o serviço do Windows
+docs/INSTALACAO.md    guia de instalação
 src/dispositivos.js   cadastro e conexões dos leitores (modelos homologados)
 public/licenciador.html  geração de tokens (fornecedor)
 src/xlsx.js           gerador de planilhas .xlsx (sem dependências)
