@@ -1,0 +1,22 @@
+{
+  "servidor": {
+    "porta": 3000,
+    "host": "0.0.0.0"
+  },
+  "leitor": {
+    "habilitado": true,
+    "ip": "192.168.1.201",
+    "porta": 80,
+    "usuario": "admin",
+    "senha": "acesso1234",
+    "modoEventos": "attach",
+    "caminhoPush": "/notification"
+  },
+  "painel": {
+    "tempoExibicaoSegundos": 60,
+    "maxCardsNaTela": 4
+  },
+  "admin": {
+    "senha": "trocar-esta-senha"
+  }
+}

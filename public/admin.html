@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administração Escolar</title>
+<style>
+  :root { --fundo: #f4f6f9; --sup: #fff; --borda: #dde3ea; --texto: #1d2733; --suave: #66768a; --pri: #2563eb; --ok: #16a34a; --erro: #dc2626; --alerta: #d97706; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { background: var(--sup); border-bottom: 1px solid var(--borda); padding: 12px 20px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: none; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; color: var(--suave); }
+  nav button.ativo { background: #e8effd; color: var(--pri); font-weight: 600; }
+  #status { margin-left: auto; font-size: 13px; color: var(--suave); display: flex; gap: 14px; align-items: center; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--erro); margin-right: 5px; }
+  .dot.ok { background: var(--ok); }
+  main { max-width: 1150px; margin: 20px auto; padding: 0 16px; }
+  .barra { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .barra h2 { margin: 0 auto 0 0; font-size: 20px; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff; width: 100%; }
+  button.b { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--borda); background: #fff; cursor: pointer; white-space: nowrap; }
+  button.p { background: var(--pri); border-color: var(--pri); color: #fff; }
+  button.perigo { color: var(--erro); }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; background: var(--sup); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  th { background: #f8fafc; font-size: 13px; color: var(--suave); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td.acoes { text-align: right; white-space: nowrap; }
+  td.acoes button { margin-left: 4px; }
+  .mini { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: #e5e9ef; display: block; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eef2f7; color: var(--suave); margin: 1px 2px 1px 0; }
+  .tag.ok { background: #dcfce7; color: var(--ok); } .tag.erro { background: #fee2e2; color: var(--erro); } .tag.pendente { background: #fef3c7; color: var(--alerta); }
+  dialog { border: 0; border-radius: 14px; padding: 0; width: min(640px, 96vw); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  dialog form { padding: 20px; display: grid; gap: 12px; }
+  dialog h3 { margin: 0 0 4px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--suave); }
+  .linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fotobox { display: flex; gap: 14px; align-items: center; }
+  .fotobox img, .fotobox video { width: 120px; height: 160px; object-fit: cover; border-radius: 10px; background: #e5e9ef; }
+  .fotobox .bts { display: grid; gap: 6px; }
+  .lista-alunos { max-height: 200px; overflow: auto; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; }
+  .lista-alunos label { display: flex; flex-direction: row; gap: 8px; align-items: center; color: var(--texto); font-size: 14px; padding: 3px 0; }
+  .lista-alunos input { width: auto; }
+  .rodape { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .dica { font-size: 12px; color: var(--suave); }
+  .erro-txt { color: var(--erro); font-size: 13px; min-height: 1em; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1d2733; color: #fff; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: .25s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  #login { max-width: 340px; margin: 12vh auto; background: var(--sup); padding: 26px; border-radius: 14px; border: 1px solid var(--borda); display: grid; gap: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .cards .c { background: var(--sup); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; }
+  .cards .c b { display: block; font-size: 13px; color: var(--suave); font-weight: 600; margin-bottom: 4px; }
+  @media (max-width: 640px) { .linha { grid-template-columns: 1fr; } .esconde-m { display: none; } }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h2 style="margin:0">Administração</h2>
+  <label>Senha<input type="password" id="senha" autofocus></label>
+  <div class="erro-txt" id="login-erro"></div>
+  <button class="b p">Entrar</button>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <h1>🏫 Retirada Escolar</h1>
+    <nav id="abas">
+      <button data-aba="responsaveis" class="ativo">Responsáveis</button>
+      <button data-aba="alunos">Alunos</button>
+      <button data-aba="turmas">Turmas</button>
+      <button data-aba="eventos">Histórico</button>
+      <button data-aba="leitor">Leitor</button>
+    </nav>
+    <div id="status"></div>
+  </header>
+  <main id="conteudo"></main>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let senha = '';
+  try { senha = sessionStorage.getItem('adm') || ''; } catch {}
+  let dados = { turmas: [], alunos: [], responsaveis: [] };
+  let aba = 'responsaveis';
+
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); }
+
+  async function api(metodo, url, corpo) {
+    const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json', 'X-Admin': '1', Authorization: 'Basic ' + btoa('admin:' + senha) },
+      body: corpo ? JSON.stringify(corpo) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { sair(); throw new Error('Sessão expirada'); }
+    if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+    return j;
+  }
+
+  function sair() { senha = ''; try { sessionStorage.removeItem('adm'); } catch {} $('#app').hidden = true; $('#login').hidden = false; }
+
+  $('#login').onsubmit = async (e) => {
+    e.preventDefault(); senha = $('#senha').value;
+    try { await api('GET', '/api/turmas'); try { sessionStorage.setItem('adm', senha); } catch {} iniciar(); }
+    catch { $('#login-erro').textContent = 'Senha incorreta'; $('#login').hidden = false; }
+  };
+
+  // -------- Foto: redimensiona/recorta 3:4 e comprime < 95KB (limite do leitor: 100KB) --------
+  async function processarImagem(fonte, { largura = 480, altura = 640, maxBytes = 95 * 1024 } = {}) {
+    const cv = document.createElement('canvas'); cv.width = largura; cv.height = altura;
+    const ctx = cv.getContext('2d');
+    const sw = fonte.videoWidth || fonte.naturalWidth || fonte.width, sh = fonte.videoHeight || fonte.naturalHeight || fonte.height;
+    const alvo = largura / altura; let cw = sw, ch = sh;
+    if (sw / sh > alvo) cw = sh * alvo; else ch = sw / alvo;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, largura, altura);
+    ctx.drawImage(fonte, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, largura, altura);
+    for (let q = 0.9; q >= 0.4; q -= 0.08) {
+      const url = cv.toDataURL('image/jpeg', q);
+      if ((url.length - 23) * 0.75 <= maxBytes) return url;
+    }
+    return cv.toDataURL('image/jpeg', 0.35);
+  }
+  function arquivoParaImg(file) {
+    return new Promise((ok, falha) => { const img = new Image(); img.onload = () => ok(img); img.onerror = falha; img.src = URL.createObjectURL(file); });
+  }
+
+  // Componente de foto (arquivo ou câmera). Retorna getter do data URL escolhido.
+  function montarFoto(container, fotoAtual, opts) {
+    let escolhida = null, stream = null;
+    container.innerHTML = `<div class="fotobox"><img src="${fotoAtual ? '/fotos/' + encodeURIComponent(fotoAtual) : ''}" alt=""><video autoplay playsinline hidden></video>
+      <div class="bts"><label class="b" style="display:inline-block;cursor:pointer;color:inherit">📁 Escolher arquivo<input type="file" accept="image/*" hidden></label>
+      <button type="button" class="b" data-cam>📷 Usar câmera</button><button type="button" class="b p" data-capt hidden>Capturar</button>
+      <span class="dica">${opts?.dica || ''}</span></div></div>`;
+    const img = $('img', container), video = $('video', container);
+    $('input', container).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; escolhida = await processarImagem(await arquivoParaImg(f), opts); img.src = escolhida; };
+    $('[data-cam]', container).onclick = async () => {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); }
+      catch { return toast('Câmera indisponível (use http://localhost ou HTTPS)'); }
+      video.srcObject = stream; video.hidden = false; img.hidden = true; $('[data-capt]', container).hidden = false;
+    };
+    $('[data-capt]', container).onclick = async () => {
+      escolhida = await processarImagem(video, opts); img.src = escolhida; parar();
+    };
+    function parar() { stream?.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; img.hidden = false; $('[data-capt]', container).hidden = true; }
+    return { valor: () => escolhida, parar };
+  }
+
+  // -------- Carregamento --------
+  async function carregar() {
+    const [turmas, alunos, responsaveis] = await Promise.all([api('GET', '/api/turmas'), api('GET', '/api/alunos'), api('GET', '/api/responsaveis')]);
+    dados = { turmas, alunos, responsaveis };
+  }
+
+  async function status() {
+    try {
+      const s = await fetch('/api/status').then((r) => r.json());
+      const l = s.leitor;
+      $('#status').innerHTML = `<span><span class="dot ${l.conectado ? 'ok' : ''}"></span>Leitor ${l.habilitado ? (l.conectado ? 'conectado' : 'offline') : 'desabilitado'}</span>
+        <span class="esconde-m">${s.pendentes ? `⏳ ${s.pendentes} p/ sincronizar` : '✔ sincronizado'}</span>
+        <span class="esconde-m">🖥 ${s.paineis} painel(is)</span>`;
+    } catch { $('#status').innerHTML = '<span><span class="dot"></span>Servidor offline</span>'; }
+  }
+
+  const foto = (arq) => arq ? `<img class="mini" src="/fotos/${encodeURIComponent(arq)}" alt="">` : '<span class="mini"></span>';
+  const syncTag = (r) => ({ ok: '<span class="tag ok">no leitor</span>', erro: `<span class="tag erro" title="${esc(r.sync_erro)}">erro</span>`, pendente: '<span class="tag pendente">pendente</span>' }[r.sync_status] || '');
+
+  // -------- Telas --------
+  const telas = {
+    responsaveis() {
+      const filtro = (window._f || '').toLowerCase();
+      const nomeAluno = (id) => dados.alunos.find((a) => a.id === id);
+      const lista = dados.responsaveis.filter((r) => !filtro || r.nome.toLowerCase().includes(filtro));
+      return `<div class="barra"><h2>Responsáveis</h2><input id="filtro" placeholder="Buscar…" style="max-width:240px" value="${esc(window._f || '')}">
+        <button class="b p" data-acao="novo-resp">+ Novo responsável</button></div>
+        <table><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th>Leitor</th><th></th></tr>
+        ${lista.map((r) => `<tr><td>${foto(r.foto)}</td><td><b>${esc(r.nome)}</b>${r.ativo ? '' : ' <span class="tag">inativo</span>'}<div class="dica">${esc(r.telefone || '')}</div></td>
+          <td class="esconde-m">${esc(r.parentesco || '')}</td>
+          <td>${r.alunos.map((id) => { const a = nomeAluno(id); return a ? `<span class="tag">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="dica">nenhum</span>'}</td>
+          <td>${syncTag(r)}</td>
+          <td class="acoes"><button class="b" data-acao="simular" data-id="${r.id}" title="Simula o reconhecimento no painel">▶ Testar</button>
+            <button class="b" data-acao="sync" data-id="${r.id}" title="Reenviar ao leitor">⟳</button>
+            <button class="b" data-acao="edit-resp" data-id="${r.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="dica">Nenhum responsável cadastrado.</td></tr>'}
+        </table>`;
+    },
+    alunos() {
+      return `<div class="barra"><h2>Alunos</h2><button class="b p" data-acao="novo-aluno">+ Novo aluno</button></div>
+        <table><tr><th></th><th>Nome</th><th>Turma</th><th>Responsáveis</th><th></th></tr>
+        ${dados.alunos.map((a) => `<tr><td>${foto(a.foto)}</td><td><b>${esc(a.nome)}</b></td><td>${esc(a.turma || '—')}</td>
+          <td>${dados.responsaveis.filter((r) => r.alunos.includes(a.id)).map((r) => `<span class="tag">${esc(r.nome)}</span>`).join('') || '<span class="dica">nenhum</span>'}</td>
+          <td class="acoes"><button class="b" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="5" class="dica">Nenhum aluno cadastrado.</td></tr>'}
+        </table>`;
+    },
+    turmas() {
+      return `<div class="barra"><h2>Turmas / Salas</h2><button class="b p" data-acao="nova-turma">+ Nova turma</button></div>
+        <table><tr><th>Turma</th><th>Período</th><th>Alunos</th><th></th></tr>
+        ${dados.turmas.map((t) => `<tr><td><b>${esc(t.nome)}</b></td><td>${esc(t.periodo || '')}</td><td>${t.total_alunos}</td>
+          <td class="acoes"><button class="b" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="4" class="dica">Nenhuma turma cadastrada.</td></tr>'}
+        </table>`;
+    },
+    async eventos() {
+      const ev = await api('GET', '/api/eventos?limite=200');
+      return `<div class="barra"><h2>Histórico de acessos</h2><button class="b" data-acao="recuperar">Buscar eventos no leitor</button></div>
+        <table><tr><th>Data/hora</th><th>Responsável</th><th>Resultado</th><th class="esconde-m">Origem</th></tr>
+        ${ev.map((e) => `<tr><td>${esc(e.criado_em)}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Desconhecido'))}</td>
+          <td>${e.liberado ? '<span class="tag ok">liberado</span>' : `<span class="tag erro">negado${e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
+          <td class="esconde-m">${esc(e.origem)}</td></tr>`).join('') || '<tr><td colspan="4" class="dica">Sem eventos.</td></tr>'}
+        </table>`;
+    },
+    async leitor() {
+      const s = (await fetch('/api/status').then((r) => r.json())).leitor;
+      return `<div class="barra"><h2>Leitor facial</h2><button class="b" data-acao="hora">Acertar relógio</button><button class="b" data-acao="recuperar">Recuperar eventos</button></div>
+        <div class="cards">
+          <div class="c"><b>Conexão</b>${s.habilitado ? (s.conectado ? '🟢 Conectado' : '🔴 Desconectado') : 'Desabilitado'}<div class="dica">${esc(s.erro || '')}</div></div>
+          <div class="c"><b>Endereço</b>${esc(s.ip)} · modo ${esc(s.modo)}</div>
+          <div class="c"><b>Modelo / firmware</b>${esc(s.info?.modelo || '—')}<div class="dica">${esc(s.info?.firmware || '')}</div></div>
+          <div class="c"><b>Último contato</b>${s.ultimoContato ? new Date(s.ultimoContato).toLocaleString('pt-BR') : '—'}</div>
+        </div>`;
+    },
+  };
+
+  async function render() {
+    document.querySelectorAll('#abas button').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
+    try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    const f = $('#filtro'); if (f) { f.oninput = () => { window._f = f.value; render().then(() => { const g = $('#filtro'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); }); }; }
+  }
+
+  // -------- Formulários --------
+  function abrirDialogo(html, aoSalvar, aoMontar) {
+    const dlg = $('#dlg'), form = $('#dlg-form');
+    form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
+      <button type="button" class="b" value="cancel" data-fechar>Cancelar</button><button class="b p" id="f-salvar">Salvar</button></div>`;
+    const ctx = aoMontar?.(form) || {};
+    const fechar = () => { ctx.foto?.parar(); dlg.close(); };
+    $('[data-fechar]', form).onclick = fechar;
+    form.onsubmit = async (e) => {
+      e.preventDefault(); $('#f-salvar').disabled = true; $('#f-erro').textContent = '';
+      try { await aoSalvar(form, ctx); fechar(); await carregar(); render(); status(); }
+      catch (err) { $('#f-erro').textContent = err.message; }
+      finally { $('#f-salvar').disabled = false; }
+    };
+    dlg.showModal();
+    return { form, ctx };
+  }
+
+  function formTurma(t = {}) {
+    abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
+      <div class="linha"><label>Nome / sala<input name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
+      <label>Período<select name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>`,
+      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
+      (f) => { if (t.id) $('#f-extra', f).innerHTML = '<button type="button" class="b perigo" data-del>Excluir</button>';
+        const d = $('[data-del]', f); if (d) d.onclick = async () => { if (confirm('Excluir turma? Os alunos ficarão sem turma.')) { await api('DELETE', `/api/turmas/${t.id}`); $('#dlg').close(); await carregar(); render(); } }; });
+  }
+
+  function formAluno(a = {}) {
+    abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
+      <div class="linha"><label>Nome<input name="nome" required value="${esc(a.nome || '')}"></label>
+      <label>Turma<select name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
+      <label>Foto do aluno (exibida no painel)<div id="f-foto"></div></label>`,
+      async (f, ctx) => { const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor() };
+        a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c); toast('Aluno salvo'); },
+      (f) => { if (a.id) { $('#f-extra', f).innerHTML = '<button type="button" class="b perigo" data-del>Excluir</button>';
+          $('[data-del]', f).onclick = async () => { if (confirm('Excluir aluno?')) { await api('DELETE', `/api/alunos/${a.id}`); $('#dlg').close(); await carregar(); render(); } }; }
+        return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 150 * 1024 }) }; });
+  }
+
+  function formResp(r = { alunos: [], ativo: 1 }) {
+    abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} responsável</h3>
+      <div class="linha"><label>Nome completo<input name="nome" required value="${esc(r.nome || '')}"></label>
+      <label>Parentesco<input name="parentesco" list="parentescos" value="${esc(r.parentesco || '')}" placeholder="Mãe, Pai, Avó, Motorista…"></label></div>
+      <datalist id="parentescos"><option>Mãe<option>Pai<option>Avó<option>Avô<option>Tio(a)<option>Irmão(ã)<option>Motorista<option>Babá</datalist>
+      <div class="linha"><label>Documento (RG/CPF)<input name="documento" value="${esc(r.documento || '')}"></label>
+      <label>Telefone<input name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      <label>Foto do rosto — enviada ao leitor facial<div id="f-foto"></div></label>
+      <label>Alunos que pode retirar<div class="lista-alunos">${dados.alunos.map((a) => `<label><input type="checkbox" name="alunos" value="${a.id}" ${r.alunos.includes(a.id) ? 'checked' : ''}>${esc(a.nome)} <span class="dica">${esc(a.turma || '')}</span></label>`).join('') || '<span class="dica">Cadastre alunos primeiro.</span>'}</div></label>
+      ${r.id ? `<label style="flex-direction:row;display:flex;gap:8px;align-items:center"><input type="checkbox" name="ativo" style="width:auto" ${r.ativo ? 'checked' : ''}> Ativo (desmarque para bloquear no leitor)</label>` : ''}`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo ? f.ativo.checked : true };
+        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
+        r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
+        toast('Responsável salvo — enviando ao leitor…');
+      },
+      (f) => { if (r.id) { $('#f-extra', f).innerHTML = '<button type="button" class="b perigo" data-del>Excluir</button>';
+          $('[data-del]', f).onclick = async () => { if (confirm('Excluir responsável? Ele também será removido do leitor.')) { await api('DELETE', `/api/responsaveis/${r.id}`); $('#dlg').close(); await carregar(); render(); } }; }
+        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos/boné. Padrão 3x4.' }) }; });
+  }
+
+  // -------- Ações --------
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-acao], #abas button'); if (!b) return;
+    if (b.dataset.aba) { aba = b.dataset.aba; return render(); }
+    const id = Number(b.dataset.id);
+    try {
+      switch (b.dataset.acao) {
+        case 'nova-turma': return formTurma();
+        case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
+        case 'novo-aluno': return formAluno();
+        case 'edit-aluno': return formAluno(dados.alunos.find((a) => a.id === id));
+        case 'novo-resp': return formResp();
+        case 'edit-resp': return formResp(dados.responsaveis.find((r) => r.id === id));
+        case 'simular': await api('POST', `/api/simular/${id}`); return toast('Enviado ao painel');
+        case 'sync': b.disabled = true; await api('POST', `/api/responsaveis/${id}/sincronizar`); toast('Sincronizado com o leitor'); await carregar(); return render();
+        case 'recuperar': { const r = await api('POST', '/api/leitor/recuperar'); toast(`${r.encontrados} registro(s) no leitor, ${r.novos} novo(s)`); return render(); }
+        case 'hora': { const r = await api('POST', '/api/leitor/hora'); toast(r.ajustado ? 'Relógio do leitor ajustado' : 'Relógio já está correto'); return render(); }
+      }
+    } catch (err) { toast('Erro: ' + err.message); await carregar().catch(() => {}); render(); }
+    finally { b.disabled = false; }
+  });
+
+  async function iniciar() {
+    $('#login').hidden = true; $('#app').hidden = false;
+    await carregar(); render(); status();
+    setInterval(status, 5000);
+    setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open) { await carregar().catch(() => {}); render(); } }, 10000);
+  }
+
+  if (senha) api('GET', '/api/turmas').then(iniciar).catch(sair); else sair();
+})();
+</script>
+</body>
+</html>

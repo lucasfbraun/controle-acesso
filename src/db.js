@@ -1,0 +1,77 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DIR_DADOS, DIR_FOTOS, DIR_EVENTOS } from './config.js';
+
+for (const d of [DIR_DADOS, DIR_FOTOS, DIR_EVENTOS]) mkdirSync(d, { recursive: true });
+
+export const db = new DatabaseSync(join(DIR_DADOS, 'escola.db'));
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS turmas (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome    TEXT NOT NULL,
+    periodo TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS alunos (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome     TEXT NOT NULL,
+    turma_id INTEGER REFERENCES turmas(id) ON DELETE SET NULL,
+    foto     TEXT,
+    ativo    INTEGER NOT NULL DEFAULT 1
+  );
+
+  -- O id do responsável é usado como UserID no leitor facial.
+  CREATE TABLE IF NOT EXISTS responsaveis (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome        TEXT NOT NULL,
+    documento   TEXT,
+    telefone    TEXT,
+    parentesco  TEXT,
+    foto        TEXT,
+    ativo       INTEGER NOT NULL DEFAULT 1,
+    sync_status TEXT NOT NULL DEFAULT 'pendente', -- pendente | ok | erro | remover
+    sync_erro   TEXT,
+    sync_em     TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS responsavel_aluno (
+    responsavel_id INTEGER NOT NULL REFERENCES responsaveis(id) ON DELETE CASCADE,
+    aluno_id       INTEGER NOT NULL REFERENCES alunos(id) ON DELETE CASCADE,
+    PRIMARY KEY (responsavel_id, aluno_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS eventos (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    utc            INTEGER NOT NULL,
+    user_id        TEXT,
+    responsavel_id INTEGER,
+    liberado       INTEGER NOT NULL,
+    metodo         INTEGER,
+    erro           INTEGER,
+    origem         TEXT NOT NULL,
+    foto_evento    TEXT,
+    criado_em      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (utc, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_eventos_utc ON eventos(utc);
+
+  CREATE TABLE IF NOT EXISTS estado (
+    chave TEXT PRIMARY KEY,
+    valor TEXT
+  );
+`);
+
+export function getEstado(chave, padrao = null) {
+  const r = db.prepare('SELECT valor FROM estado WHERE chave = ?').get(chave);
+  return r ? r.valor : padrao;
+}
+
+export function setEstado(chave, valor) {
+  db.prepare('INSERT INTO estado (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor')
+    .run(chave, String(valor));
+}

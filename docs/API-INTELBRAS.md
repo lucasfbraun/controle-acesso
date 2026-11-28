@@ -1,0 +1,53 @@
+# Notas da API Intelbras (linha de faciais) usadas no projeto
+
+Resumo prático dos PDFs em `docs/intelbras/`, com o que foi **validado no SS 3531 MF Lite** (fw `3.002.00IB000.0.R, build 2025-06-18`).
+
+## Autenticação
+HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e é repetida com `Authorization`. O leitor responde com `Connection: close`. ✅ validado
+
+## Endpoints usados
+| Uso | Requisição | Validado |
+|---|---|---|
+| Modelo | `GET /cgi-bin/magicBox.cgi?action=getDeviceType` → `type=SS 3531 MF Lite` | ✅ |
+| Firmware | `GET /cgi-bin/magicBox.cgi?action=getSoftwareVersion` | ✅ |
+| Ler hora | `GET /cgi-bin/global.cgi?action=getCurrentTime` → `result=2026-11-28 13:49:13` | ✅ |
+| Definir hora | `GET /cgi-bin/global.cgi?action=setCurrentTime&time=yyyy-MM-dd%20HH:mm:ss` | ✅ |
+| Modo do equipamento | `GET /cgi-bin/configManager.cgi?action=getConfig&name=Intelbras_ModeCfg` → `DeviceMode=0` (StandAlone) | ✅ |
+| Cadastrar usuário | `POST /cgi-bin/AccessUser.cgi?action=insertMulti` `{UserList:[{UserID,UserName,UserType:0,Authority:2,Doors:[0],TimeSections:[255],ValidFrom,ValidTo}]}` (máx. 10) | ✅ |
+| Atualizar usuário | `POST /cgi-bin/AccessUser.cgi?action=updateMulti` (mesmo corpo) | — |
+| Listar usuários | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCard&count=N` | ✅ |
+| Remover usuário | `GET /cgi-bin/AccessUser.cgi?action=removeMulti&UserIDList[0]=ID` | ✅ |
+| Cadastrar face | `POST /cgi-bin/AccessFace.cgi?action=insertMulti` `{FaceList:[{UserID,PhotoData:["<base64>"]}]}` | ✅ (rejeição) |
+| Atualizar face | `POST /cgi-bin/AccessFace.cgi?action=updateMulti` | — |
+| Remover face | `GET /cgi-bin/AccessFace.cgi?action=removeMulti&UserIDList[0]=ID` | ✅ |
+| Eventos tempo real | `GET /cgi-bin/eventManager.cgi?action=attach&codes=[All]&heartbeat=5` (stream) | ✅ heartbeat |
+| Eventos gravados | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=<utc>&EndTime=<utc>` | ✅ (`found=0`) |
+
+## Foto do rosto (PhotoData)
+- JPEG em Base64, **máx. 100KB**, entre 150×300 e 600×1200 px, altura ≤ 2× largura
+- Recomendado ≥ 500×500, rosto até 2/3 da imagem, padrão 3x4, fundo neutro, sem óculos/boné
+- A aplicação recorta para 480×640 e comprime abaixo de 95KB
+- Foto sem rosto detectável → `HTTP 400 {"code":268632336,"detail":{"FailCodes":[286064900]},"message":"Batch Process Error"}`
+
+## Stream attach (formato observado)
+```
+--myboundary
+Content-Type: text/plain
+Content-Length: 9
+
+Heartbeat
+
+--myboundary
+Content-Type: text/plain
+Content-Length:315
+
+Code=AccessControl;action=Pulse;index=0;data={ "UserID" : "1", "Status" : 1, "Method" : 15, "ErrorCode" : 0, "UTC" : 1629721071, ... }
+```
+- `Status`: 1 = liberado, 0 = negado
+- `Method`: 15 = face (local); tabela completa em "Parâmetros Retornados em Eventos"
+- `ErrorCode`: 0 sem erro, 16 não autorizado, …
+
+## Servidor de Envio de Eventos (push)
+- 1.0: `Intelbras_ModeCfg.DeviceMode=1`; 2.0: `UploadServerList[...]` + `DeviceMode=3` (firmware ≥ 20250625)
+- O servidor precisa responder **HTTP 200**; caso contrário, o leitor guarda e retransmite (OfflineRetransmission)
+- Suportado em `/notification`, mas **não é o modo padrão** (o firmware atual não atende o 2.0)
