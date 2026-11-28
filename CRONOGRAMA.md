@@ -96,6 +96,8 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - validado: extração, conteúdo (sem dados/segredos/testes), configuração e início do servidor a partir da cópia instalada
 - [ ] Validar o instalador numa máquina limpa (sem Node.js) — a instalação do Node e o pedido de administrador só podem ser testados lá
 - [x] Versão 1.0.0
+- [x] Licenciador e chaves de backup **embutidos** no instalador (`npm run instalador:configurar`; dados só no config.json local, senha como hash) — validado: instalação a partir do .exe aplica o licenciador e o login dele funciona
+- [x] Painel: som ativado uma vez fica lembrado no navegador (volta sozinho ao reabrir se o site tiver som permitido; senão, o primeiro toque na tela reativa)
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
@@ -211,7 +213,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
-| 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. |
+| 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. Licenciador e backup embutidos (opcional). Som do painel lembrado. |
 | 28/11/2026 (13) | Identidade visual Apple com transições discretas em todas as telas; scripts .bat fecham sozinhos e o servidor roda sem janela. |
 | 28/11/2026 (12) | Instalação em um passo (`instalar.bat`) e scripts de início/parada para qualquer máquina; correções da validação independente (licenciador, busca, diagnóstico, mapa); limpeza dos cadastros de teste a pedido. |
 | 28/11/2026 (11) | Mapa de funcionalidades e aba Diagnóstico (verificação do sistema e execução dos testes pela interface); licenciador com acesso a todas as rotas verificado por teste; busca robusta no Histórico (inclusive por quem entregou). |

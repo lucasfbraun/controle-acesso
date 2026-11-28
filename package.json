@@ -22,6 +22,7 @@
     "servico:status": "node tools/servico.js status",
     "supervisor": "node tools/supervisor.js",
     "mapa:gerar": "node tools/gerar-mapa.js",
-    "instalador:gerar": "node tools/gerar-instalador.js"
+    "instalador:gerar": "node tools/gerar-instalador.js",
+    "instalador:configurar": "node tools/configurar-instalador.js"
   }
 }

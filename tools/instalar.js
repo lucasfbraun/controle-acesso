@@ -2,7 +2,7 @@
 // Cria o config.json e configura licenciamento e backup. Pode ser executado de novo:
 // o que já está configurado é mantido.
 import { createInterface } from 'node:readline';
-import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +37,19 @@ if (!existsSync(CONFIG)) {
   console.log(' [ok] config.json criado.');
 } else {
   console.log(' [ok] config.json já existe — mantido.');
+}
+
+// Licenciador e chaves de backup embutidos no instalador (.exe): aplica o que faltar e apaga o arquivo
+const EMBUTIDO = join(RAIZ, 'embutido.json');
+if (existsSync(EMBUTIDO)) {
+  try {
+    const emb = JSON.parse(readFileSync(EMBUTIDO, 'utf8'));
+    const c = ler();
+    if (emb.licenca && !c.licenca?.segredo) { c.licenca = emb.licenca; console.log(` [ok] Licenciamento embutido aplicado (licenciador: ${emb.licenca.licenciadorLogin}).`); }
+    if (emb.backup && !c.backup?.chavePublica) { c.backup = { ...(c.backup || {}), ...emb.backup }; console.log(' [ok] Chaves de backup embutidas aplicadas.'); }
+    writeFileSync(CONFIG, JSON.stringify(c, null, 2) + '\n');
+  } catch (e) { console.log(' [aviso] Não foi possível aplicar o embutido: ' + e.message); }
+  rmSync(EMBUTIDO, { force: true });
 }
 
 // 2. Licenciamento

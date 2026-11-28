@@ -25,6 +25,11 @@ Um único arquivo traz **tudo** o que a máquina nova precisa, inclusive o Node.
    - pergunta a senha inicial do admin, o licenciamento (login, senha e **chave do fornecedor**) e a senha de backup;
    - libera o firewall, cria os atalhos (Inicialização e Área de Trabalho) e inicia o servidor.
 
+**Licenciador e backup já embutidos (opcional):** antes de gerar, rode na sua máquina
+`npm run instalador:configurar -- <login> <senha> <chave> <senhaBackup>`.
+Os dados ficam só no seu `config.json` (→ `instalador`; a senha do licenciador é guardada como hash) e o .exe gerado já configura o licenciamento e as chaves de backup, sem perguntar. Para voltar a perguntar: `npm run instalador:configurar -- --remover`.
+> Um instalador assim contém a chave de licenciamento: guarde-o como uma senha, não o deixe na escola nem o publique.
+
 **Atualizar** uma máquina que já tem o sistema: rode o instalador da versão nova. Ele para o servidor, troca os arquivos e **mantém `data\` e `config.json`** (cadastros, fotos, histórico, licenças e configurações).
 
 > Os atalhos são criados para o usuário que aprovou o pedido de administrador. Instale com o mesmo usuário que vai usar o computador.

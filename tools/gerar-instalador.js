@@ -6,6 +6,9 @@
 //   - app.zip: o sistema (sem data/, config.json, testes e documentação PDF)
 //   - instalar-retirada.ps1: pede administrador, instala o Node se faltar, copia e configura
 //   - o instalador oficial do Node.js 22 (x64), para funcionar em máquina sem internet
+//   - embutido.json (opcional): licenciador e chaves de backup de config.json → instalador
+//     (definidos com npm run instalador:configurar). O .exe passa a conter a chave de
+//     licenciamento: não o distribua publicamente.
 // O Node.js é baixado de nodejs.org na primeira geração (verificado pelo SHA-256 oficial)
 // e guardado em instalador/cache/ para as próximas.
 import { execFileSync } from 'node:child_process';
@@ -96,7 +99,17 @@ try {
   const zip = montarApp();
   copyFileSync(join(RAIZ, 'instalador', 'instalar-retirada.ps1'), join(STAGE, 'instalar-retirada.ps1'));
   copyFileSync(node, join(STAGE, basename(node)));
-  gerarExe([zip, join(STAGE, 'instalar-retirada.ps1'), join(STAGE, basename(node))]);
+  const arquivos = [zip, join(STAGE, 'instalar-retirada.ps1'), join(STAGE, basename(node))];
+  // Licenciador e chaves de backup embutidos (npm run instalador:configurar), vindos do config.json
+  const cfgLocal = existsSync(join(RAIZ, 'config.json')) ? JSON.parse(readFileSync(join(RAIZ, 'config.json'), 'utf8')) : {};
+  if (cfgLocal.instalador?.licenca || cfgLocal.instalador?.backup) {
+    writeFileSync(join(STAGE, 'embutido.json'), JSON.stringify(cfgLocal.instalador));
+    arquivos.push(join(STAGE, 'embutido.json'));
+    console.log(`Embutido: ${cfgLocal.instalador.licenca ? 'licenciador "' + cfgLocal.instalador.licenca.licenciadorLogin + '"' : ''}${cfgLocal.instalador.backup ? ' + chaves de backup' : ''}`);
+  } else {
+    console.log('Sem licenciador embutido (as perguntas serão feitas na instalação). Para embutir: npm run instalador:configurar');
+  }
+  gerarExe(arquivos);
   rmSync(STAGE, { recursive: true, force: true });
   console.log(`\nInstalador gerado: ${SAIDA}`);
   console.log(`  Tamanho: ${mb(statSync(SAIDA).size)} · SHA-256: ${sha256(SAIDA)}`);

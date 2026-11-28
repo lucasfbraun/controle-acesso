@@ -75,6 +75,8 @@ try {
   Expand-Archive -Path (Join-Path $aqui 'app.zip') -DestinationPath $destino -Force
 } catch { Falha "Nao foi possivel copiar os arquivos para $destino : $($_.Exception.Message)" }
 Ok 'Arquivos copiados'
+$embutido = Join-Path $aqui 'embutido.json'
+if (Test-Path $embutido) { Copy-Item $embutido (Join-Path $destino 'embutido.json') -Force; Ok 'Licenciamento e backup embutidos neste instalador' }
 
 # 4. Configuracao, firewall, atalhos e inicio do servidor
 Titulo 'Configuracao'

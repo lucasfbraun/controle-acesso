@@ -114,7 +114,7 @@
   <main id="fila"></main>
   <aside><h2>Entregues hoje</h2><div id="entregues"></div></aside>
 </div>
-<button id="ativar" class="btn btn-secundario" title="Navegadores bloqueiam som até um clique"></button>
+<button id="ativar" class="btn btn-secundario" title="Ative uma vez: o painel lembra neste navegador. Para tocar sem clique ao reabrir, permita o som do site (cadeado na barra de endereço → Som: Permitir)."></button>
 <div id="tela-login" class="tela-login" hidden>
   <form class="cartao login-cartao" id="form-login">
     <div class="login-logo" data-login-logo></div>
@@ -271,10 +271,33 @@
     es.addEventListener('identidade', (e) => aplicarMarca(JSON.parse(e.data), 'Fila de retirada'));
   }
 
-  document.getElementById('ativar').onclick = (e) => {
+  // Som: depois de ativado uma vez, fica lembrado neste navegador. Ao reabrir o painel o som
+  // volta sozinho se o navegador permitir (Chrome/Edge: "Som: Permitir" no cadeado da barra de
+  // endereço); se ele ainda exigir um clique, qualquer toque na tela (login, check) já reativa.
+  const btnSom = document.getElementById('ativar');
+  const lembrar = () => { try { localStorage.setItem('painel-som', '1'); } catch {} };
+  const lembrado = () => { try { return localStorage.getItem('painel-som') === '1'; } catch { return false; } };
+  function criarAudio() {
+    if (audio) return audio;
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    bip(); e.currentTarget.remove();
+    audio.onstatechange = atualizarBotaoSom;
+    return audio;
+  }
+  function atualizarBotaoSom() { btnSom.hidden = !!audio && audio.state === 'running'; }
+  function destravarSom() {
+    if (!lembrado()) return;
+    criarAudio().resume().then(atualizarBotaoSom).catch(() => {});
+  }
+  btnSom.onclick = () => {
+    lembrar();
+    criarAudio().resume().then(() => { atualizarBotaoSom(); bip(); }).catch(() => {});
   };
+  if (lembrado()) {
+    criarAudio();
+    audio.resume().catch(() => {});
+    setTimeout(atualizarBotaoSom, 300);
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, destravarSom, { capture: true });
+  }
 
   function mostrarLogin(msg = '') {
     fonte?.close(); fonte = null; eu = null;
