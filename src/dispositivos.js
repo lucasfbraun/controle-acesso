@@ -133,8 +133,8 @@ function iniciar(d) {
 
   // Fonte de eventos: leitura dos registros a cada ~1,5s (o firmware não envia AccessControl pelo attach).
   c.timer = setInterval(async () => {
-    // Licença venceu com o sistema ligado: desliga o dispositivo.
-    if (!licencaValida(licencaDoDispositivo(d.id))) { console.warn(`[dispositivo ${d.nome}] licença vencida`); parar(d.id); atualizarTodosAgregados(); ouvintes.status(); return; }
+    // Licença venceu ou foi revogada com o sistema ligado: desliga o dispositivo.
+    if (!licencaValida(licencaDoDispositivo(d.id))) { console.warn(`[dispositivo ${d.nome}] licença inválida (vencida ou revogada)`); parar(d.id); atualizarTodosAgregados(); ouvintes.status(); return; }
     try {
       const r = await recuperarEventos(leitor, d.id);
       if (r === null) return; // ainda aguardando a consulta anterior
@@ -154,6 +154,17 @@ function iniciar(d) {
 export function iniciarTodos() {
   for (const id of [...conexoes.keys()]) parar(id); // permite reiniciar (ex.: após importar backup)
   for (const d of db.prepare('SELECT * FROM dispositivos').all()) iniciar(d);
+  atualizarTodosAgregados();
+  ouvintes.status();
+}
+
+/** Reaplica as licenças (após revogar ou reativar um token): para quem perdeu, inicia quem voltou a ter. */
+export function aplicarLicencas() {
+  for (const d of db.prepare('SELECT * FROM dispositivos').all()) {
+    const valida = d.ativo && licencaValida(licencaDoDispositivo(d.id));
+    if (!valida && conexoes.has(d.id)) parar(d.id);
+    else if (valida && !conexoes.has(d.id)) iniciar(d);
+  }
   atualizarTodosAgregados();
   ouvintes.status();
 }

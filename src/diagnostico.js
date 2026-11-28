@@ -49,10 +49,8 @@ export async function verificarSistema() {
       `${s.conectados} de ${s.ativos} ativo(s) conectado(s)` + (fora.length ? ` · com problema: ${fora.map((d) => `${d.nome} (${d.situacao}${d.erro ? ': ' + d.erro : ''})`).join('; ')}` : ''));
   }
   const lic = resumoLicencas();
-  const diasVenc = lic.proximoVencimento ? Math.ceil((new Date(lic.proximoVencimento + 'T23:59:59') - new Date()) / 86400000) : null;
-  add('F14', 'Licenças', lic.vencidas ? 'erro' : diasVenc !== null && diasVenc <= 30 ? 'alerta' : 'ok',
-    `${lic.total} válida(s), ${lic.emUso} em uso, ${lic.disponiveis} disponível(is)` + (lic.vencidas ? `, ${lic.vencidas} vencida(s)` : '')
-    + (diasVenc !== null ? ` · próximo vencimento em ${diasVenc} dia(s)` : ''));
+  add('F14', 'Licenças', lic.inativas ? 'erro' : 'ok',
+    `${lic.total} ativa(s), ${lic.emUso} em uso, ${lic.disponiveis} disponível(is)` + (lic.inativas ? `, ${lic.inativas} inativa(s) — contate o fornecedor` : ''));
   add('F31', 'Licenciamento configurado', licenciamentoConfigurado() ? 'ok' : 'erro',
     licenciamentoConfigurado() ? 'Chave de assinatura presente no config.json' : 'Execute npm run licenca:configurar');
 

@@ -21,7 +21,7 @@ export const FUNCIONALIDADES = [
   { id: 'F13', modulo: 'Cadastros', nome: 'Limite de 100 KB por imagem', onde: 'Fotos, logos, fundo', permissao: 'cadastros / identidade', descricao: 'O servidor recusa imagens acima de 100 KB; o admin comprime antes de enviar.' },
 
   // Leitores
-  { id: 'F14', modulo: 'Leitores', nome: 'Licenças (tokens)', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento.' },
+  { id: 'F14', modulo: 'Leitores', nome: 'Licenças (tokens)', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento (visível só ao licenciador; a escola vê apenas ativa/inativa).' },
   { id: 'F15', modulo: 'Leitores', nome: 'Cadastro de dispositivos', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Somente modelos homologados; excluir devolve a licença; senha do leitor cifrada no banco.' },
   { id: 'F16', modulo: 'Leitores', nome: 'Sincronização de pessoas', onde: 'Automática', permissao: '—', descricao: 'Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar.' },
   { id: 'F17', modulo: 'Leitores', nome: 'Leitura de reconhecimentos', onde: 'Automática', permissao: '—', descricao: 'Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification).' },
@@ -59,5 +59,6 @@ export const FUNCIONALIDADES = [
   { id: 'F37', modulo: 'LGPD', nome: 'Fotos de eventos', onde: 'Automática', permissao: '—', descricao: 'Fotos registradas pelos leitores: acesso só com login e eliminação após o prazo de retenção.' },
   { id: 'F38', modulo: 'Painel', nome: 'Som, relógio e tempo de espera', onde: 'Painel da TV', permissao: 'painel.ver', descricao: 'Aviso sonoro a cada chegada, relógio e contador de espera com cores.', validacaoManual: 'Abrir o painel, ativar o som e simular um reconhecimento.' },
   { id: 'F39', modulo: 'Sistema', nome: 'Início automático e supervisor', onde: 'iniciar-servidor.bat, atalhos, serviço do Windows', permissao: '—', descricao: 'Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows.' },
+  { id: 'F41', modulo: 'Leitores', nome: 'Revogação de licenças', onde: '/licenciador → Revogar licenças', permissao: 'licencas.gerar', descricao: 'O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita.' },
   { id: 'F40', modulo: 'Sistema', nome: 'HTTPS na rede local', onde: 'npm run https:configurar', permissao: '—', descricao: 'Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo.', validacaoManual: 'Executar npm run https:configurar e abrir https://<ip>:3443/admin.' },
 ];

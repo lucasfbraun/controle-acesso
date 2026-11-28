@@ -99,6 +99,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Licenciador e chaves de backup **embutidos** no instalador (`npm run instalador:configurar`; dados só no config.json local, senha como hash) — validado: instalação a partir do .exe aplica o licenciador e o login dele funciona
 - [x] Painel: som ativado uma vez fica lembrado no navegador (volta sozinho ao reabrir se o site tiver som permitido; senão, o primeiro toque na tela reativa)
 
+### Entregue em 28/11 (rodada 15)
+- [x] **Revogação de licenças** no licenciador (F41): por token completo ou id, com motivo; o dispositivo para na hora, o token não pode ser reinserido; revogação mantida nos backups (importar backup antigo não desfaz); botão Desfazer
+- [x] Licenciador lista as licenças desta instalação e os tokens revogados; histórico de tokens com botão Revogar
+- [x] Admin da escola não vê vencimento nem datas das licenças (API também oculta); vê só ativa/inativa — o licenciador continua vendo tudo
+- [x] Regra fixa: após qualquer alteração, regenerar o instalador (CLAUDE.md)
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -213,6 +219,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 28/11/2026 (15) | Revogação de licenças no licenciador; escola não vê vencimento/datas das licenças; instalador regenerado. |
 | 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. Licenciador e backup embutidos (opcional). Som do painel lembrado. |
 | 28/11/2026 (13) | Identidade visual Apple com transições discretas em todas as telas; scripts .bat fecham sozinhos e o servidor roda sem janela. |
 | 28/11/2026 (12) | Instalação em um passo (`instalar.bat`) e scripts de início/parada para qualquer máquina; correções da validação independente (licenciador, busca, diagnóstico, mapa); limpeza dos cadastros de teste a pedido. |

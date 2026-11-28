@@ -592,13 +592,16 @@
       const fmtD = (s) => s ? s.split('-').reverse().join('/') : '—';
       const diasAte = (s) => Math.ceil((new Date(s + 'T23:59:59') - new Date()) / 86400000);
       const SIT = { conectado: '<span class="selo selo-ok">Conectado</span>', desconectado: '<span class="selo selo-erro">Desconectado</span>',
-        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença vencida</span>' };
-      const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', vencida: '<span class="selo selo-erro">Vencida</span>' };
-      const venc = res.proximoVencimento ? diasAte(res.proximoVencimento) : null;
+        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>' };
+      const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', inativa: '<span class="selo selo-erro">Inativa</span>',
+        vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
+      // Vencimento e datas só para o licenciador; a escola vê apenas se a licença está ativa.
+      const verDatas = pode('licencas.gerar');
+      const venc = verDatas && res.proximoVencimento ? diasAte(res.proximoVencimento) : null;
       return `<div class="barra"><h2>Dispositivos</h2>
           <input class="campo" type="search" data-busca="tab-disp" placeholder="Buscar nome, local, modelo, IP ou S/N" value="${esc(filtros.disp)}">
           <select class="campo" data-busca-sit="tab-disp" style="max-width:190px">
-            ${[['', 'Todas as situações'], ['conectado', 'Conectados'], ['desconectado', 'Desconectados'], ['pausado', 'Pausados'], ['licenca_vencida', 'Licença vencida']]
+            ${[['', 'Todas as situações'], ['conectado', 'Conectados'], ['desconectado', 'Desconectados'], ['pausado', 'Pausados'], ['licenca_vencida', 'Licença inativa']]
               .map(([v, t]) => `<option value="${v}" ${filtros.dispSit === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
           ${gerencia ? `<button class="btn btn-secundario" data-acao="inserir-token">Inserir token</button>
           <button class="btn btn-primario" data-acao="novo-dispositivo" ${res.disponiveis ? '' : 'disabled title="Sem licenças disponíveis. Insira um token."'}>Novo dispositivo</button>` : ''}</div>
@@ -606,16 +609,16 @@
           <div class="cartao"><div class="t-eyebrow">Licenças liberadas</div><div class="num">${res.total}</div></div>
           <div class="cartao"><div class="t-eyebrow">Em uso</div><div class="num">${res.emUso}</div></div>
           <div class="cartao"><div class="t-eyebrow">Disponíveis</div><div class="num" style="${res.disponiveis ? '' : 'color:var(--ink-subtle)'}">${res.disponiveis}</div></div>
-          <div class="cartao"><div class="t-eyebrow">Próximo vencimento</div><div class="num" style="font-size:22px">${fmtD(res.proximoVencimento)}</div>
-            ${venc !== null ? `<div class="sub" style="${venc <= 30 ? 'color:var(--alerta)' : ''}">${venc === 0 ? 'vence hoje' : `em ${venc} dia(s)`}</div>` : ''}</div>
+          ${verDatas ? `<div class="cartao"><div class="t-eyebrow">Próximo vencimento</div><div class="num" style="font-size:22px">${fmtD(res.proximoVencimento)}</div>
+            ${venc !== null ? `<div class="sub" style="${venc <= 30 ? 'color:var(--alerta)' : ''}">${venc === 0 ? 'vence hoje' : `em ${venc} dia(s)`}</div>` : ''}</div>` : ''}
         </div>
-        ${res.vencidas ? `<p class="dica" style="color:var(--erro);margin:0 0 var(--s-md)">${res.vencidas} licença(s) vencida(s). Dispositivos com licença vencida param de enviar reconhecimentos para a fila.</p>` : ''}
-        <table class="tabela" id="tab-disp"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th><th class="esconde-m">Licença até</th><th class="esconde-m">Último contato</th><th></th></tr>
+        ${res.inativas ? `<p class="dica" style="color:var(--erro);margin:0 0 var(--s-md)">${res.inativas} licença(s) inativa(s). Dispositivos com licença inativa param de enviar reconhecimentos para a fila — contate o fornecedor.</p>` : ''}
+        <table class="tabela" id="tab-disp"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th>${verDatas ? '<th class="esconde-m">Licença até</th>' : ''}<th class="esconde-m">Último contato</th><th></th></tr>
         ${dispositivos.map((d) => `<tr data-txt="${esc([d.nome, d.local, d.modelo, d.ip, d.serial, d.firmware].join(' ').toLowerCase())}" data-sit="${d.situacao}"><td><div class="nome-linha">${esc(d.nome)}</div><div class="sub">${esc(d.local || '')}${d.serial ? ` · S/N ${esc(d.serial)}` : ''}</div></td>
           <td>${esc(d.modelo)}<div class="sub">${esc(d.firmware || '')}</div></td>
           <td class="esconde-m">${esc(d.ip)}${d.porta !== 80 ? ':' + d.porta : ''}</td>
           <td>${SIT[d.situacao] || ''}${d.erro && d.situacao === 'desconectado' ? `<div class="sub" title="${esc(d.erro)}">${esc(d.erro.slice(0, 40))}</div>` : ''}</td>
-          <td class="esconde-m">${d.licenca ? fmtD(d.licenca.vencimento) : '—'}</td>
+          ${verDatas ? `<td class="esconde-m">${d.licenca ? fmtD(d.licenca.vencimento) : '—'}</td>` : ''}
           <td class="esconde-m sub">${d.ultimoContato ? new Date(d.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</td>
           <td class="acoes">
             ${d.situacao === 'licenca_vencida' && gerencia ? `<button class="btn btn-primario" data-acao="renovar" data-id="${d.id}" ${res.disponiveis ? '' : 'disabled title="Insira um token novo"'}>Renovar licença</button>` : ''}
@@ -626,9 +629,9 @@
         <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum dispositivo encontrado.</td></tr>
         </table>
         ${gerencia ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Licenças</h3></div>
-        <table class="tabela"><tr><th>Licença</th><th>Vencimento</th><th>Situação</th><th>Dispositivo</th><th class="esconde-m">Inserida em</th><th></th></tr>
-        ${lic.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}</td><td>${fmtD(l.vencimento)}</td>
-          <td>${SITL[l.situacao]}</td><td>${esc(l.dispositivo || '—')}</td><td class="esconde-m sub">${esc(l.inserido_em)}</td>
+        <table class="tabela"><tr><th>Licença</th>${verDatas ? '<th>Vencimento</th>' : ''}<th>Situação</th><th>Dispositivo</th>${verDatas ? '<th class="esconde-m">Inserida em</th>' : ''}<th></th></tr>
+        ${lic.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}</td>${verDatas ? `<td>${fmtD(l.vencimento)}</td>` : ''}
+          <td>${SITL[l.situacao] || ''}</td><td>${esc(l.dispositivo || '—')}</td>${verDatas ? `<td class="esconde-m sub">${esc(l.inserido_em)}</td>` : ''}
           <td class="acoes">${l.situacao !== 'em_uso' ? `<button class="btn btn-perigo" data-acao="remover-licenca" data-id="${esc(l.id)}">Remover</button>` : ''}</td></tr>`).join('')
           || vazio(6, 'Nenhum token inserido. Solicite tokens de licença ao fornecedor.')}
         </table></div>` : ''}`;
@@ -1163,11 +1166,11 @@
 
   function formToken() {
     abrirDialogo(`<h3>Inserir token de licença</h3>
-      <p class="muted" style="margin:0;font-size:14px">Cada token libera 1 dispositivo até a data de vencimento definida pelo fornecedor. Um token só pode ser usado uma vez.</p>
+      <p class="muted" style="margin:0;font-size:14px">Cada token libera 1 dispositivo. Um token só pode ser usado uma vez.</p>
       <label class="l">Token<textarea class="campo" name="token" rows="3" required placeholder="CA1-..." style="font-family:var(--fonte-mono);font-size:13px;resize:vertical"></textarea></label>`,
       async (f) => {
         const l = await api('POST', '/api/licencas', { token: f.token.value });
-        toast(`Licença liberada até ${l.vencimento.split('-').reverse().join('/')}`);
+        toast(l.vencimento ? `Licença liberada até ${l.vencimento.split('-').reverse().join('/')}` : 'Licença liberada');
       });
     $('#f-salvar').textContent = 'Inserir';
   }

@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **40 funcionalidades**, 36 testes.
+Total: **41 funcionalidades**, 37 testes.
 
 ## Acesso
 
@@ -33,11 +33,12 @@ Total: **40 funcionalidades**, 36 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
-| F14 | **Licenças (tokens)** — Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento. | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos |
+| F14 | **Licenças (tokens)** — Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento (visível só ao licenciador; a escola vê apenas ativa/inativa). | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos<br>escola não vê vencimento; licenciador revoga e desfaz |
 | F15 | **Cadastro de dispositivos** — Somente modelos homologados; excluir devolve a licença; senha do leitor cifrada no banco. | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos |
 | F16 | **Sincronização de pessoas** — Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar. | Automática | `—` | sincronização: sem leitor ativo, pessoas ficam pendentes<br>tradução dos códigos de recusa de face |
 | F17 | **Leitura de reconhecimentos** — Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification). | Automática | `—` | receptor push de eventos (/notification)<br>parser de registros do recordFinder |
 | F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio |
+| F41 | **Revogação de licenças** — O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita. | /licenciador → Revogar licenças | `licencas.gerar` | escola não vê vencimento; licenciador revoga e desfaz |
 
 ## Painel
 

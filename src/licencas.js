@@ -36,6 +36,13 @@ db.exec(`
     inserido_em    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     dispositivo_id INTEGER UNIQUE             -- dispositivo que consome a licença
   );
+  CREATE TABLE IF NOT EXISTS licencas_revogadas ( -- tokens revogados pelo licenciador
+    id          TEXT PRIMARY KEY,                -- id do token
+    cliente     TEXT,
+    vencimento  TEXT,
+    motivo      TEXT,
+    revogado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
   CREATE TABLE IF NOT EXISTS tokens_gerados (  -- registro local do licenciador
     id         TEXT PRIMARY KEY,
     token      TEXT NOT NULL,
@@ -132,36 +139,64 @@ export function lerToken(token) {
 /** Insere um token como licença desta instalação. */
 export function inserirToken(token) {
   const l = lerToken(token);
-  if (l.vencimento < hoje()) throw erro(`Token vencido em ${l.vencimento.split('-').reverse().join('/')}`);
+  if (l.vencimento < hoje()) throw erro('Este token não é mais válido (vencido)');
+  if (revogado(l.id)) throw erro('Este token foi revogado pelo fornecedor');
   if (db.prepare('SELECT 1 FROM licencas WHERE id = ?').get(l.id)) throw erro('Este token já foi utilizado');
   db.prepare('INSERT INTO licencas (id, token, vencimento, emitido_em, cliente) VALUES (?, ?, ?, ?, ?)')
     .run(l.id, l.token, l.vencimento, l.emitido || hoje(), l.cliente);
   return l;
 }
 
-export const licencaValida = (l) => !!l && l.vencimento >= hoje();
+const revogado = (id) => !!db.prepare('SELECT 1 FROM licencas_revogadas WHERE id = ?').get(id);
+export const licencaValida = (l) => !!l && l.vencimento >= hoje() && !revogado(l.id);
+
+// ---------------- Revogação ----------------
+/** Revoga um token (pelo token completo ou pelo id). Vale nesta instalação e segue nos backups. */
+export function revogarToken({ token, id, motivo = '' } = {}) {
+  let alvo = String(id || '').trim().toLowerCase();
+  let dados = null;
+  if (token) { dados = lerToken(token); alvo = dados.id; }
+  if (!/^[0-9a-f]{12}$/.test(alvo)) throw erro('Informe o token completo ou o id (12 caracteres)');
+  if (revogado(alvo)) throw erro('Este token já está revogado');
+  const ref = dados || db.prepare('SELECT vencimento, cliente FROM licencas WHERE id = ?').get(alvo)
+    || db.prepare('SELECT vencimento, cliente FROM tokens_gerados WHERE id = ?').get(alvo) || {};
+  db.prepare('INSERT INTO licencas_revogadas (id, cliente, vencimento, motivo) VALUES (?, ?, ?, ?)')
+    .run(alvo, ref.cliente || null, ref.vencimento || null, String(motivo || '').trim().slice(0, 120) || null);
+  const emUso = db.prepare('SELECT d.nome FROM licencas l JOIN dispositivos d ON d.id = l.dispositivo_id WHERE l.id = ?').get(alvo);
+  return { id: alvo, dispositivo: emUso?.nome || null };
+}
+
+/** Desfaz a revogação (o token volta a valer, se ainda não venceu). */
+export function reativarToken(id) {
+  if (!db.prepare('DELETE FROM licencas_revogadas WHERE id = ?').run(String(id)).changes) throw erro('Token não está revogado', 404);
+}
+
+export const listarRevogados = () => db.prepare('SELECT * FROM licencas_revogadas ORDER BY revogado_em DESC').all();
 
 export function listarLicencas() {
   const lista = db.prepare(`SELECT l.*, d.nome AS dispositivo FROM licencas l LEFT JOIN dispositivos d ON d.id = l.dispositivo_id
                              ORDER BY l.vencimento DESC, l.inserido_em`).all();
-  return lista.map((l) => ({ ...l, situacao: !licencaValida(l) ? 'vencida' : l.dispositivo_id ? 'em_uso' : 'disponivel' }));
+  return lista.map((l) => ({ ...l, situacao: revogado(l.id) ? 'revogada' : l.vencimento < hoje() ? 'vencida' : l.dispositivo_id ? 'em_uso' : 'disponivel' }));
 }
 
 export function resumoLicencas() {
   const lista = listarLicencas();
-  const validas = lista.filter((l) => l.situacao !== 'vencida');
+  const validas = lista.filter((l) => l.situacao !== 'vencida' && l.situacao !== 'revogada');
   return {
     total: validas.length,
     emUso: validas.filter((l) => l.situacao === 'em_uso').length,
     disponiveis: validas.filter((l) => l.situacao === 'disponivel').length,
-    vencidas: lista.length - validas.length,
+    vencidas: lista.filter((l) => l.situacao === 'vencida').length,
+    revogadas: lista.filter((l) => l.situacao === 'revogada').length,
+    inativas: lista.length - validas.length,
     proximoVencimento: validas.map((l) => l.vencimento).sort()[0] || null,
   };
 }
 
 /** Reserva uma licença disponível (a de vencimento mais distante) para o dispositivo. */
 export function vincularLicenca(dispositivoId) {
-  const l = db.prepare(`SELECT id FROM licencas WHERE dispositivo_id IS NULL AND vencimento >= ? ORDER BY vencimento DESC LIMIT 1`).get(hoje());
+  const l = db.prepare(`SELECT id FROM licencas WHERE dispositivo_id IS NULL AND vencimento >= ?
+                         AND id NOT IN (SELECT id FROM licencas_revogadas) ORDER BY vencimento DESC LIMIT 1`).get(hoje());
   if (!l) throw erro('Nenhuma licença disponível. Insira um novo token para cadastrar o dispositivo.');
   db.prepare('UPDATE licencas SET dispositivo_id = ? WHERE id = ?').run(dispositivoId, l.id);
   return l.id;
@@ -183,5 +218,13 @@ export function removerLicenca(id) {
   db.prepare('DELETE FROM licencas WHERE id = ?').run(id);
 }
 
-export const listarTokensGerados = () => db.prepare(`SELECT g.*, (SELECT 1 FROM licencas l WHERE l.id = g.id) AS utilizado_aqui
+/** Remove o que a escola não precisa ver (vencimento e datas): só o licenciador vê. */
+export function ocultarDatas(l) {
+  if (!l) return l;
+  const { vencimento, emitido_em, inserido_em, emitido, token, ...resto } = l;
+  return resto;
+}
+
+export const listarTokensGerados = () => db.prepare(`SELECT g.*, (SELECT 1 FROM licencas l WHERE l.id = g.id) AS utilizado_aqui,
+                                                      (SELECT 1 FROM licencas_revogadas r WHERE r.id = g.id) AS revogado
                                                       FROM tokens_gerados g ORDER BY g.gerado_em DESC LIMIT 200`).all();

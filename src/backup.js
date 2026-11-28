@@ -227,6 +227,7 @@ export function abrirBackup(buf, senha) {
 // Não vêm do backup: sessões, o histórico de tokens do licenciador desta instalação e o controle de autoincremento.
 // (Licenciadores ocultos que vierem no backup são removidos por garantirLicenciador logo após a importação.)
 const NAO_RESTAURAR = new Set(['sessoes', 'sqlite_sequence', 'tokens_gerados']);
+const UNIR = new Set(['licencas_revogadas']);
 
 /**
  * Substitui o banco e os arquivos atuais pelo conteúdo do backup.
@@ -249,6 +250,13 @@ export async function importarBackup(buf, senha) {
       const resumo = {};
       for (const t of tabelasBk) {
         if (NAO_RESTAURAR.has(t) || !tabelasAtuais.has(t)) continue;
+        if (UNIR.has(t)) { // soma o backup ao que já existe: uma revogação nunca é desfeita por importação
+          const ca = new Set(db.prepare(`PRAGMA main.table_info("${t}")`).all().map((c) => c.name));
+          const cs = db.prepare(`PRAGMA bk.table_info("${t}")`).all().map((c) => c.name).filter((c) => ca.has(c)).map((c) => `"${c}"`).join(', ');
+          db.exec(`INSERT OR IGNORE INTO main."${t}" (${cs}) SELECT ${cs} FROM bk."${t}"`);
+          resumo[t] = db.prepare(`SELECT COUNT(*) AS n FROM main."${t}"`).get().n;
+          continue;
+        }
         const colsAtuais = new Set(db.prepare(`PRAGMA main.table_info("${t}")`).all().map((c) => c.name));
         const cols = db.prepare(`PRAGMA bk.table_info("${t}")`).all().map((c) => c.name).filter((c) => colsAtuais.has(c));
         const lista = cols.map((c) => `"${c}"`).join(', ');

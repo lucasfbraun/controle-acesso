@@ -14,9 +14,10 @@ import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermis
 import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
 import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
-import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados } from './licencas.js';
+import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
+  revogarToken, reativarToken, listarRevogados, ocultarDatas } from './licencas.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
-  renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo } from './dispositivos.js';
+  renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas } from './dispositivos.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -269,14 +270,29 @@ rota('POST', '/api/leitor/:id/:acao', async (req, p) => acaoDispositivo(p.id, p.
 
 // --- Dispositivos e licenças (escola)
 rota('GET', '/api/modelos', () => MODELOS_HOMOLOGADOS, { perm: 'dispositivos' });
-rota('GET', '/api/dispositivos', () => ({ dispositivos: listarDispositivos(), licencas: resumoLicencas() }), { perm: null });
+// A escola não vê vencimentos nem datas das licenças; só o licenciador.
+const ehLicenciador = (req) => !!req.usuario?.permissoes?.includes(PERM_LICENCIADOR);
+const resumoPara = (req) => { const r = resumoLicencas(); if (ehLicenciador(req)) return r; const { proximoVencimento, vencidas, revogadas, ...resto } = r; return resto; };
+rota('GET', '/api/dispositivos', (req) => ({
+  dispositivos: ehLicenciador(req) ? listarDispositivos() : listarDispositivos().map((d) => ({ ...d, licenca: d.licenca ? { id: d.licenca.id, valida: d.licenca.valida } : null })),
+  licencas: resumoPara(req),
+}), { perm: null });
 rota('POST', '/api/dispositivos', async (req) => criarDispositivo(await lerJson(req)), { perm: 'dispositivos' });
 rota('PUT', '/api/dispositivos/:id', async (req, p) => atualizarDispositivo(Number(p.id), await lerJson(req)), { perm: 'dispositivos' });
 rota('DELETE', '/api/dispositivos/:id', (req, p) => { excluirDispositivo(Number(p.id)); return { ok: true }; }, { perm: 'dispositivos' });
 rota('POST', '/api/dispositivos/testar', async (req) => testarConexao(await lerJson(req)), { perm: 'dispositivos' });
 rota('POST', '/api/dispositivos/:id/renovar', (req, p) => renovarLicenca(Number(p.id)), { perm: 'dispositivos' });
-rota('GET', '/api/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l) }), { perm: 'dispositivos' });
-rota('POST', '/api/licencas', async (req) => { const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor()); return l; }, { perm: 'dispositivos' });
+rota('GET', '/api/licencas', (req) => ({
+  resumo: resumoPara(req),
+  licencas: listarLicencas().map((l) => {
+    if (ehLicenciador(req)) { const { token, ...r } = l; return r; }
+    const r = ocultarDatas(l); return { ...r, situacao: ['vencida', 'revogada'].includes(r.situacao) ? 'inativa' : r.situacao };
+  }),
+}), { perm: 'dispositivos' });
+rota('POST', '/api/licencas', async (req) => {
+  const l = inserirToken((await lerJson(req)).token); transmitir('leitor', statusLeitor());
+  return ehLicenciador(req) ? l : ocultarDatas(l);
+}, { perm: 'dispositivos' });
 rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
 
 // --- Diagnóstico: mapa de funcionalidades, verificação do ambiente e testes automatizados
@@ -327,6 +343,16 @@ rota('GET', '/api/licenciador/backups', () => ({ pasta: obterConfigBackup().past
 // --- Licenciador (acesso oculto)
 rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req)), { perm: PERM_LICENCIADOR });
 rota('GET', '/api/licenciador/tokens', () => listarTokensGerados(), { perm: PERM_LICENCIADOR });
+rota('GET', '/api/licenciador/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l), revogadas: listarRevogados() }), { perm: PERM_LICENCIADOR });
+rota('POST', '/api/licenciador/revogar', async (req) => {
+  const r = revogarToken(await lerJson(req));
+  aplicarLicencas(); transmitir('leitor', statusLeitor());
+  return r;
+}, { perm: PERM_LICENCIADOR });
+rota('DELETE', '/api/licenciador/revogar/:id', (req, p) => {
+  reativarToken(p.id); aplicarLicencas(); transmitir('leitor', statusLeitor());
+  return { ok: true };
+}, { perm: PERM_LICENCIADOR });
 
 // --- Teste manual do painel (simula reconhecimento)
 rota('POST', '/api/simular/:id', (req, p) => {

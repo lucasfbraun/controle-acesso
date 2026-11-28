@@ -314,6 +314,44 @@ test('[F14] [F15] [F31] licenças, tokens e dispositivos', async () => {
   assert.equal((await adm('GET', '/api/licencas')).corpo.resumo.disponiveis, 1, 'excluir devolve a licença');
 });
 
+test('[F14] [F41] escola não vê vencimento; licenciador revoga e desfaz', async () => {
+  const [t] = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-06-30' })).corpo;
+  const ins = (await adm('POST', '/api/licencas', { token: t.token })).corpo;
+  assert.ok(!('vencimento' in ins), 'inserir não devolve vencimento para a escola');
+  const disp = { nome: 'Leitor revogável', modelo: 'SS 3531 MF Lite', ip: '192.0.2.11', porta: 80, usuario: 'admin', senha: 'x' };
+  const d = (await adm('POST', '/api/dispositivos', disp)).corpo;
+  const escola = (await adm('GET', '/api/licencas')).corpo;
+  assert.ok(escola.licencas.every((l) => !('vencimento' in l) && !('inserido_em' in l) && !('token' in l)), 'escola sem datas');
+  assert.ok(!('proximoVencimento' in escola.resumo));
+  const dEscola = (await adm('GET', '/api/dispositivos')).corpo.dispositivos.find((x) => x.id === d.id);
+  assert.ok(!('vencimento' in (dEscola.licenca || {})), 'dispositivo sem vencimento para a escola');
+  const dLic = (await lic('GET', '/api/dispositivos')).corpo.dispositivos.find((x) => x.id === d.id);
+  assert.equal(dLic.licenca.vencimento, '2099-06-30', 'licenciador vê o vencimento');
+
+  assert.equal((await adm('POST', '/api/licenciador/revogar', { id: t.id })).status, 403, 'escola não revoga');
+  assert.equal((await lic('POST', '/api/licenciador/revogar', { id: 'xyz' })).status, 400, 'id inválido');
+  const r = (await lic('POST', '/api/licenciador/revogar', { token: t.token, motivo: 'teste' })).corpo;
+  assert.equal(r.id, t.id); assert.equal(r.dispositivo, 'Leitor revogável');
+  assert.equal((await lic('POST', '/api/licenciador/revogar', { id: t.id })).status, 400, 'já revogado');
+  const l2 = (await lic('GET', '/api/licenciador/licencas')).corpo;
+  assert.equal(l2.licencas.find((l) => l.id === t.id).situacao, 'revogada');
+  assert.equal(l2.revogadas[0].motivo, 'teste');
+  assert.equal((await adm('GET', '/api/licencas')).corpo.licencas.find((l) => l.id === t.id).situacao, 'inativa', 'escola vê só "inativa"');
+  assert.equal((await adm('GET', '/api/dispositivos')).corpo.dispositivos.find((x) => x.id === d.id).situacao, 'licenca_vencida', 'dispositivo desligado');
+  assert.ok((await lic('GET', '/api/licenciador/tokens')).corpo.find((x) => x.id === t.id).revogado);
+
+  assert.equal((await lic('DELETE', `/api/licenciador/revogar/${t.id}`)).status, 200, 'desfazer');
+  assert.equal((await lic('DELETE', `/api/licenciador/revogar/${t.id}`)).status, 404);
+  assert.notEqual((await adm('GET', '/api/dispositivos')).corpo.dispositivos.find((x) => x.id === d.id).situacao, 'licenca_vencida', 'dispositivo volta');
+
+  await lic('POST', '/api/licenciador/revogar', { id: t.id });
+  await adm('DELETE', `/api/dispositivos/${d.id}`);
+  await adm('DELETE', `/api/licencas/${t.id}`);
+  const novo = await adm('POST', '/api/licencas', { token: t.token });
+  assert.equal(novo.status, 400, 'token revogado não pode ser reinserido');
+  assert.match(novo.corpo.erro, /revogado/);
+});
+
 test('[F16] sincronização: sem leitor ativo, pessoas ficam pendentes', async () => {
   const lista = (await adm('GET', '/api/responsaveis')).corpo;
   assert.ok(lista.every((r) => ['pendente', 'erro'].includes(r.sync_status)));
