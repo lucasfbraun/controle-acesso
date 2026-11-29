@@ -21,7 +21,7 @@ export const FUNCIONALIDADES = [
   { id: 'F13', modulo: 'Cadastros', nome: 'Limite de 100 KB por imagem', onde: 'Fotos, logos, fundo', permissao: 'cadastros / identidade', descricao: 'O servidor recusa imagens acima de 100 KB; o admin comprime antes de enviar.' },
 
   // Leitores
-  { id: 'F14', modulo: 'Leitores', nome: 'Licenças (tokens)', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento (visível só ao licenciador; a escola vê apenas ativa/inativa).' },
+  { id: 'F14', modulo: 'Leitores', nome: 'Licenças (tokens)', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento. O admin mostra só ativa/inativa (sem vencimentos nem datas, nem para o licenciador); vencimentos e datas ficam em /licenciador.' },
   { id: 'F15', modulo: 'Leitores', nome: 'Cadastro de dispositivos', onde: 'Admin → Dispositivos', permissao: 'dispositivos', descricao: 'Somente modelos homologados; excluir devolve a licença; senha do leitor cifrada no banco.' },
   { id: 'F16', modulo: 'Leitores', nome: 'Sincronização de pessoas', onde: 'Automática', permissao: '—', descricao: 'Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar.' },
   { id: 'F17', modulo: 'Leitores', nome: 'Leitura de reconhecimentos', onde: 'Automática', permissao: '—', descricao: 'Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification).' },

@@ -155,3 +155,11 @@ Depois acesse `https://<ip-do-computador>:3443/admin`. Se o IP do servidor mudar
 | TV não atualiza | Indicador "Servidor" no topo; recarregue a página (F5) |
 | Webcam não abre | Use `https://…:3443` ou o próprio servidor (`localhost`) |
 | Horário errado nos eventos | O relógio do leitor é acertado sozinho; confira a hora do computador |
+
+## Depois de instalar
+1. Entre no admin como `admin` (a troca de senha é exigida no primeiro acesso).
+2. **Dispositivos:** insira o token de licença e cadastre o leitor (IP, usuário e senha); use **Testar conexão**. Tokens podem ser gerados no `/licenciador` da própria máquina.
+3. **Cadastros** (turmas, alunos, responsáveis com foto e vínculos, funcionários, usuários) — ou importe um backup `.cabk` em `/licenciador` → Importar banco de dados.
+4. **Backup** automático (periodicidade e pasta, de preferência em disco externo) e **Identidade visual**.
+5. **E-mail (opcional):** `/licenciador` → E-mail (SMTP) com a conta Brevo, para o "Esqueceu a senha?". Fica no banco: configure em cada máquina (ou venha junto num backup importado).
+6. **Painel da TV:** `http://<ip-do-servidor>:3000/painel.html`, entre com um usuário e clique uma vez em "Ativar som" (fica lembrado no navegador). O botão de tema escolhe claro, escuro ou automático.

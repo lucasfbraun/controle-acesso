@@ -135,6 +135,10 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Vínculo Lucas × Igor (dados reais) refeito pela interface: o salvamento anterior não havia gravado o aluno
 - [x] **Card do painel com vários alunos**: 1–2 alunos em fotos grandes; 3+ em lista compacta de 2 colunas (3 na largura toda); 9+ rola dentro do card; "Vai retirar · N alunos"; nomes longos em até 2 linhas; cards não esticam até o mais alto da linha (validado por capturas em 1920, 1366 e 900 px)
 
+### Entregue em 29/11 (rodada 20)
+- [x] Admin → Dispositivos sem o card "Próximo vencimento" e sem colunas de datas (Licença até, Vencimento, Inserida em) para todos, inclusive o licenciador; a mensagem ao inserir token não mostra data. Vencimentos ficam só em `/licenciador`
+- [x] Documentação revisada: README (modo escuro, esqueceu a senha, e-mail no usuário, SMTP/Brevo, revogação, geradores de tokens, vínculo pelo aluno, card com vários alunos, instalador com embutido) e guia de instalação ("Depois de instalar")
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -249,6 +253,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (20) | Admin sem "Próximo vencimento"/datas de licença; documentação revisada; instalador regenerado. |
 | 29/11/2026 (19) | Correção: painel atualiza ao vincular aluno; vínculo também pelo cadastro do aluno; instalador regenerado. |
 | 29/11/2026 (18) | Geradores de tokens criados pelo licenciador (só geram tokens); instalador regenerado. |
 | 29/11/2026 (17) | Modo escuro (automático/claro/escuro) no painel, admin e licenciador; instalador regenerado. |

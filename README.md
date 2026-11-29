@@ -12,7 +12,7 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 - Windows/Linux com **Node.js 22.5+** (não precisa de `npm install`)
 - PC e leitor na mesma rede
 
-**Instalação na escola:** gere o instalador com `npm run instalador:gerar` e leve o único arquivo `dist\RetiradaEscolar-Instalador-<versão>.exe` para a máquina nova (inclui o Node.js; funciona sem internet). Alternativa: dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
+**Instalação na escola:** gere o instalador com `npm run instalador:gerar` e leve o único arquivo `dist\RetiradaEscolar-Instalador-<versão>.exe` para a máquina nova (inclui o Node.js; funciona sem internet). Para o .exe já levar o licenciador e as chaves de backup, rode antes `npm run instalador:configurar -- <login> <senha> <chave> <senhaBackup>` (dados só no seu `config.json`; guarde esse .exe como uma senha). O instalador é regenerado a cada alteração do sistema. Alternativa: dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
 
 ## Como rodar
 ```bash
@@ -22,14 +22,17 @@ npm start
 - **Painel (TV):** `http://<ip-do-pc>:3000/painel.html` — abra em tela cheia (F11) e clique em "Ativar som"
 - **Administração:** `http://localhost:3000/admin`
 - **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha`; a troca da senha é exigida no primeiro login
+- **Esqueceu a senha?** nas telas de login do admin e do painel (aparece quando o e-mail/SMTP está configurado no licenciador): link de uso único por e-mail, válido por 30 minutos, para usuários com e-mail cadastrado
+- **Modo escuro:** botão no cabeçalho do painel, do admin e do licenciador alterna Automático (segue o Windows) → Claro → Escuro; a escolha fica guardada em cada navegador
 
 ## Fluxo de uso
 0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
 1. **Turmas** → cadastre as salas
 2. **Alunos** → nome, turma e foto
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
-   Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status)
-4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica)
+   Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status) e a mensagem confirma quantos alunos ficaram vinculados.
+   O vínculo também pode ser feito pelo aluno ("Responsáveis que podem retirar"). Qualquer alteração de responsável, aluno ou turma aparece na hora nos painéis abertos
+4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica). O card mostra 1–2 alunos com fotos grandes e 3 ou mais em lista compacta ("Vai retirar · N alunos")
 5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
 6. **Histórico** no admin: retiradas e acessos por período (de/até, Hoje, 7 dias, Este mês), com busca, resumo e exportação para **Excel** (.xlsx) e **PDF** (relatório pronto para "Salvar como PDF")
 
@@ -42,12 +45,16 @@ Aba **Diagnóstico** (permissão Diagnóstico; o licenciador tem acesso):
 - Mapa completo em [docs/FUNCIONALIDADES.md](docs/FUNCIONALIDADES.md) (`npm run mapa:gerar`).
 
 ## Dispositivos e licenças
-- Cada leitor facial precisa de **1 licença** (token). Em **Admin → Dispositivos** aparecem as licenças liberadas, em uso, disponíveis e o próximo vencimento.
-- Excluir um dispositivo devolve a licença; licença vencida desativa o leitor até ser renovada com outro token.
+- Cada leitor facial precisa de **1 licença** (token). Em **Admin → Dispositivos** aparecem as licenças liberadas, em uso e disponíveis. O admin **não mostra vencimentos nem datas** — só se a licença está ativa ou inativa ("contate o fornecedor"); vencimentos e datas ficam no `/licenciador`.
+- Excluir um dispositivo devolve a licença; licença vencida ou revogada desativa o leitor até ser renovada com outro token.
 - Só aparecem os **modelos homologados** pela documentação Intelbras: SS 3531 MF Lite (validado em campo), SS 3541 MF Lite, SS 3532 MF, SS 3532 MF W, SS 3542 MF W, SS 5531 MF W, SS 5531 MF EX, SS 5541 MF W, SS 5532 MF W, SS 5542 MF W.
 - Vários leitores funcionam juntos; o nome do leitor aparece no painel e nos relatórios.
 
-**Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Tem acesso a tudo (todas as permissões do admin) e é o único que gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave.
+**Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Tem acesso a tudo (todas as permissões do admin) e gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave. No licenciador também ficam:
+- **Revogar licenças:** por token completo ou id, com motivo; o dispositivo para na hora, o token não pode ser reinserido e a revogação não é desfeita ao importar um backup antigo (botão Desfazer). Vale na instalação onde foi feita.
+- **Geradores de tokens:** acessos criados pelo licenciador que **só geram tokens** (veem apenas os que geraram). Não revogam, não importam backup, não configuram e-mail e não entram na escola. Ativar/inativar, nova senha e excluir.
+- **E-mail (SMTP):** configurado para o Brevo (`smtp-relay.brevo.com`, porta 587 STARTTLS, 465 SSL ou 2525). Usuário = "Login" de Brevo → SMTP & API; senha = **chave SMTP** (a chave de API não serve); remetente verificado no Brevo; botão **Enviar teste**. A chave fica cifrada.
+- **Importar banco de dados** (backup `.cabk` com a senha).
 
 A chave de assinatura e o acesso do licenciador **não ficam no código**: ficam em `config.json` → `licenca` (fora do git).
 ```bash
@@ -95,6 +102,8 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Identidade | Identidade visual |
 | Usuários | Usuários e perfis |
 
+Cada usuário pode ter um **e-mail** (opcional), usado no "Esqueceu a senha?".
+
 Perfis padrão: **Administrador** (tudo), **Secretaria** (cadastros, histórico e painel) e **Portaria** (ver fila e confirmar entrega). A TV também exige login, e cada entrega registra **quem confirmou**.
 
 ## Identidade visual
@@ -106,7 +115,7 @@ Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: 
 
 **Limite de imagens:** nenhuma imagem enviada pode passar de **100 KB** (fotos de alunos e responsáveis, logos e fundo). O servidor recusa arquivos maiores; o admin comprime ou reduz automaticamente antes de enviar (SVG acima de 100 KB precisa ser otimizado).
 
-O tema base segue o design da Apple (getdesign.md/apple), com transições curtas e suaves que respeitam a opção "reduzir movimento" do sistema, e fica em `public/tema.css`.
+O tema base segue o design da Apple (getdesign.md/apple), com transições curtas e suaves que respeitam a opção "reduzir movimento" do sistema, e fica em `public/tema.css`. O **modo escuro** usa os mesmos tokens (`:root[data-tema="escuro"]`), controlado por `public/tema.js`; logos pensadas para fundo claro ganham uma placa clara discreta no escuro.
 
 ## Configuração (`config.json`)
 | Chave | Descrição |

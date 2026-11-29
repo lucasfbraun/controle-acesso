@@ -35,7 +35,7 @@ Total: **46 funcionalidades**, 41 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
-| F14 | **Licenças (tokens)** — Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento (visível só ao licenciador; a escola vê apenas ativa/inativa). | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos<br>escola não vê vencimento; licenciador revoga e desfaz |
+| F14 | **Licenças (tokens)** — Token assinado, uso único, 1 licença = 1 dispositivo, com vencimento. O admin mostra só ativa/inativa (sem vencimentos nem datas, nem para o licenciador); vencimentos e datas ficam em /licenciador. | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos<br>escola não vê vencimento; licenciador revoga e desfaz |
 | F15 | **Cadastro de dispositivos** — Somente modelos homologados; excluir devolve a licença; senha do leitor cifrada no banco. | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos |
 | F16 | **Sincronização de pessoas** — Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar. | Automática | `—` | sincronização: sem leitor ativo, pessoas ficam pendentes<br>tradução dos códigos de recusa de face |
 | F17 | **Leitura de reconhecimentos** — Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification). | Automática | `—` | receptor push de eventos (/notification)<br>parser de registros do recordFinder |
