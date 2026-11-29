@@ -281,6 +281,37 @@ test('[F32] busca avançada no histórico', async () => {
   assert.equal(x.status, 200, 'exportação com filtros novos');
 });
 
+test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () => {
+  const i = (await anon('GET', '/api/identidade')).corpo;
+  assert.equal(i.corPrimaria, '#6cbd45', 'botões no verde da logo');
+  assert.equal(i.corDestaque, '#6cbd45', 'destaque = verde da logo');
+  const css = await (await fetch(B + '/identidade.css')).text();
+  assert.match(css, /--primaria: #6cbd45/);
+  assert.match(css, /--primaria-texto: #1d1d1f/, 'texto escuro legível no verde da logo');
+  assert.match(await (await fetch(B + '/tema.css')).text(), /\.btn-secundario \{[^}]*var\(--primaria\)/, 'botões secundários também verdes');
+  const tema = await (await fetch(B + '/tema.css')).text();
+  assert.match(tema, /--canvas: #0b0b0b/, 'escuro com o preto da logo');
+  assert.ok(!/#0066cc|#0071e3|#0a84ff/i.test(tema), 'sem o azul antigo');
+  for (const v of ['claro', 'escuro']) {
+    const r = await fetch(B + `/img/lima-logo-${v}.png`);
+    assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /image\/png/);
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.equal(buf.toString('ascii', 1, 4), 'PNG'); assert.ok(buf.length < 60_000, 'logo leve');
+  }
+  const js = await (await fetch(B + '/icones.js')).text();
+  assert.match(js, /lima-logo-claro\.png/); assert.match(js, /\.login-cartao/, 'logo nos cartões de login');
+  for (const pag of ['/admin', '/painel.html', '/licenciador']) assert.match(await (await fetch(B + pag)).text(), /data-logo-lima/, `${pag}: logo no cabeçalho`);
+  // Instalação antiga que nunca personalizou as cores (azul padrão) passa para a paleta nova; cor personalizada é mantida
+  const arq = join(DADOS, 'identidade.json');
+  writeFileSync(arq, JSON.stringify({ nomeEscola: 'Antiga', corPrimaria: '#0066cc', corDestaque: '#0071e3', loginCorFundo: '#f5f5f7' }));
+  let a = (await anon('GET', '/api/identidade')).corpo;
+  assert.equal(a.corPrimaria, '#6cbd45'); assert.equal(a.corDestaque, '#6cbd45'); assert.equal(a.loginCorFundo, '#f4f6f3'); assert.equal(a.nomeEscola, 'Antiga');
+  writeFileSync(arq, JSON.stringify({ corPrimaria: '#aa3300' }));
+  a = (await anon('GET', '/api/identidade')).corpo;
+  assert.equal(a.corPrimaria, '#aa3300', 'cor personalizada mantida');
+  rmSync(arq, { force: true });
+});
+
 test('[F23] [F24] identidade visual e tela de login', async () => {
   assert.equal((await adm('PUT', '/api/identidade', { corPrimaria: 'azul' })).status, 400);
   await adm('PUT', '/api/identidade', { nomeEscola: 'Escola Teste', corPrimaria: '#ffd60a', loginTitulo: 'Portal', loginMensagem: 'Bem-vindo', loginCorFundo: '#dbe7f5' });

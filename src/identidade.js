@@ -9,10 +9,12 @@ mkdirSync(DIR_MARCA, { recursive: true });
 const ARQUIVO = join(DIR_DADOS, 'identidade.json');
 
 const PADRAO = {
-  nomeEscola: 'Retirada Escolar', corPrimaria: '#0066cc', corDestaque: '#0071e3', logo: null,
+  nomeEscola: 'Retirada Escolar', corPrimaria: '#6cbd45', corDestaque: '#6cbd45', logo: null,
   // Tela de login
-  loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f5f5f7',
+  loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f4f6f3',
 };
+// Padrões antigos (azul Apple): quem nunca personalizou passa para a paleta Lima e Lima.
+const PADRAO_ANTIGO = { corPrimaria: '#0066cc', corDestaque: '#0071e3', loginCorFundo: '#f5f5f7' };
 const HEX = /^#[0-9a-f]{6}$/i;
 
 // Toda imagem enviada tem limite de 100 KB (logos e fundo do login também).
@@ -24,7 +26,12 @@ const TIPOS_FUNDO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'we
 
 export function obterIdentidade() {
   const salvo = lerJsonSeguro(ARQUIVO);
-  return { ...PADRAO, ...(config.identidade || {}), ...salvo };
+  const base = { ...(config.identidade || {}) };
+  for (const [k, v] of Object.entries(PADRAO_ANTIGO)) {
+    if (String(salvo[k] || '').toLowerCase() === v) delete salvo[k];
+    if (String(base[k] || '').toLowerCase() === v) delete base[k];
+  }
+  return { ...PADRAO, ...base, ...salvo };
 }
 
 const erro = (msg) => Object.assign(new Error(msg), { status: 400 });

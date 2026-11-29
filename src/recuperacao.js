@@ -66,7 +66,7 @@ async function enviarEmailRedefinicao(u, token) {
   const { nomeEscola, corPrimaria } = obterIdentidade();
   const link = `${urlBase()}/redefinir-senha?token=${encodeURIComponent(token)}`;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const cor = /^#[0-9a-f]{6}$/i.test(corPrimaria || '') ? corPrimaria : '#0066cc';
+  const cor = /^#[0-9a-f]{6}$/i.test(corPrimaria || '') ? corPrimaria : '#6cbd45';
   await enviarEmail({
     para: u.email,
     assunto: `Redefinição de senha · ${nomeEscola}`,

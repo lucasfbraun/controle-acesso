@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **48 funcionalidades**, 44 testes.
+Total: **49 funcionalidades**, 45 testes.
 
 ## Acesso
 
@@ -51,7 +51,7 @@ Total: **48 funcionalidades**, 44 testes.
 | F19 | **Confirmar entrega** — Entregue, observação e desfazer, registrando quem confirmou. | Painel da TV | `painel.entregar` | fila de retirada, entrega, observação e desfazer |
 | F20 | **Atualização em tempo real** — Fila e status dos leitores enviados por SSE com reconexão automática. | Painel da TV | `painel.ver` | atualização em tempo real (SSE) |
 | F38 | **Som, relógio e tempo de espera** — Aviso sonoro a cada chegada, relógio e contador de espera com cores. | Painel da TV | `painel.ver` | — |
-| F47 | **Aviso de aluno já retirado hoje** — Aluno pode ter vários responsáveis. Se já foi entregue hoje e outro responsável (ou o mesmo) passa no leitor, o card fica em cor de alerta com "já foi retirado(a) hoje por X às HH:MM"; com vários alunos, só os já retirados ficam marcados. Vale só para o dia; desfazer a entrega remove o aviso. | Painel de retirada | `painel` | aluno com vários responsáveis: painel avisa que já foi retirado hoje<br>retirado só vale para hoje |
+| F47 | **Aviso de aluno já retirado hoje** — Aluno pode ter vários responsáveis. Se já foi entregue hoje e outro responsável (ou o mesmo) passa no leitor, o card fica invertido na paleta Lima e Lima (preto/claro com faixa verde) com "já foi retirado(a) hoje por X às HH:MM"; com vários alunos, só os já retirados ficam marcados. Vale só para o dia; desfazer a entrega remove o aviso. | Painel de retirada | `painel` | aluno com vários responsáveis: painel avisa que já foi retirado hoje<br>retirado só vale para hoje |
 
 ## Relatórios
 
@@ -68,6 +68,7 @@ Total: **48 funcionalidades**, 44 testes.
 | F23 | **Identidade visual** — Nome da escola, logo e cores com contraste automático. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F24 | **Tela de login personalizada** — Logo, título, mensagem, cor e imagem de fundo do login. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F44 | **Modo escuro** — Automático (segue o sistema), claro ou escuro; lembrado por navegador; sem piscar ao abrir; logos ganham placa clara no escuro. | Botão de tema no cabeçalho (painel, admin e licenciador) | `—` | modo escuro: script de tema no <head> e paleta escura no CSS |
+| F49 | **Paleta e logo Lima e Lima** — Verde da logo (#6cbd45) em todos os botões (texto escuro) e destaques, links em verde mais fechado, neutros esverdeados e preto da logo no escuro; mantém fonte, raios e estilo Apple. Logo Lima e Lima nos cabeçalhos e logins (versões para claro e escuro); cores azuis padrão antigas migram sozinhas. | Painel, admin, licenciador e telas de login | `—` | paleta e logo Lima e Lima no painel, admin e licenciador |
 
 ## Backup
 

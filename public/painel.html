@@ -6,7 +6,7 @@
 <title>Fila de retirada</title>
 <link rel="stylesheet" href="/tema.css">
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
-<meta name="theme-color" content="#f5f5f7">
+<meta name="theme-color" content="#f4f6f3">
 <script src="/tema.js"></script>
 <script src="/icones.js"></script>
 <style>
@@ -15,6 +15,7 @@
 
   header { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s-lg); padding: var(--s-sm) var(--s-xl); border-bottom: 1px solid var(--vidro-borda); flex-wrap: wrap; }
   header .marca img { height: 48px; }
+  header .logo-lima img { height: 52px; }
   header .marca .nome-escola { font-size: 22px; }
   .titulo { display: flex; align-items: center; gap: var(--s-sm); padding-left: var(--s-lg); border-left: 1px solid var(--hairline); }
   .titulo h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
@@ -47,7 +48,7 @@
   .tempo { display: flex; align-items: center; gap: var(--s-md); font-size: 15px; color: var(--ink-muted); padding-right: 40px; }
   .tempo b { color: var(--ink); font-weight: 600; }
   .espera { display: inline-flex; align-items: center; gap: 6px; }
-  .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); font-weight: 600; }
+  .espera.medio { color: var(--ink); font-weight: 600; } .espera.longo { color: var(--erro); font-weight: 600; }
 
   .rotulo { font-size: 14px; font-weight: 600; color: var(--ink-muted); }
   .rotulo .qtd { color: var(--ink-subtle); font-weight: 400; }
@@ -68,21 +69,31 @@
   .criancas.lista.muitos { max-height: 284px; overflow-y: auto; scrollbar-width: thin; } /* 9+ alunos: rola dentro do card */
   .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
   /* Aluno já retirado hoje por outro responsável (ou pelo mesmo): card em outra cor + aviso */
-  .item.ja-retirado { border: 2px solid var(--alerta); background: linear-gradient(var(--selo-alerta-fundo), var(--selo-alerta-fundo)), var(--surface-1); }
-  .item.parcial { border: 2px solid var(--alerta); }
+  /* Aluno já retirado hoje — paleta Lima e Lima (preto/grafite + verde da logo):
+     todos retirados = card invertido (preto no claro, claro no escuro) com faixa verde; parcial = borda grafite e faixa preta */
+  .item.ja-retirado { border: 2px solid var(--primaria); color-scheme: dark;
+    --canvas: #0b0b0b; --surface-1: #161816; --surface-2: #252824; --surface-3: #1d201c; --hairline: #333731; --hairline-soft: #222521;
+    --ink: #f5f5f7; --ink-muted: #a1a1a6; --ink-subtle: #8e8e93; --campo-borda: #464b44; --campo-borda-hover: #60665d;
+    --link: color-mix(in srgb, var(--primaria) 88%, #ffffff); background: var(--surface-1); color: var(--ink); }
+  :root[data-tema="escuro"] .item.ja-retirado { color-scheme: light;
+    --canvas: #f4f6f3; --surface-1: #ffffff; --surface-2: #e8ece6; --surface-3: #f9faf8; --hairline: #dde2da; --hairline-soft: #eef1ec;
+    --ink: #1d1d1f; --ink-muted: #6e6e73; --ink-subtle: #86868b; --campo-borda: #cfd5cb; --campo-borda-hover: #b3bbad;
+    --link: color-mix(in srgb, var(--primaria) 62%, #000000); }
+  .item.parcial { border: 2px solid var(--ink); }
   .alunos { display: contents; }
-  .aviso-retirado { display: flex; align-items: flex-start; gap: var(--s-xs); color: var(--alerta); background: var(--selo-alerta-fundo); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); font-size: 16px; font-weight: 600; line-height: 1.3; }
-  .item.ja-retirado .aviso-retirado { font-size: 18px; background: var(--surface-1); }
+  .aviso-retirado { display: flex; align-items: flex-start; gap: var(--s-xs); color: var(--primaria); background: #0b0b0b; border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); font-size: 16px; font-weight: 600; line-height: 1.3; }
+  :root[data-tema="escuro"] .aviso-retirado { background: #252824; }
+  .aviso-retirado small { display: block; font-weight: 400; font-size: 14px; color: #d2d6cf; margin-top: 2px; }
+  .item.ja-retirado .aviso-retirado { font-size: 18px; background: var(--primaria); color: var(--primaria-texto); }
+  .item.ja-retirado .aviso-retirado small { color: var(--primaria-texto); opacity: 0.85; }
   .aviso-retirado .ico { flex: none; margin-top: 2px; }
-  .aviso-retirado small { display: block; font-weight: 400; font-size: 14px; color: var(--ink-muted); margin-top: 2px; }
-  .crianca.retirado { outline: 2px dashed var(--alerta); outline-offset: -2px; }
+  .crianca.retirado { outline: 2px dashed var(--ink-subtle); outline-offset: -2px; }
   .crianca.retirado .foto { filter: grayscale(1); opacity: 0.55; }
-  .crianca.retirado .nome { text-decoration: line-through; text-decoration-color: var(--alerta); color: var(--ink-muted); }
-  .selo-retirado { align-self: flex-start; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; background: var(--alerta); color: #fff; border-radius: var(--r-pill); padding: 2px 10px; font-size: 12px; font-weight: 700; line-height: 1.35; }
+  .crianca.retirado .nome { text-decoration: line-through; text-decoration-color: var(--ink-subtle); color: var(--ink-muted); }
+  .selo-retirado { align-self: flex-start; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; background: var(--ink); color: var(--surface-1); border-radius: var(--r-pill); padding: 2px 10px; font-size: 12px; font-weight: 700; line-height: 1.35; }
   .criancas.lista .selo-retirado { font-size: 11px; padding: 1px 8px; }
   .criancas.lista .selo-retirado .hora { display: none; }
-  :root[data-tema="escuro"] .selo-retirado { color: #1d1d1f; }
-  .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--alerta); font-size: 15px; background: var(--selo-alerta-fundo); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
+  .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--ink); font-size: 15px; background: var(--surface-2); border-left: 4px solid var(--primaria); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
 
   .acoes { display: flex; gap: var(--s-sm); margin-top: auto; }
   .acoes .campo { flex: 1; min-width: 0; min-height: 52px; font-size: 16px; }
@@ -131,6 +142,7 @@
 </head>
 <body>
 <header class="vidro">
+  <div data-logo-lima></div>
   <div class="marca" data-marca></div>
   <div class="titulo"><h1>Fila de retirada</h1><span id="contador">0</span></div>
   <div class="direita">

@@ -150,6 +150,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Teste F48 (desligado sem destino, validação, só licenciador, envio, próximo em 7 dias, falha registrada) — 44/44
 - [ ] Em campo: conferir a chegada do primeiro e-mail semanal com a conta Brevo real
 
+### Entregue em 29/11 (rodada 23)
+- [x] **Nova paleta Lima e Lima** mantendo fonte, raios, pílulas e vidro do design Apple: todos os botões no verde da logo `#6cbd45` (primários com texto escuro, 7:1; secundários em verde suave com borda verde; excluir/revogar seguem vermelhos), links em verde mais fechado no claro, neutros esverdeados, foco verde; escuro com o preto da logo `#0b0b0b`. Padrões da identidade visual atualizados; instalações com o azul padrão antigo migram sozinhas (cores personalizadas são mantidas)
+- [x] **Logo Lima e Lima** no cabeçalho do painel, do admin e do licenciador e no topo de todos os cartões de login (inclusive troca de senha e "Esqueceu a senha?"); versões para claro (texto grafite) e escuro (texto branco) geradas por `npm run logo:gerar` (Node puro)
+- [x] **Fila de retirada na paleta Lima e Lima**: "já retirado" sem laranja — todos retirados = card invertido (preto no claro, claro no escuro) com borda e faixa no verde da logo; parcial = borda grafite e faixa preta com texto verde; selo "Retirado" grafite; espera de 5–9 min em negrito (vermelho só a partir de 10 min); "Nenhum aluno vinculado" em cinza com filete verde
+- [x] Teste F49 — 45/45; capturas do login, painel (1600 px e celular), admin e licenciador nos dois temas
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -264,6 +270,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (23) | Paleta e logo Lima e Lima no painel, admin, licenciador e logins (F49); instalador regenerado. |
 | 29/11/2026 (22) | E-mail semanal que mantém a chave SMTP do Brevo ativa (F48); destino embutido no instalador; instalador regenerado. |
 | 29/11/2026 (21) | Aviso de aluno já retirado hoje (card em cor de alerta, parcial/total, ao vivo); F47; instalador regenerado. |
 | 29/11/2026 (20) | Admin sem "Próximo vencimento"/datas de licença; documentação revisada; instalador regenerado. |

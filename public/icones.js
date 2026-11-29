@@ -41,6 +41,7 @@ window.exigirTrocaSenha = (eu) => new Promise((resolver) => {
     <button class="btn btn-primario">Salvar e continuar</button>
   </form>`;
   document.body.appendChild(tela);
+  window.aplicarLogoLima?.(tela);
   const logo = document.querySelector('[data-login-logo]:not(#troca-obrigatoria [data-login-logo])');
   if (logo) tela.querySelector('[data-login-logo]').innerHTML = logo.innerHTML;
   const f = tela.querySelector('form');
@@ -78,3 +79,14 @@ window.aplicarMarca = (ident, sufixoTitulo) => {
   const css = document.getElementById('css-identidade');
   if (css) css.href = '/identidade.css?v=' + Date.now();
 };
+
+// Logo Lima e Lima: preenche [data-logo-lima] e o topo de cada cartão de login.
+window.logoLimaHtml = () => '<img class="ll-claro" src="/img/lima-logo-claro.png" alt="Lima e Lima · Instalação e Manutenção"><img class="ll-escuro" src="/img/lima-logo-escuro.png" alt="Lima e Lima · Instalação e Manutenção">';
+window.aplicarLogoLima = (raiz = document) => {
+  raiz.querySelectorAll('[data-logo-lima]').forEach((el) => { if (!el.firstChild) { el.classList.add('logo-lima'); el.innerHTML = logoLimaHtml(); } });
+  raiz.querySelectorAll('.login-cartao').forEach((f) => {
+    if (f.querySelector(':scope > .logo-lima')) return;
+    const d = document.createElement('div'); d.className = 'logo-lima'; d.innerHTML = logoLimaHtml(); f.prepend(d);
+  });
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => aplicarLogoLima()); else aplicarLogoLima();

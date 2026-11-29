@@ -6,7 +6,7 @@
 <title>Administração</title>
 <link rel="stylesheet" href="/tema.css">
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
-<meta name="theme-color" content="#f5f5f7">
+<meta name="theme-color" content="#f4f6f3">
 <script src="/tema.js"></script>
 <script src="/icones.js"></script>
 <style>
@@ -22,6 +22,7 @@
   nav { order: 3; width: 100%; }
   #status { margin-left: auto; }
   .topo .marca img { height: 34px; }
+  .topo .logo-lima img { height: 40px; }
   .topo .marca .nome-escola { font-size: 19px; }
   /* Controle segmentado: o indicador branco desliza até a aba ativa */
   nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: var(--segmento); padding: 3px; border-radius: var(--r-md); }
@@ -148,6 +149,7 @@
 <div id="app" hidden>
   <header class="vidro">
     <div class="topo">
+      <div data-logo-lima></div>
       <div class="marca" data-marca></div>
       <nav id="abas">
         <span class="indicador" aria-hidden="true"></span>
@@ -179,7 +181,7 @@
   let eu = null; // usuário logado { nome, login, perfil, permissoes }
   const pode = (perm) => !!eu && String(perm).split('|').some((p) => eu.permissoes.includes(p));
   let dados = { turmas: [], alunos: [], responsaveis: [], funcionarios: [], dispositivos: [] };
-  let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#0066cc', corDestaque: '#0071e3', logo: null };
+  let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#6cbd45', corDestaque: '#6cbd45', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
   const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
@@ -779,7 +781,7 @@
                 <li><b>Formato recomendado:</b> SVG ou PNG com fundo transparente</li>
                 <li><b>Proporção:</b> horizontal, cerca de 4:1 (ex.: 800 × 200 px). Logos quadradas também funcionam</li>
                 <li><b>Tamanho mínimo:</b> 400 × 100 px, para ficar nítida na TV</li>
-                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f5f5f7)</li>
+                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f4f6f3)</li>
                 <li>Exibida com 48 px de altura no painel e 36 px no admin</li>
               </ul>
             </div>
@@ -890,7 +892,7 @@
       $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
     };
     $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
-    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#0066cc'); syncCor('corDestaque', '#0071e3'); syncCor('loginCorFundo', '#f5f5f7'); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#6cbd45'); syncCor('corDestaque', '#6cbd45'); syncCor('loginCorFundo', '#f4f6f3'); };
     f.onsubmit = async (e) => {
       e.preventDefault(); $('#ident-erro').textContent = '';
       try {

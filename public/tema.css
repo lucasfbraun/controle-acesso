@@ -3,20 +3,23 @@
  * fundo cinza-claro, cartões brancos com borda fina e raio de 18 px, sem sombras,
  * tipografia do sistema (SF Pro / Segoe UI) com tracking negativo, um único azul de ação,
  * botões em pílula, barras de vidro fosco e movimento curto e suave.
+ * Paleta Lima e Lima: verde da logo (#6cbd45) em todos os botões e destaques (texto escuro por cima, contraste 7:1),
+ * links em verde mais fechado no claro (legível sobre fundo claro), neutros levemente esverdeados e,
+ * no escuro, o preto da logo (#0b0b0b).
  * As cores de marca (--primaria, --destaque) vêm de /identidade.css (configuráveis no admin).
  */
 :root {
   /* Superfícies */
-  --canvas: #f5f5f7;          /* fundo das páginas (parchment) */
+  --canvas: #f4f6f3;          /* fundo das páginas */
   --surface-1: #ffffff;       /* cartões, tabelas, janelas */
-  --surface-2: #ececf0;       /* preenchimentos discretos (abas, selos, miniaturas) */
-  --surface-3: #fafafc;       /* botões neutros (pearl) e linha em destaque */
-  --hairline: #e0e0e0;
-  --hairline-soft: #f0f0f0;
-  --vidro: rgba(245, 245, 247, 0.8);
+  --surface-2: #e8ece6;       /* preenchimentos discretos (abas, selos, miniaturas) */
+  --surface-3: #f9faf8;       /* botões neutros (pearl) e linha em destaque */
+  --hairline: #dde2da;
+  --hairline-soft: #eef1ec;
+  --vidro: rgba(244, 246, 243, 0.8);
   --vidro-borda: rgba(0, 0, 0, 0.08);
-  --campo-borda: #d2d2d7;
-  --campo-borda-hover: #b8b8bd;
+  --campo-borda: #cfd5cb;
+  --campo-borda-hover: #b3bbad;
   --segmento: rgba(118, 118, 128, 0.12);
   --login-cartao: rgba(255, 255, 255, 0.86);
   --toast: rgba(29, 29, 31, 0.92);
@@ -38,22 +41,22 @@
   --sucesso-forte: #30d158;
   --alerta: #a05a00;
   --erro: #d70015;
-  --foco: #0071e3;
+  --foco: #4e9a2e;
   --selo-ok-fundo: #e3f5e8;
   --selo-alerta-fundo: #fdf0dc;
   --selo-erro-fundo: #fde8ea;
   --btn-sec-tinta: #333336;
-  --btn-sec-hover: #f2f2f5;
-  --btn-sec-hover-borda: #d2d2d7;
+  --btn-sec-hover: #eff3ed;
+  --btn-sec-hover-borda: #cfd5cb;
   --perigo-hover: #fff2f3;
   --perigo-hover-borda: #f5c2c7;
 
   /* Marca (sobrescritas por /identidade.css) */
-  --primaria: #0066cc;
-  --primaria-texto: #ffffff;
-  --destaque: #0071e3;
-  --destaque-texto: #ffffff;
-  --link: var(--primaria);       /* texto em cor de marca (links, botões terciários) */
+  --primaria: #6cbd45;
+  --primaria-texto: #1d1d1f;
+  --destaque: #6cbd45;
+  --destaque-texto: #0b0b0b;
+  --link: color-mix(in srgb, var(--primaria) 62%, #000000); /* texto em cor de marca (links, botões terciários): mais fechado para ler no claro */
 
   /* Tipografia — fonte do sistema (SF Pro no Mac, Segoe UI no Windows); sem CDN para funcionar offline */
   --fonte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", sans-serif;
@@ -79,18 +82,18 @@
 /* ---------------- Modo escuro (definido por /tema.js em <html data-tema="escuro">) ---------------- */
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  --canvas: #111113;
-  --surface-1: #1c1c1e;
-  --surface-2: #2c2c2e;
-  --surface-3: #242426;
-  --hairline: #38383a;
-  --hairline-soft: #2a2a2c;
-  --vidro: rgba(28, 28, 30, 0.72);
+  --canvas: #0b0b0b;
+  --surface-1: #161816;
+  --surface-2: #252824;
+  --surface-3: #1d201c;
+  --hairline: #333731;
+  --hairline-soft: #222521;
+  --vidro: rgba(14, 15, 14, 0.74);
   --vidro-borda: rgba(255, 255, 255, 0.08);
-  --campo-borda: #48484a;
-  --campo-borda-hover: #636366;
+  --campo-borda: #464b44;
+  --campo-borda-hover: #60665d;
   --segmento: rgba(118, 118, 128, 0.24);
-  --login-cartao: rgba(28, 28, 30, 0.86);
+  --login-cartao: rgba(22, 24, 22, 0.88);
   --login-fundo: var(--canvas);  /* a cor clara do login (identidade) não é usada no escuro */
   --toast: rgba(58, 58, 60, 0.94);
   --veu: rgba(0, 0, 0, 0.55);
@@ -108,16 +111,16 @@
   --sucesso-forte: #30d158;
   --alerta: #ff9f0a;
   --erro: #ff453a;
-  --foco: #0a84ff;
+  --foco: #6cbd45;
   --selo-ok-fundo: rgba(48, 209, 88, 0.16);
   --selo-alerta-fundo: rgba(255, 159, 10, 0.16);
   --selo-erro-fundo: rgba(255, 69, 58, 0.16);
   --btn-sec-tinta: #f5f5f7;
-  --btn-sec-hover: #2c2c2e;
-  --btn-sec-hover-borda: #48484a;
+  --btn-sec-hover: #252824;
+  --btn-sec-hover-borda: #464b44;
   --perigo-hover: rgba(255, 69, 58, 0.12);
   --perigo-hover-borda: rgba(255, 69, 58, 0.45);
-  --link: color-mix(in srgb, var(--primaria) 62%, #ffffff); /* cor de marca clareada para ler sobre fundo escuro */
+  --link: color-mix(in srgb, var(--primaria) 88%, #ffffff); /* cor de marca clareada para ler sobre fundo escuro */
 }
 /* Troca suave de tema (só durante a troca, para não pesar o resto da navegação) */
 .trocando-tema, .trocando-tema *, .trocando-tema *::before, .trocando-tema *::after {
@@ -125,6 +128,14 @@
 }
 /* Logos pensadas para fundo claro ficam legíveis no escuro sobre uma placa clara discreta */
 [data-tema="escuro"] .marca img, [data-tema="escuro"] .login-logo img { background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 4px 8px; }
+/* Logo Lima e Lima: versão com texto grafite no claro e texto branco no escuro */
+.logo-lima { display: flex; align-items: center; flex: none; }
+.logo-lima img { height: 44px; width: auto; display: block; }
+.logo-lima .ll-escuro, [data-tema="escuro"] .logo-lima .ll-claro { display: none; }
+[data-tema="escuro"] .logo-lima .ll-escuro { display: block; }
+.logo-lima + .marca { padding-left: var(--s-md); border-left: 1px solid var(--hairline); }
+.login-cartao .logo-lima { justify-content: center; margin-bottom: calc(var(--s-xs) * -1); }
+.login-cartao .logo-lima img { height: 96px; }
 .btn-tema { color: var(--ink-muted); }
 .btn-tema:hover:not(:disabled) { color: var(--ink); }
 
@@ -176,8 +187,8 @@ a:hover { text-decoration: underline; }
 .btn:focus-visible, .campo:focus-visible, nav button:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 .btn-primario { background: var(--primaria); color: var(--primaria-texto); }
 .btn-primario:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-secundario { background: var(--surface-3); color: var(--btn-sec-tinta); border-color: var(--hairline); border-radius: var(--r-md); }
-.btn-secundario:hover:not(:disabled) { background: var(--btn-sec-hover); border-color: var(--btn-sec-hover-borda); }
+.btn-secundario { background: color-mix(in srgb, var(--primaria) 12%, var(--surface-1)); color: var(--link); border-color: color-mix(in srgb, var(--primaria) 45%, transparent); border-radius: var(--r-md); }
+.btn-secundario:hover:not(:disabled) { background: color-mix(in srgb, var(--primaria) 22%, var(--surface-1)); border-color: var(--primaria); }
 .btn-terciario { background: transparent; color: var(--link); border-radius: var(--r-md); }
 .btn-terciario:hover:not(:disabled) { background: color-mix(in srgb, var(--primaria) 12%, transparent); }
 .btn-perigo { background: var(--surface-3); color: var(--erro); border-color: var(--hairline); border-radius: var(--r-md); }

@@ -28,7 +28,7 @@
     raiz.dataset.tema = escuro ? 'escuro' : 'claro';
     raiz.dataset.temaPref = pref;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = escuro ? '#1c1c1e' : '#f5f5f7';
+    if (meta) meta.content = escuro ? '#0b0b0b' : '#f4f6f3';
     atualizarBotoes(pref);
   }
   window.alternarTema = () => {
