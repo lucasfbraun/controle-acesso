@@ -1037,13 +1037,30 @@
   }
 
   function formAluno(a = {}) {
+    const vinc = (r) => !!a.id && r.alunos.includes(a.id);
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
       <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
       <label class="l">Turma<select class="campo" name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
-      <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>`,
-      async (f, ctx) => { const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor() };
-        a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c); toast('Aluno salvo'); },
+      <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
+      <div class="l">Responsáveis que podem retirar
+        ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
+        <div class="lista-alunos">${[...dados.responsaveis]
+          .sort((x, y) => (vinc(y) - vinc(x)) || x.nome.localeCompare(y.nome))
+          .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
+          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(),
+          responsaveis: [...f.querySelectorAll('[name=resps]:checked')].map((i) => Number(i.value)) };
+        a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c);
+        toast(c.responsaveis.length ? `Aluno salvo · ${c.responsaveis.length} responsável(is) pode(m) retirar` : 'Aluno salvo · nenhum responsável vinculado');
+      },
       (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
+        const busca = $('#busca-resps', f);
+        if (busca) {
+          busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+          busca.oninput = () => { const termos = busca.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            f.querySelectorAll('.lista-alunos label[data-txt]').forEach((l) => { l.hidden = !termos.every((t) => l.dataset.txt.includes(t)); }); };
+        }
         return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 95 * 1024 }) }; });
   }
 
@@ -1116,7 +1133,7 @@
           alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
         if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
-        toast('Responsável salvo. Enviando ao leitor.');
+        toast(c.alunos.length ? `Responsável salvo com ${c.alunos.length} aluno(s). Enviando ao leitor.` : 'Responsável salvo sem alunos vinculados. Enviando ao leitor.');
       },
       (f) => { if (r.id) botaoExcluir(f, 'Excluir responsável? Ele também será removido do leitor.', `/api/responsaveis/${r.id}`);
         ligarDispositivosForm(f);

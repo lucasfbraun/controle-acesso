@@ -671,3 +671,43 @@ test('[F45] gerador de tokens: só gera tokens, nada mais', async () => {
   assert.equal((await lic('DELETE', `/api/licenciador/geradores/${ids.licenciador}`)).status, 404, 'não exclui o licenciador por aqui');
   assert.ok((await lic('GET', '/api/licenciador/tokens')).corpo.some((x) => x.id === tk.corpo[0].id), 'tokens continuam no histórico');
 });
+
+test('[F46] vínculo aluno × responsável pelos dois lados e painel atualizado na hora', async () => {
+  const tur = (await adm('POST', '/api/turmas', { nome: 'Vínculo T1' })).corpo.id;
+  const al = (await adm('POST', '/api/alunos', { nome: 'Igor Vínculo', turma_id: tur, foto: FOTO })).corpo.id;
+  const rs = (await adm('POST', '/api/responsaveis', { nome: 'Resp Vínculo', foto: FOTO, alunos: [] })).corpo.id;
+  await adm('POST', `/api/simular/${rs}`);
+  const item = () => adm('GET', '/api/fila').then((r) => r.corpo.aguardando.find((x) => x.responsavel.id === rs));
+  assert.deepEqual((await item()).criancas, [], 'começa sem aluno');
+
+  // Painel aberto (stream SSE): editar o responsável avisa os painéis com a fila nova
+  const ctrl = new AbortController();
+  const stream = await fetch(B + '/api/painel/stream', { headers: { Cookie: adm.cookie() }, signal: ctrl.signal });
+  const leitor = stream.body.getReader();
+  let texto = '';
+  const esperarFilaCom = async (nome) => {
+    const fim = Date.now() + 4000;
+    while (Date.now() < fim) {
+      const { value } = await Promise.race([leitor.read(), new Promise((ok) => setTimeout(() => ok({}), 300))]);
+      if (value) texto += Buffer.from(value).toString();
+      const eventos = texto.split('\n\n').filter((e) => e.startsWith('event: fila'));
+      if (eventos.some((e) => e.includes(nome))) return true;
+    }
+    return false;
+  };
+  await adm('PUT', `/api/responsaveis/${rs}`, { nome: 'Resp Vínculo', alunos: [al] });
+  assert.ok(await esperarFilaCom('Igor Vínculo'), 'painel recebe a fila com o aluno vinculado');
+  assert.equal((await item()).criancas[0].nome, 'Igor Vínculo');
+
+  // Pelo lado do aluno
+  assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'Igor Vínculo', turma_id: tur, responsaveis: [999999] })).status, 400, 'responsável inexistente');
+  await adm('PUT', `/api/alunos/${al}`, { nome: 'Igor Vínculo', turma_id: tur, responsaveis: [] });
+  assert.deepEqual((await item()).criancas, [], 'desvinculado pelo aluno');
+  texto = '';
+  await adm('PUT', `/api/alunos/${al}`, { nome: 'Igor Renomeado', turma_id: tur, responsaveis: [rs] });
+  assert.ok(await esperarFilaCom('Igor Renomeado'), 'painel recebe a mudança feita no aluno');
+  assert.deepEqual((await adm('GET', '/api/responsaveis')).corpo.find((r) => r.id === rs).alunos, [al], 'vínculo visível no responsável');
+  assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'Igor Renomeado', turma_id: tur })).status, 200, 'sem a lista, vínculos ficam como estão');
+  assert.deepEqual((await adm('GET', '/api/responsaveis')).corpo.find((r) => r.id === rs).alunos, [al]);
+  ctrl.abort();
+});

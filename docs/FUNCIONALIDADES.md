@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **45 funcionalidades**, 40 testes.
+Total: **46 funcionalidades**, 41 testes.
 
 ## Acesso
 
@@ -29,6 +29,7 @@ Total: **45 funcionalidades**, 40 testes.
 | F12 | **Acesso por dispositivo** — Pessoa com acesso a todos os leitores ou só aos selecionados. | Cadastro da pessoa | `cadastros` | inativar e acesso por dispositivo |
 | F13 | **Limite de 100 KB por imagem** — O servidor recusa imagens acima de 100 KB; o admin comprime antes de enviar. | Fotos, logos, fundo | `cadastros / identidade` | alunos com foto e limite de 100 KB |
 | F34 | **Simular reconhecimento** — Coloca um responsável na fila sem passar pelo leitor, para testar o painel. | Responsáveis → Testar; npm run simular | `cadastros` | fila de retirada, entrega, observação e desfazer |
+| F46 | **Vínculo aluno × responsável** — Vínculo pelos dois lados; ao salvar responsável, aluno ou turma, os painéis abertos recebem a fila atualizada na hora. | Admin → Responsáveis (alunos que pode retirar) e Alunos (responsáveis que podem retirar) | `cadastros` | vínculo aluno × responsável pelos dois lados e painel atualizado na hora |
 
 ## Leitores
 

@@ -127,6 +127,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - licenciador cria, inativa (derruba a sessão), redefine senha e exclui; senha inicial trocada no 1º acesso; ocultos para a escola
   - validado: teste com varredura de todas as rotas + capturas da tela do gerador e da seção no licenciador
 
+### Entregue em 29/11 (rodada 19) — correção
+- [x] **Painel não mostrava o aluno vinculado depois**: ao salvar responsável, aluno ou turma, os painéis abertos agora recebem a fila atualizada na hora (antes só atualizavam no próximo reconhecimento ou recarregando)
+- [x] **Vínculo também pelo cadastro do aluno** ("Responsáveis que podem retirar", com pesquisa) — F46
+- [x] Confirmação ao salvar: quantos alunos ficaram vinculados ao responsável (ou "sem alunos vinculados")
+- [x] Validado: teste com stream do painel (SSE) recebendo a fila nova após editar responsável e aluno; captura do formulário
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -241,6 +247,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (19) | Correção: painel atualiza ao vincular aluno; vínculo também pelo cadastro do aluno; instalador regenerado. |
 | 29/11/2026 (18) | Geradores de tokens criados pelo licenciador (só geram tokens); instalador regenerado. |
 | 29/11/2026 (17) | Modo escuro (automático/claro/escuro) no painel, admin e licenciador; instalador regenerado. |
 | 29/11/2026 (16) | E-mail no cadastro de usuário, "Esqueceu a senha?" por e-mail e configurador SMTP (Brevo) no licenciador; instalador regenerado. |

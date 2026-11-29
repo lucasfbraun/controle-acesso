@@ -124,33 +124,52 @@ rota('PUT', '/api/turmas/:id', async (req, p) => {
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
   db.prepare('UPDATE turmas SET nome = ?, periodo = ? WHERE id = ?').run(nome, periodo || null, p.id);
+  transmitirFila(); // painéis abertos mostram a turma nova na hora
   return { ok: true };
 });
-rota('DELETE', '/api/turmas/:id', (req, p) => { db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); return { ok: true }; });
+rota('DELETE', '/api/turmas/:id', (req, p) => { db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); transmitirFila(); return { ok: true }; });
 
 // --- Alunos
 rota('GET', '/api/alunos', () => db.prepare(`SELECT a.*, t.nome AS turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
                                              WHERE a.ativo = 1 ORDER BY a.nome`).all());
+/** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
+function gravarResponsaveisDoAluno(alunoId, responsaveis) {
+  if (!Array.isArray(responsaveis)) return;
+  const ids = [...new Set(responsaveis.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
+  const validos = new Set(db.prepare("SELECT id FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover'").all().map((r) => r.id));
+  const invalidos = ids.filter((id) => !validos.has(id));
+  if (invalidos.length) throw Object.assign(new Error(`Responsável inexistente: ${invalidos.join(', ')}`), { status: 400 });
+  db.prepare('DELETE FROM responsavel_aluno WHERE aluno_id = ?').run(alunoId);
+  const ins = db.prepare('INSERT OR IGNORE INTO responsavel_aluno (responsavel_id, aluno_id) VALUES (?, ?)');
+  for (const id of ids) ins.run(id, alunoId);
+}
 rota('POST', '/api/alunos', async (req) => {
-  const { nome, turma_id, foto } = await lerJson(req);
+  const { nome, turma_id, foto, responsaveis } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
   const r = db.prepare('INSERT INTO alunos (nome, turma_id, foto) VALUES (?, ?, ?)').run(nome.trim(), turma_id || null, arq);
-  return { id: Number(r.lastInsertRowid) };
+  const id = Number(r.lastInsertRowid);
+  gravarResponsaveisDoAluno(id, responsaveis);
+  transmitirFila();
+  return { id };
 });
 rota('PUT', '/api/alunos/:id', async (req, p) => {
-  const { nome, turma_id, foto } = await lerJson(req);
+  const { nome, turma_id, foto, responsaveis } = await lerJson(req);
   const atual = db.prepare('SELECT foto FROM alunos WHERE id = ?').get(p.id);
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
+  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   let arq = atual.foto;
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
-  db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ? WHERE id = ?').run(nome, turma_id || null, arq, p.id);
+  db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ? WHERE id = ?').run(nome.trim(), turma_id || null, arq, p.id);
+  gravarResponsaveisDoAluno(Number(p.id), responsaveis);
+  transmitirFila(); // painéis abertos mostram foto, turma e vínculos novos na hora
   return { ok: true };
 });
 rota('DELETE', '/api/alunos/:id', (req, p) => {
   const a = db.prepare('SELECT foto FROM alunos WHERE id = ?').get(p.id);
   db.prepare('DELETE FROM alunos WHERE id = ?').run(p.id);
   apagarFoto(a?.foto);
+  transmitirFila();
   return { ok: true };
 });
 
@@ -205,7 +224,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm);
     const id = Number(r.lastInsertRowid);
-    if (tipo === 'responsavel') gravarVinculos(id, alunos);
+    if (tipo === 'responsavel') { gravarVinculos(id, alunos); transmitirFila(); }
     agendarSync(id);
     return { id };
   });
@@ -221,6 +240,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, sync_status = 'pendente' WHERE id = ?")
       .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, p.id);
     if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
+    if (tipo === 'responsavel') transmitirFila(); // painéis abertos mostram os alunos vinculados na hora
     agendarSync(Number(p.id));
     return { ok: true };
   });
@@ -230,6 +250,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     obter(p.id);
     const { ativo } = await lerJson(req);
     db.prepare("UPDATE responsaveis SET ativo = ?, sync_status = 'pendente' WHERE id = ?").run(ativo ? 1 : 0, p.id);
+    if (tipo === 'responsavel') transmitirFila();
     agendarSync(Number(p.id));
     return { ok: true };
   });
