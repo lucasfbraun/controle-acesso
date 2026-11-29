@@ -607,6 +607,42 @@ test('[F42] [F43] e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?"'
   } finally { srv.close(); }
 });
 
+test('[F48] e-mail semanal mantém a chave SMTP do Brevo ativa', async () => {
+  const { srv, porta, recebidos } = await smtpFalso();
+  try {
+    await lic('PUT', '/api/licenciador/smtp', { host: '127.0.0.1', porta, seguranca: 'nenhuma', usuario: 'login@smtp-brevo.com', senha: 'chave-certa', remetenteEmail: 'nao-responda@escola.com.br', manterAtivaPara: '' });
+    let c = (await lic('GET', '/api/licenciador/smtp')).corpo;
+    assert.equal(c.manterAtiva.ativo, false, 'sem destino: desligado');
+    assert.equal((await lic('POST', '/api/licenciador/smtp/manter-ativa')).status, 400, 'exige destino');
+    assert.equal((await lic('PUT', '/api/licenciador/smtp', { manterAtivaPara: 'invalido' })).status, 400);
+    c = (await lic('PUT', '/api/licenciador/smtp', { manterAtivaPara: 'Fornecedor@Teste.com' })).corpo;
+    assert.equal(c.manterAtivaPara, 'fornecedor@teste.com');
+    assert.equal(c.manterAtiva.ativo, true);
+    assert.equal(c.manterAtiva.ultimoOk, null, 'nunca enviado');
+    assert.ok(Date.parse(c.manterAtiva.proximo) <= Date.now() + 1000, 'nunca enviado: envio já devido');
+    assert.equal((await adm('POST', '/api/licenciador/smtp/manter-ativa')).status, 403, 'só o licenciador');
+
+    const antes = recebidos.length;
+    const r = await lic('POST', '/api/licenciador/smtp/manter-ativa');
+    assert.equal(r.status, 200);
+    assert.equal(recebidos.length, antes + 1);
+    assert.match(recebidos.at(-1).para, /fornecedor@teste.com/);
+    assert.match(textoMime(recebidos.at(-1).msg), /manter a chave SMTP|chave SMTP do Brevo/);
+    const m = r.corpo.manterAtiva;
+    assert.ok(m.ultimoOk, 'registra o envio');
+    const dias = (Date.parse(m.proximo) - Date.parse(m.ultimoOk)) / 86400_000;
+    assert.ok(Math.abs(dias - 7) < 0.01, 'próximo envio em 7 dias');
+
+    // Falha (chave errada): registra o erro e mantém o último sucesso
+    await lic('PUT', '/api/licenciador/smtp', { senha: 'chave-errada' });
+    assert.equal((await lic('POST', '/api/licenciador/smtp/manter-ativa')).status, 502);
+    const f = (await lic('GET', '/api/licenciador/smtp')).corpo.manterAtiva;
+    assert.match(f.ultimoErro, /chave SMTP/);
+    assert.equal(f.ultimoOk, m.ultimoOk);
+    await lic('PUT', '/api/licenciador/smtp', { senha: 'chave-certa', manterAtivaPara: '' });
+  } finally { srv.close(); }
+});
+
 test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async () => {
   const js = await (await fetch(B + '/tema.js')).text();
   assert.match(js, /data-alternar-tema/);

@@ -144,6 +144,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Aviso de aluno já retirado hoje** no painel: card em cor de alerta quando todos os alunos do responsável já foram entregues hoje (por outro responsável ou pelo mesmo), com quem retirou e o horário; botão "Ciente" (registra "Aluno(s) já retirado(s) anteriormente" se a observação estiver vazia). Retirada parcial: alunos já entregues riscados com selo "Retirado" e aviso "N alunos já foram retirados hoje". Atualiza ao vivo em cards já abertos; vale só para o dia; desfazer remove o aviso
 - [x] Testes F47 (vários responsáveis, parcial, total, mesmo responsável, desfazer, retirada de ontem não conta) — 43/43; capturas em 1920/1366/900 px nos dois temas
 
+### Entregue em 29/11 (rodada 22)
+- [x] **E-mail semanal que mantém a chave SMTP do Brevo ativa** (o Brevo apaga chaves sem uso por 90 dias): com SMTP configurado, envia 1 e-mail por semana ao destino definido em Licenciador → E-mail (SMTP) → "Manter a chave ativa" (verificação de hora em hora, nova tentativa em 6 h após falha). Tela com último envio, próximo, erro e botão "Enviar agora"
+- [x] Destino padrão fora do git (`config.json` → `email.manterAtivaPara`), embutido no instalador (`instalador.email`) e aplicado pelo `instalar.js`
+- [x] Teste F48 (desligado sem destino, validação, só licenciador, envio, próximo em 7 dias, falha registrada) — 44/44
+- [ ] Em campo: conferir a chegada do primeiro e-mail semanal com a conta Brevo real
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -258,6 +264,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (22) | E-mail semanal que mantém a chave SMTP do Brevo ativa (F48); destino embutido no instalador; instalador regenerado. |
 | 29/11/2026 (21) | Aviso de aluno já retirado hoje (card em cor de alerta, parcial/total, ao vivo); F47; instalador regenerado. |
 | 29/11/2026 (20) | Admin sem "Próximo vencimento"/datas de licença; documentação revisada; instalador regenerado. |
 | 29/11/2026 (19) | Correção: painel atualiza ao vincular aluno; vínculo também pelo cadastro do aluno; instalador regenerado. |

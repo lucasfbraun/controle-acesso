@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **47 funcionalidades**, 43 testes.
+Total: **48 funcionalidades**, 44 testes.
 
 ## Acesso
 
@@ -96,3 +96,9 @@ Total: **47 funcionalidades**, 43 testes.
 | F39 | **Início automático e supervisor** — Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows. | iniciar-servidor.bat, atalhos, serviço do Windows | `—` | supervisor: uma cópia por instalação e reinício automático |
 | F43 | **E-mail (SMTP / Brevo)** — Configuração SMTP com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL), chave cifrada e envio de teste. | /licenciador → E-mail (SMTP) | `licencas.gerar` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |
+
+## Licenciador
+
+| Código | Funcionalidade | Onde | Permissão | Testes |
+|---|---|---|---|---|
+| F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |

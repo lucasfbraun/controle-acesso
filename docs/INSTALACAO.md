@@ -161,5 +161,5 @@ Depois acesse `https://<ip-do-computador>:3443/admin`. Se o IP do servidor mudar
 2. **Dispositivos:** insira o token de licença e cadastre o leitor (IP, usuário e senha); use **Testar conexão**. Tokens podem ser gerados no `/licenciador` da própria máquina.
 3. **Cadastros** (turmas, alunos, responsáveis com foto e vínculos, funcionários, usuários) — ou importe um backup `.cabk` em `/licenciador` → Importar banco de dados.
 4. **Backup** automático (periodicidade e pasta, de preferência em disco externo) e **Identidade visual**.
-5. **E-mail (opcional):** `/licenciador` → E-mail (SMTP) com a conta Brevo, para o "Esqueceu a senha?". Fica no banco: configure em cada máquina (ou venha junto num backup importado).
+5. **E-mail (opcional):** `/licenciador` → E-mail (SMTP) com a conta Brevo, para o "Esqueceu a senha?". O e-mail semanal que mantém a chave SMTP ativa já vem preenchido quando embutido no instalador (confira em "Manter a chave ativa"). Fica no banco: configure em cada máquina (ou venha junto num backup importado).
 6. **Painel da TV:** `http://<ip-do-servidor>:3000/painel.html`, entre com um usuário e clique uma vez em "Ativar som" (fica lembrado no navegador). O botão de tema escolhe claro, escuro ou automático.

@@ -55,6 +55,7 @@ Aba **Diagnóstico** (permissão Diagnóstico; o licenciador tem acesso):
 - **Revogar licenças:** por token completo ou id, com motivo; o dispositivo para na hora, o token não pode ser reinserido e a revogação não é desfeita ao importar um backup antigo (botão Desfazer). Vale na instalação onde foi feita.
 - **Geradores de tokens:** acessos criados pelo licenciador que **só geram tokens** (veem apenas os que geraram). Não revogam, não importam backup, não configuram e-mail e não entram na escola. Ativar/inativar, nova senha e excluir.
 - **E-mail (SMTP):** configurado para o Brevo (`smtp-relay.brevo.com`, porta 587 STARTTLS, 465 SSL ou 2525). Usuário = "Login" de Brevo → SMTP & API; senha = **chave SMTP** (a chave de API não serve); remetente verificado no Brevo; botão **Enviar teste**. A chave fica cifrada.
+  - **Manter a chave ativa:** o Brevo apaga a chave SMTP sem uso por mais de 90 dias. Com o SMTP configurado e o campo "Manter a chave ativa: e-mail semanal para" preenchido, o sistema envia **1 e-mail por semana** para esse endereço (verifica de hora em hora; se falhar, tenta de novo em 6 h). A tela mostra o último envio, o próximo e o último erro, com o botão **Enviar agora**. Vazio = desligado. O endereço padrão de novas instalações vem de `config.json` → `email.manterAtivaPara` (e é embutido no instalador junto com o licenciador).
 - **Importar banco de dados** (backup `.cabk` com a senha).
 
 A chave de assinatura e o acesso do licenciador **não ficam no código**: ficam em `config.json` → `licenca` (fora do git).

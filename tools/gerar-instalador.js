@@ -105,7 +105,7 @@ try {
   if (cfgLocal.instalador?.licenca || cfgLocal.instalador?.backup) {
     writeFileSync(join(STAGE, 'embutido.json'), JSON.stringify(cfgLocal.instalador));
     arquivos.push(join(STAGE, 'embutido.json'));
-    console.log(`Embutido: ${cfgLocal.instalador.licenca ? 'licenciador "' + cfgLocal.instalador.licenca.licenciadorLogin + '"' : ''}${cfgLocal.instalador.backup ? ' + chaves de backup' : ''}`);
+    console.log(`Embutido: ${cfgLocal.instalador.licenca ? 'licenciador "' + cfgLocal.instalador.licenca.licenciadorLogin + '"' : ''}${cfgLocal.instalador.backup ? ' + chaves de backup' : ''}${cfgLocal.instalador.email?.manterAtivaPara ? ' + e-mail semanal SMTP (' + cfgLocal.instalador.email.manterAtivaPara + ')' : ''}`);
   } else {
     console.log('Sem licenciador embutido (as perguntas serão feitas na instalação). Para embutir: npm run instalador:configurar');
   }

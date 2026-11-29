@@ -9,6 +9,7 @@ import tls from 'node:tls';
 import { randomBytes } from 'node:crypto';
 import { getEstado, setEstado } from './db.js';
 import { cifrar, decifrar } from './cripto.js';
+import { config } from './config.js';
 
 export const PADRAO_SMTP = {
   host: 'smtp-relay.brevo.com', porta: 587, seguranca: 'starttls', usuario: '', senha: '',
@@ -18,8 +19,14 @@ const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 export const emailValido = (e) => EMAIL_RE.test(String(e || '')) && String(e).length <= 120;
 
+// Destino padrão do e-mail semanal que mantém a chave ativa: config.json → email.manterAtivaPara (fora do git).
+const destinoPadrao = () => String(config.email?.manterAtivaPara || '').trim();
+
 function lerConfig() {
-  try { return { ...PADRAO_SMTP, ...JSON.parse(getEstado('smtp', '{}')) }; } catch { return { ...PADRAO_SMTP }; }
+  let c;
+  try { c = { ...PADRAO_SMTP, ...JSON.parse(getEstado('smtp', '{}')) }; } catch { c = { ...PADRAO_SMTP }; }
+  if (c.manterAtivaPara === undefined) c.manterAtivaPara = destinoPadrao(); // nunca salvo: usa o padrão da instalação
+  return c;
 }
 
 export const smtpConfigurado = () => { const c = lerConfig(); return !!(c.host && c.usuario && c.senha && c.remetenteEmail); };
@@ -27,7 +34,7 @@ export const smtpConfigurado = () => { const c = lerConfig(); return !!(c.host &
 /** Configuração para a tela (sem a senha). */
 export function obterConfigSmtp() {
   const { senha, ...c } = lerConfig();
-  return { ...c, temSenha: !!senha, configurado: smtpConfigurado() };
+  return { ...c, temSenha: !!senha, configurado: smtpConfigurado(), manterAtiva: estadoManterAtiva() };
 }
 
 export function salvarConfigSmtp(d = {}) {
@@ -41,7 +48,9 @@ export function salvarConfigSmtp(d = {}) {
     remetenteEmail: String(d.remetenteEmail ?? atual.remetenteEmail).trim(),
     remetenteNome: String(d.remetenteNome ?? atual.remetenteNome).trim().slice(0, 80),
     urlSistema: String(d.urlSistema ?? atual.urlSistema).trim().replace(/\/+$/, ''),
+    manterAtivaPara: String(d.manterAtivaPara ?? atual.manterAtivaPara ?? '').trim().toLowerCase(),
   };
+  if (c.manterAtivaPara && !emailValido(c.manterAtivaPara)) throw erro('E-mail para manter a chave ativa inválido');
   if (!/^[a-z0-9.-]{3,253}$/i.test(c.host)) throw erro('Servidor SMTP inválido');
   if (!Number.isInteger(c.porta) || c.porta < 1 || c.porta > 65535) throw erro('Porta inválida');
   if (!['starttls', 'ssl', 'nenhuma'].includes(c.seguranca)) throw erro('Segurança inválida');
@@ -187,4 +196,63 @@ export async function enviarEmail({ para, assunto, texto, html }, cfgTeste = nul
     setTimeout(() => s.socket.destroy(), 200);
   }
   return { ok: true };
+}
+
+// ---------------- Manter a chave SMTP ativa ----------------
+// O Brevo apaga a chave SMTP que fica mais de 90 dias sem uso. Com o SMTP configurado e um destino
+// definido, o sistema envia 1 e-mail por semana para esse destino. Falha: tenta de novo em 6 horas.
+export const MANTER_ATIVA_DIAS = 7;
+const REPETIR_FALHA_MS = 6 * 3600_000;
+const DIA_MS = 86400_000;
+
+export function estadoManterAtiva() {
+  let e = {};
+  try { e = JSON.parse(getEstado('smtp_manter_ativa', '{}')); } catch {}
+  const c = lerConfig();
+  const ativo = smtpConfigurado() && emailValido(c.manterAtivaPara);
+  const proximo = ativo ? proximoEnvio(e) : null;
+  return { ativo, para: c.manterAtivaPara || '', ultimoOk: e.ultimoOk || null, ultimaTentativa: e.ultimaTentativa || null,
+    ultimoErro: e.ultimoErro || null, proximo: proximo ? new Date(proximo).toISOString() : null };
+}
+
+/** Momento (ms) do próximo envio: 7 dias após o último sucesso; após falha, 6 h depois da tentativa; nunca enviado = já. */
+export function proximoEnvio(e = {}, agora = Date.now()) {
+  const ok = e.ultimoOk ? Date.parse(e.ultimoOk) : 0;
+  const tent = e.ultimaTentativa ? Date.parse(e.ultimaTentativa) : 0;
+  let quando = ok ? ok + MANTER_ATIVA_DIAS * DIA_MS : agora;
+  if (e.ultimoErro && tent > ok) quando = Math.max(quando, tent + REPETIR_FALHA_MS);
+  return quando;
+}
+
+/** Envia o e-mail semanal agora (forcar) ou só se estiver na hora. */
+export async function enviarManterAtiva({ forcar = false } = {}) {
+  const c = lerConfig();
+  if (!smtpConfigurado()) throw erro('SMTP não configurado', 503);
+  if (!emailValido(c.manterAtivaPara)) throw erro('Informe o e-mail que recebe o envio semanal');
+  let e = {};
+  try { e = JSON.parse(getEstado('smtp_manter_ativa', '{}')); } catch {}
+  if (!forcar && proximoEnvio(e) > Date.now()) return { enviado: false };
+  const agora = new Date().toISOString();
+  const data = new Date().toLocaleString('pt-BR');
+  try {
+    await enviarEmail({ para: c.manterAtivaPara, assunto: 'Chave SMTP ativa · Retirada Escolar',
+      texto: `E-mail automático semanal (${data}) para manter a chave SMTP do Brevo em uso — o Brevo apaga chaves sem uso por mais de 90 dias. Nenhuma ação é necessária.`,
+      html: `<p style="font-family:-apple-system,Segoe UI,Arial,sans-serif">E-mail automático semanal (${data}) para manter a <b>chave SMTP do Brevo em uso</b> — o Brevo apaga chaves sem uso por mais de 90 dias.<br>Nenhuma ação é necessária.</p>` });
+    setEstado('smtp_manter_ativa', JSON.stringify({ ultimoOk: agora, ultimaTentativa: agora, ultimoErro: null }));
+    return { enviado: true };
+  } catch (err) {
+    setEstado('smtp_manter_ativa', JSON.stringify({ ...e, ultimaTentativa: agora, ultimoErro: err.message }));
+    throw err;
+  }
+}
+
+/** Verifica a cada hora (e logo após iniciar) se o e-mail semanal está na hora. */
+export function iniciarManterAtiva() {
+  const verificar = () => {
+    if (!estadoManterAtiva().ativo) return;
+    enviarManterAtiva().then((r) => { if (r.enviado) console.log('[smtp] E-mail semanal enviado para manter a chave ativa.'); })
+      .catch((e) => console.warn('[smtp] Falha no e-mail semanal (nova tentativa em 6 h):', e.message));
+  };
+  setTimeout(verificar, 60_000).unref?.();
+  setInterval(verificar, 3600_000).unref?.();
 }

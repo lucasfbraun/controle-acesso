@@ -50,6 +50,9 @@
   form.smtp .dica { font-weight: 400; color: var(--ink-muted); font-size: 12px; }
   .estado-smtp { display: inline-flex; margin-left: var(--s-xs); vertical-align: middle; }
   .passos { margin: 0 0 var(--s-md); padding-left: 20px; font-size: 14px; color: var(--ink-muted); line-height: 1.6; }
+  .manter-ativa { display: flex; gap: var(--s-sm); align-items: center; flex-wrap: wrap; margin-top: var(--s-md); font-size: 14px; color: var(--ink-muted); }
+  .manter-ativa b { color: var(--ink); font-weight: 600; }
+  .manter-ativa .btn { min-height: 34px; padding: 6px 12px; font-size: 14px; }
   .teste-smtp { display: flex; gap: var(--s-sm); align-items: end; margin-top: var(--s-lg); padding-top: var(--s-md); border-top: 1px solid var(--hairline-soft); flex-wrap: wrap; }
   .teste-smtp label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; flex: 1; min-width: 220px; }
   @media (max-width: 760px) { form.gerar, form.revogar, form.smtp { grid-template-columns: 1fr; } form.smtp .largo { grid-column: auto; } }
@@ -137,8 +140,10 @@
         <label class="largo">E-mail do remetente <span class="dica">verificado no Brevo</span><input class="campo" type="email" name="remetenteEmail" required placeholder="nao-responda@escola.com.br"></label>
         <label>Nome do remetente<input class="campo" name="remetenteNome" maxlength="80" placeholder="Retirada Escolar"></label>
         <label class="largo">Endereço do sistema <span class="dica">usado nos links dos e-mails; vazio = IP desta máquina</span><input class="campo" name="urlSistema" placeholder="http://192.168.1.10:3000"></label>
+        <label class="largo">Manter a chave ativa: e-mail semanal para <span class="dica">o Brevo apaga chaves sem uso por 90 dias; vazio = desligado</span><input class="campo" type="email" name="manterAtivaPara" placeholder="voce@email.com"></label>
         <div class="acoes-form" style="grid-column:auto"><span class="erro-txt" id="smtp-erro"></span><button class="btn btn-primario">Salvar</button></div>
       </form>
+      <div class="manter-ativa" id="smtp-manter"></div>
       <div class="teste-smtp">
         <label>Enviar e-mail de teste para<input class="campo" type="email" id="smtp-teste-para" placeholder="seu@email.com"></label>
         <button class="btn btn-secundario" id="smtp-testar" type="button">Enviar teste</button>
@@ -269,11 +274,26 @@
   async function carregarSmtp() {
     const c = await api('GET', '/api/licenciador/smtp');
     const f = $('#form-smtp');
-    for (const k of ['host', 'porta', 'seguranca', 'usuario', 'remetenteEmail', 'remetenteNome', 'urlSistema']) f[k].value = c[k] ?? '';
+    for (const k of ['host', 'porta', 'seguranca', 'usuario', 'remetenteEmail', 'remetenteNome', 'urlSistema', 'manterAtivaPara']) f[k].value = c[k] ?? '';
     f.senha.value = '';
     f.senha.placeholder = c.temSenha ? '•••••••• (salva)' : 'cole a chave SMTP';
     $('#smtp-senha-dica').textContent = c.temSenha ? 'em branco = manter' : '';
     $('#smtp-estado').innerHTML = c.configurado ? '<span class="selo selo-ok">Configurado</span>' : '<span class="selo">Não configurado</span>';
+    mostrarManterAtiva(c.manterAtiva);
+  }
+  const dataHora = (s) => s ? new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  function mostrarManterAtiva(m) {
+    const el = $('#smtp-manter');
+    if (!m || !m.ativo) { el.innerHTML = '<span class="selo">Envio semanal desligado</span><span>Configure o SMTP e informe o e-mail acima para manter a chave ativa.</span>'; return; }
+    el.innerHTML = `<span class="selo ${m.ultimoErro && (!m.ultimoOk || m.ultimaTentativa > m.ultimoOk) ? 'selo-erro' : 'selo-ok'}">Envio semanal ativo</span>
+      <span>Para <b>${esc(m.para)}</b> · último envio: <b>${m.ultimoOk ? dataHora(m.ultimoOk) : 'nenhum'}</b> · próximo: <b>${Date.parse(m.proximo) <= Date.now() ? 'em até 1 hora' : dataHora(m.proximo)}</b></span>
+      ${m.ultimoErro && (!m.ultimoOk || m.ultimaTentativa > m.ultimoOk) ? `<span class="erro-txt" style="flex-basis:100%">Última tentativa falhou (${dataHora(m.ultimaTentativa)}): ${esc(m.ultimoErro)} — nova tentativa em até 6 h.</span>` : ''}
+      <button class="btn btn-secundario" type="button" id="smtp-manter-agora">Enviar agora</button>`;
+    $('#smtp-manter-agora').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Enviando…';
+      try { const c = await api('POST', '/api/licenciador/smtp/manter-ativa'); toast('E-mail semanal enviado'); mostrarManterAtiva(c.manterAtiva); }
+      catch (err) { toast(err.message); await carregarSmtp(); }
+    };
   }
   const PORTA_PADRAO = { starttls: 587, ssl: 465 };
   $('#form-smtp').seguranca.onchange = (e) => { const f = $('#form-smtp'); if (PORTA_PADRAO[e.target.value] && [587, 465, 2525].includes(Number(f.porta.value))) f.porta.value = PORTA_PADRAO[e.target.value]; };
@@ -281,7 +301,7 @@
     e.preventDefault(); const f = e.target; $('#smtp-erro').textContent = '';
     try {
       await api('PUT', '/api/licenciador/smtp', { host: f.host.value, porta: Number(f.porta.value), seguranca: f.seguranca.value, usuario: f.usuario.value,
-        senha: f.senha.value || undefined, remetenteEmail: f.remetenteEmail.value, remetenteNome: f.remetenteNome.value, urlSistema: f.urlSistema.value });
+        senha: f.senha.value || undefined, remetenteEmail: f.remetenteEmail.value, remetenteNome: f.remetenteNome.value, urlSistema: f.urlSistema.value, manterAtivaPara: f.manterAtivaPara.value });
       toast('Configuração de e-mail salva'); await carregarSmtp();
     } catch (err) { $('#smtp-erro').textContent = err.message; }
   };

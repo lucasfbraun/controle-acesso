@@ -16,7 +16,7 @@ import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from '.
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador } from './licencas.js';
-import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido } from './email.js';
+import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
   renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas } from './dispositivos.js';
@@ -32,6 +32,7 @@ aoMudarStatus(() => transmitir('leitor', statusLeitor()));
 iniciarTodos();
 iniciarAgendador();
 iniciarRetencao();
+iniciarManterAtiva();
 
 // ---------------- Utilidades HTTP ----------------
 function enviar(res, status, corpo, tipo = 'application/json; charset=utf-8') {
@@ -386,6 +387,8 @@ rota('POST', '/api/licenciador/smtp/testar', async (req) => {
     html: '<p style="font-family:-apple-system,Segoe UI,Arial,sans-serif">Este é um e-mail de teste enviado pelo licenciador.<br>Se você recebeu, o <b>SMTP está funcionando</b>.</p>' });
   return { ok: true };
 }, { perm: PERM_LICENCIADOR });
+
+rota('POST', '/api/licenciador/smtp/manter-ativa', async () => { await enviarManterAtiva({ forcar: true }); return obterConfigSmtp(); }, { perm: PERM_LICENCIADOR });
 
 // --- Esqueceu a senha? (rotas públicas)
 rota('GET', '/api/senha/disponivel', () => ({ disponivel: recuperacaoDisponivel() }), { publica: true });

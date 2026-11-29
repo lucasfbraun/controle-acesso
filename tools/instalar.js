@@ -46,6 +46,7 @@ if (existsSync(EMBUTIDO)) {
     const emb = JSON.parse(readFileSync(EMBUTIDO, 'utf8'));
     const c = ler();
     if (emb.licenca && !c.licenca?.segredo) { c.licenca = emb.licenca; console.log(` [ok] Licenciamento embutido aplicado (licenciador: ${emb.licenca.licenciadorLogin}).`); }
+    if (emb.email?.manterAtivaPara && !c.email?.manterAtivaPara) { c.email = { ...(c.email || {}), manterAtivaPara: emb.email.manterAtivaPara }; console.log(` [ok] E-mail semanal da chave SMTP: ${emb.email.manterAtivaPara}.`); }
     if (emb.backup && !c.backup?.chavePublica) { c.backup = { ...(c.backup || {}), ...emb.backup }; console.log(' [ok] Chaves de backup embutidas aplicadas.'); }
     writeFileSync(CONFIG, JSON.stringify(c, null, 2) + '\n');
   } catch (e) { console.log(' [aviso] Não foi possível aplicar o embutido: ' + e.message); }

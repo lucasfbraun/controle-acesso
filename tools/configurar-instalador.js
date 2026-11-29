@@ -45,6 +45,9 @@ if (senhaBackup) {
   });
   embutido.backup = { chavePublica: publicKey, chavePrivada: privateKey };
 }
+// E-mail semanal que mantém a chave SMTP ativa: mantém o já embutido ou usa o desta instalação (config.json → email)
+const manter = cfg.instalador?.email?.manterAtivaPara || cfg.email?.manterAtivaPara;
+if (manter) embutido.email = { manterAtivaPara: manter };
 cfg.instalador = embutido;
 writeFileSync(caminho, JSON.stringify(cfg, null, 2) + '\n');
 console.log(`Embutido no instalador (config.json → instalador): licenciador "${login}"${senhaBackup ? ' e chaves de backup' : ''}.`);

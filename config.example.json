@@ -24,6 +24,9 @@
     "licenciadorSenhaHash": ""
   },
   "sessaoDias": 30,
+  "email": {
+    "manterAtivaPara": ""
+  },
   "backup": {
     "chavePublica": "",
     "chavePrivada": ""
