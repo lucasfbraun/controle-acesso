@@ -16,6 +16,8 @@ import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from '.
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
   revogarToken, reativarToken, listarRevogados, ocultarDatas } from './licencas.js';
+import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido } from './email.js';
+import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
   renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas } from './dispositivos.js';
 
@@ -343,6 +345,24 @@ rota('GET', '/api/licenciador/backups', () => ({ pasta: obterConfigBackup().past
 // --- Licenciador (acesso oculto)
 rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req)), { perm: PERM_LICENCIADOR });
 rota('GET', '/api/licenciador/tokens', () => listarTokensGerados(), { perm: PERM_LICENCIADOR });
+// --- E-mail (SMTP / Brevo): configurado pelo licenciador
+rota('GET', '/api/licenciador/smtp', () => obterConfigSmtp(), { perm: PERM_LICENCIADOR });
+rota('PUT', '/api/licenciador/smtp', async (req) => salvarConfigSmtp(await lerJson(req)), { perm: PERM_LICENCIADOR });
+rota('POST', '/api/licenciador/smtp/testar', async (req) => {
+  const { para } = await lerJson(req);
+  if (!emailValido(para)) throw Object.assign(new Error('Informe um e-mail de destino válido'), { status: 400 });
+  await enviarEmail({ para, assunto: 'Teste de e-mail · Retirada Escolar',
+    texto: 'Este é um e-mail de teste enviado pelo licenciador. Se você recebeu, o SMTP está funcionando.',
+    html: '<p style="font-family:-apple-system,Segoe UI,Arial,sans-serif">Este é um e-mail de teste enviado pelo licenciador.<br>Se você recebeu, o <b>SMTP está funcionando</b>.</p>' });
+  return { ok: true };
+}, { perm: PERM_LICENCIADOR });
+
+// --- Esqueceu a senha? (rotas públicas)
+rota('GET', '/api/senha/disponivel', () => ({ disponivel: recuperacaoDisponivel() }), { publica: true });
+rota('POST', '/api/senha/esqueci', async (req) => solicitarRedefinicao((await lerJson(req)).identificador, req.socket.remoteAddress), { publica: true });
+rota('POST', '/api/senha/conferir', async (req) => conferirToken((await lerJson(req)).token), { publica: true });
+rota('POST', '/api/senha/redefinir', async (req) => { const { token, nova } = await lerJson(req); return redefinirSenha(token, nova); }, { publica: true });
+
 rota('GET', '/api/licenciador/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l), revogadas: listarRevogados() }), { perm: PERM_LICENCIADOR });
 rota('POST', '/api/licenciador/revogar', async (req) => {
   const r = revogarToken(await lerJson(req));
@@ -490,6 +510,7 @@ async function tratarRequisicao(req, res) {
     if (caminho === '/') { res.writeHead(302, { Location: '/painel.html' }); return res.end(); }
     if (caminho === '/admin') return servirArquivo(res, join(PUBLIC, 'admin.html'));
     if (caminho === '/licenciador') return servirArquivo(res, join(PUBLIC, 'licenciador.html'));
+    if (caminho === '/redefinir-senha') return servirArquivo(res, join(PUBLIC, 'redefinir-senha.html'));
     const alvo = normalize(join(PUBLIC, caminho));
     if (!alvo.startsWith(PUBLIC)) return enviar(res, 403, { erro: 'proibido' });
     return servirArquivo(res, alvo);

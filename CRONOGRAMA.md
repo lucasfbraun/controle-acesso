@@ -105,6 +105,14 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Admin da escola não vê vencimento nem datas das licenças (API também oculta); vê só ativa/inativa — o licenciador continua vendo tudo
 - [x] Regra fixa: após qualquer alteração, regenerar o instalador (CLAUDE.md)
 
+### Entregue em 29/11 (rodada 16)
+- [x] **E-mail opcional no cadastro de usuário** (validado, aparece na lista e na busca)
+- [x] **"Esqueceu a senha?"** nas telas de login do admin e do painel (F42): link por e-mail de uso único, válido por 30 min; resposta igual exista ou não o usuário; limite de 5 pedidos/15 min por IP; ao redefinir, todas as sessões caem; o link só aparece quando o SMTP está configurado
+- [x] **Configurador de SMTP no licenciador** (F43), com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL / 2525), login SMTP + chave SMTP (cifrada), remetente verificado, endereço do sistema para os links e **Enviar teste**
+  - cliente SMTP próprio (Node puro, sem dependências)
+  - validado: teste automático com servidor SMTP falso (envio, link, redefinição) e conexão real ao Brevo nas portas 587, 2525 e 465 até a autenticação
+- [ ] Configurar com a conta Brevo real (login, chave SMTP e remetente verificado) e enviar um teste
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -219,6 +227,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (16) | E-mail no cadastro de usuário, "Esqueceu a senha?" por e-mail e configurador SMTP (Brevo) no licenciador; instalador regenerado. |
 | 28/11/2026 (15) | Revogação de licenças no licenciador; escola não vê vencimento/datas das licenças; instalador regenerado. |
 | 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. Licenciador e backup embutidos (opcional). Som do painel lembrado. |
 | 28/11/2026 (13) | Identidade visual Apple com transições discretas em todas as telas; scripts .bat fecham sozinhos e o servidor roda sem janela. |

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Redefinir senha</title>
+<link rel="stylesheet" href="/tema.css">
+<link rel="stylesheet" href="/identidade.css" id="css-identidade">
+<script src="/icones.js"></script>
+<style>
+  .ok-txt { color: var(--sucesso); font-size: 15px; text-align: center; margin: 0; line-height: 1.45; }
+  .voltar { text-align: center; font-size: 14px; margin: 0; }
+  .voltar a { color: var(--primaria); text-decoration: none; }
+  .voltar a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="tela-login">
+  <!-- 1. Pedir o link -->
+  <form class="cartao login-cartao" id="form-pedir" hidden>
+    <div class="login-logo" data-login-logo></div>
+    <h1>Esqueceu a senha?</h1>
+    <p class="login-msg">Informe seu login ou e-mail. Enviaremos um link para criar uma nova senha.</p>
+    <label>Login ou e-mail<input class="campo" name="identificador" autocomplete="username" required maxlength="120"></label>
+    <div class="erro-txt" id="pedir-erro"></div>
+    <button class="btn btn-primario">Enviar link</button>
+    <p class="voltar"><a href="javascript:history.back()" data-voltar>Voltar para o login</a></p>
+  </form>
+
+  <!-- 2. Link enviado -->
+  <div class="cartao login-cartao" id="enviado" hidden>
+    <div class="login-logo" data-login-logo></div>
+    <h1>Verifique seu e-mail</h1>
+    <p class="ok-txt" id="enviado-msg"></p>
+    <p class="voltar"><a href="javascript:history.back()" data-voltar>Voltar para o login</a></p>
+  </div>
+
+  <!-- 3. Nova senha (a partir do link) -->
+  <form class="cartao login-cartao" id="form-nova" hidden>
+    <div class="login-logo" data-login-logo></div>
+    <h1>Nova senha</h1>
+    <p class="login-msg" id="nova-quem"></p>
+    <label>Nova senha<input class="campo" type="password" name="nova" autocomplete="new-password" minlength="6" required></label>
+    <label>Repita a nova senha<input class="campo" type="password" name="repetir" autocomplete="new-password" minlength="6" required></label>
+    <div class="erro-txt" id="nova-erro"></div>
+    <button class="btn btn-primario">Salvar nova senha</button>
+  </form>
+
+  <!-- 4. Mensagem final / indisponível / link inválido -->
+  <div class="cartao login-cartao" id="aviso" hidden>
+    <div class="login-logo" data-login-logo></div>
+    <h1 id="aviso-titulo"></h1>
+    <p class="login-msg" id="aviso-msg"></p>
+    <p class="voltar" id="aviso-acoes"></p>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const token = params.get('token');
+  const origem = params.get('de') === 'painel' ? '/painel.html' : '/admin';
+  if (token) history.replaceState(null, '', location.pathname); // o token não fica no histórico nem na barra
+  document.querySelectorAll('[data-voltar]').forEach((a) => { a.href = origem; });
+
+  fetch('/api/identidade').then((r) => r.json()).then((i) => aplicarMarca(i, 'Redefinir senha')).catch(() => {});
+
+  async function api(url, corpo) {
+    const r = await fetch(url, corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) } : {});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+    return j;
+  }
+  const mostrar = (id) => ['#form-pedir', '#enviado', '#form-nova', '#aviso'].forEach((s) => { $(s).hidden = s !== id; });
+  function aviso(titulo, msg, acoes) {
+    $('#aviso-titulo').textContent = titulo; $('#aviso-msg').textContent = msg; $('#aviso-acoes').innerHTML = acoes || '';
+    mostrar('#aviso');
+  }
+
+  async function iniciar() {
+    if (token) {
+      try {
+        const u = await api('/api/senha/conferir', { token });
+        $('#nova-quem').textContent = `Conta: ${u.nome} (${u.login})`;
+        mostrar('#form-nova');
+        setTimeout(() => $('#form-nova').nova.focus(), 50);
+      } catch (e) {
+        aviso('Link inválido', e.message, `<a href="/redefinir-senha">Pedir um novo link</a>`);
+      }
+      return;
+    }
+    const d = await api('/api/senha/disponivel').catch(() => ({ disponivel: false }));
+    if (!d.disponivel) return aviso('Recuperação indisponível', 'O envio de e-mails não está configurado. Peça ao administrador para redefinir sua senha em Usuários.', `<a href="${origem}">Voltar para o login</a>`);
+    mostrar('#form-pedir');
+    setTimeout(() => $('#form-pedir').identificador.focus(), 50);
+  }
+
+  $('#form-pedir').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#pedir-erro').textContent = '';
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      const r = await api('/api/senha/esqueci', { identificador: f.identificador.value });
+      $('#enviado-msg').textContent = r.mensagem; mostrar('#enviado');
+    } catch (err) { $('#pedir-erro').textContent = err.message; }
+    finally { btn.disabled = false; }
+  };
+
+  $('#form-nova').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#nova-erro').textContent = '';
+    if (f.nova.value !== f.repetir.value) return ($('#nova-erro').textContent = 'As senhas não conferem');
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      await api('/api/senha/redefinir', { token, nova: f.nova.value });
+      aviso('Senha alterada', 'Sua nova senha já vale. Entre novamente com ela.', `<a href="/admin">Ir para a administração</a> · <a href="/painel.html">Ir para o painel</a>`);
+    } catch (err) { $('#nova-erro').textContent = err.message; }
+    finally { btn.disabled = false; }
+  };
+
+  iniciar();
+})();
+</script>
+</body>
+</html>

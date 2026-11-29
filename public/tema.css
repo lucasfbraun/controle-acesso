@@ -167,6 +167,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primaria); width: 
 .login-cartao label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
 .login-cartao .btn-primario { min-height: 46px; font-size: 16px; margin-top: var(--s-xs); }
 .login-cartao .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
+.login-cartao .esqueci { margin: calc(var(--s-xs) * -1) 0 0; text-align: right; font-size: 13px; }
+.login-cartao .esqueci a { color: var(--primaria); text-decoration: none; }
+.login-cartao .esqueci a:hover { text-decoration: underline; }
 
 /* Marca (logo ou nome) */
 .marca { display: flex; align-items: center; gap: var(--s-sm); min-width: 0; }

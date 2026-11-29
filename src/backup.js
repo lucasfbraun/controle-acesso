@@ -226,7 +226,7 @@ export function abrirBackup(buf, senha) {
 
 // Não vêm do backup: sessões, o histórico de tokens do licenciador desta instalação e o controle de autoincremento.
 // (Licenciadores ocultos que vierem no backup são removidos por garantirLicenciador logo após a importação.)
-const NAO_RESTAURAR = new Set(['sessoes', 'sqlite_sequence', 'tokens_gerados']);
+const NAO_RESTAURAR = new Set(['sessoes', 'sqlite_sequence', 'tokens_gerados', 'senha_redefinicoes']);
 const UNIR = new Set(['licencas_revogadas']);
 
 /**

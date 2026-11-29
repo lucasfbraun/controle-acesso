@@ -122,6 +122,7 @@
     <p class="login-msg" data-login-msg></p>
     <label>Usuário<input class="campo" id="login-usuario" autocomplete="username" required></label>
     <label>Senha<input class="campo" type="password" id="login-senha" autocomplete="current-password" required></label>
+    <p class="esqueci" data-esqueci hidden><a href="/redefinir-senha?de=painel">Esqueceu a senha?</a></p>
     <div class="erro-txt" id="login-erro"></div>
     <button class="btn btn-primario">Entrar</button>
     <p class="t-caption" style="margin:0;text-align:center">Fila de retirada</p>
@@ -299,6 +300,7 @@
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, destravarSom, { capture: true });
   }
 
+  fetch('/api/senha/disponivel').then((r) => r.json()).then((d) => document.querySelectorAll('[data-esqueci]').forEach((el) => { el.hidden = !d.disponivel; })).catch(() => {});
   function mostrarLogin(msg = '') {
     fonte?.close(); fonte = null; eu = null;
     document.getElementById('tela-login').hidden = false;

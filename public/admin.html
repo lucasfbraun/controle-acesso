@@ -136,6 +136,7 @@
     <p class="login-msg" data-login-msg></p>
     <label>Usuário<input class="campo" id="login-usuario" autocomplete="username" autofocus></label>
     <label>Senha<input class="campo" type="password" id="senha" autocomplete="current-password"></label>
+    <p class="esqueci" data-esqueci hidden><a href="/redefinir-senha">Esqueceu a senha?</a></p>
     <div class="erro-txt" id="login-erro"></div>
     <button class="btn btn-primario">Entrar</button>
     <p class="t-caption" style="margin:0;text-align:center">Administração</p>
@@ -297,6 +298,8 @@
   }
 
   let timers = [];
+  // "Esqueceu a senha?" só aparece quando o envio de e-mail está configurado (licenciador → SMTP).
+  fetch('/api/senha/disponivel').then((r) => r.json()).then((d) => document.querySelectorAll('[data-esqueci]').forEach((el) => { el.hidden = !d.disponivel; })).catch(() => {});
   function mostrarLogin(msg = '') {
     timers.forEach(clearInterval); timers = [];
     eu = null; $('#app').hidden = true; $('#login').hidden = false; $('#login-erro').textContent = msg;
@@ -641,15 +644,15 @@
       dadosUsuarios = { usuarios, perfis };
       const nomePerm = (k) => permissoesDisp[k] || k;
       return `<div class="barra"><h2>Usuários</h2>
-          <input class="campo" type="search" data-busca="tab-usuarios" placeholder="Buscar nome, login ou perfil" value="${esc(filtros.usuarios || '')}">
+          <input class="campo" type="search" data-busca="tab-usuarios" placeholder="Buscar nome, login, e-mail ou perfil" value="${esc(filtros.usuarios || '')}">
           <button class="btn btn-primario" data-acao="novo-usuario">Novo usuário</button></div>
-        <table class="tabela" id="tab-usuarios"><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Situação</th><th class="esconde-m">Último acesso</th><th></th></tr>
-        ${usuarios.map((u) => `<tr data-txt="${esc([u.nome, u.login, u.perfil].join(' ').toLowerCase())}">
-          <td class="nome-linha">${esc(u.nome)}${u.id === eu.id ? ' <span class="selo">Você</span>' : ''}</td><td>${esc(u.login)}</td><td><span class="selo">${esc(u.perfil)}</span></td>
+        <table class="tabela" id="tab-usuarios"><tr><th>Nome</th><th>Login</th><th class="esconde-m">E-mail</th><th>Perfil</th><th>Situação</th><th class="esconde-m">Último acesso</th><th></th></tr>
+        ${usuarios.map((u) => `<tr data-txt="${esc([u.nome, u.login, u.email, u.perfil].join(' ').toLowerCase())}">
+          <td class="nome-linha">${esc(u.nome)}${u.id === eu.id ? ' <span class="selo">Você</span>' : ''}</td><td>${esc(u.login)}</td><td class="esconde-m sub">${esc(u.email || '—')}</td><td><span class="selo">${esc(u.perfil)}</span></td>
           <td>${u.ativo ? '<span class="selo selo-ok">Ativo</span>' : '<span class="selo selo-erro">Inativo</span>'}</td>
           <td class="esconde-m sub">${esc(u.ultimo_acesso || 'Nunca')}</td>
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-usuario" data-id="${u.id}">Editar</button></td></tr>`).join('')}
-        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum usuário encontrado.</td></tr>
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum usuário encontrado.</td></tr>
         </table>
 
         <div class="secao"><div class="barra"><h2>Perfis de acesso</h2><button class="btn btn-primario" data-acao="novo-perfil">Novo perfil</button></div>
@@ -1135,12 +1138,14 @@
     abrirDialogo(`<h3>${u.id ? 'Editar' : 'Novo'} usuário</h3>
       <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(u.nome || '')}"></label>
       <label class="l">Login<input class="campo" name="login" required value="${esc(u.login || '')}" autocomplete="off" placeholder="ex.: maria.silva"></label></div>
+      <label class="l">E-mail <span class="dica">opcional · usado para recuperar a senha ("Esqueceu a senha?")</span>
+        <input class="campo" type="email" name="email" maxlength="120" value="${esc(u.email || '')}" autocomplete="off" placeholder="ex.: maria@escola.com.br"></label>
       <div class="linha"><label class="l">Perfil de acesso<select class="campo" name="perfil_id" required><option value="">Selecione</option>
         ${dadosUsuarios.perfis.map((p) => `<option value="${p.id}" ${u.perfil_id === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
       <label class="l">${u.id ? 'Nova senha <span class="dica">deixe em branco para manter</span>' : 'Senha'}<input class="campo" type="password" name="senha" autocomplete="new-password" ${u.id ? '' : 'required'} minlength="6"></label></div>
       ${u.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}> Ativo <span class="dica">Usuário inativo não consegue entrar</span></label>` : ''}`,
       async (f) => {
-        const c = { nome: f.nome.value, login: f.login.value.trim(), perfil_id: Number(f.perfil_id.value), senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
+        const c = { nome: f.nome.value, login: f.login.value.trim(), email: f.email.value.trim(), perfil_id: Number(f.perfil_id.value), senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
         u.id ? await api('PUT', `/api/usuarios/${u.id}`, c) : await api('POST', '/api/usuarios', c);
         toast('Usuário salvo');
         if (u.id === eu.id) eu = await api('GET', '/api/eu');

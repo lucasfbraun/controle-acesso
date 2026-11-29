@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **41 funcionalidades**, 37 testes.
+Total: **43 funcionalidades**, 38 testes.
 
 ## Acesso
 
@@ -15,6 +15,7 @@ Total: **41 funcionalidades**, 37 testes.
 | F04 | **Usuários** — Cadastro, edição, desativação e exclusão de usuários; desativar derruba as sessões. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
 | F05 | **Perfis e permissões** — Perfis com permissões; proteção contra remover o último administrador; API bloqueia o que o perfil não pode. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
 | F06 | **Licenciador com acesso total** — Usuário oculto do fornecedor com todas as permissões da aplicação, inclusive rotas futuras. | /licenciador e Admin | `todas` | licenciador alcança todas as rotas e todos os dados<br>licenciador acessa fotos, logos, SSE e downloads<br>licenciador: troca de login revoga o antigo, backup não ressuscita e não sequestra usuário da escola |
+| F42 | **Esqueceu a senha?** — Link de uso único por e-mail, válido por 30 min; resposta igual para quem não existe; limite por IP; e-mail opcional no cadastro de usuário. | Telas de login (admin e painel) → /redefinir-senha | `—` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 
 ## Cadastros
 
@@ -89,4 +90,5 @@ Total: **41 funcionalidades**, 37 testes.
 | F31 | **Licenciador: geração de tokens** — Tokens com quantidade, vencimento e cliente; histórico dos gerados. | /licenciador | `licenciador` | licenças, tokens e dispositivos |
 | F35 | **Barra de status** — Leitores conectados, painéis abertos e pessoas pendentes de sincronização. | Topo do admin e do painel | `—` | barra de status |
 | F39 | **Início automático e supervisor** — Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows. | iniciar-servidor.bat, atalhos, serviço do Windows | `—` | supervisor: uma cópia por instalação e reinício automático |
+| F43 | **E-mail (SMTP / Brevo)** — Configuração SMTP com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL), chave cifrada e envio de teste. | /licenciador → E-mail (SMTP) | `licencas.gerar` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |

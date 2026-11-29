@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -512,4 +513,96 @@ test('[F06] licenciador acessa fotos, logos, SSE e downloads', async () => {
   const s = await fetch(B + '/api/painel/stream', { headers: { Cookie: lic.cookie() }, signal: ctrl.signal });
   assert.equal(s.status, 200); ctrl.abort();
   for (const tipo of ['retiradas', 'acessos']) assert.equal((await lic('GET', `/api/relatorio/${tipo}.xlsx`)).status, 200);
+});
+
+// Servidor SMTP falso (sem TLS) para testar o envio sem internet: guarda as mensagens recebidas.
+function smtpFalso() {
+  const recebidos = [];
+  const srv = net.createServer((s) => {
+    let buf = '', dados = false, msg = '', de = '', para = '', auth = '';
+    s.write('220 falso ESMTP\r\n');
+    s.on('data', (d) => {
+      buf += d.toString();
+      let i;
+      while ((i = buf.indexOf('\r\n')) >= 0) {
+        const l = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (dados) {
+          if (l === '.') { dados = false; recebidos.push({ de, para, auth, msg }); s.write('250 OK\r\n'); } else msg += l + '\n';
+          continue;
+        }
+        if (/^EHLO/i.test(l)) s.write('250-falso\r\n250 AUTH PLAIN LOGIN\r\n');
+        else if (/^AUTH PLAIN/i.test(l)) { auth = Buffer.from(l.split(' ')[2], 'base64').toString(); s.write(auth.endsWith('\0chave-certa') ? '235 OK\r\n' : '535 Authentication failed\r\n'); }
+        else if (/^MAIL FROM/i.test(l)) { de = l; s.write('250 OK\r\n'); }
+        else if (/^RCPT TO/i.test(l)) { para = l; s.write('250 OK\r\n'); }
+        else if (/^DATA/i.test(l)) { dados = true; msg = ''; s.write('354 go\r\n'); }
+        else if (/^QUIT/i.test(l)) { s.write('221 bye\r\n'); s.end(); }
+        else s.write('500 ?\r\n');
+      }
+    });
+    s.on('error', () => {});
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, porta: srv.address().port, recebidos })));
+}
+// Corpo legível de uma mensagem MIME com partes em base64.
+const textoMime = (msg) => msg.split(/\n--b_[0-9a-f]+/).map((parte) => {
+  const [cab, ...corpo] = parte.split('\n\n');
+  return /base64/i.test(cab) ? Buffer.from(corpo.join('').replace(/\s+/g, ''), 'base64').toString('utf8') : parte;
+}).join('\n');
+
+test('[F42] [F43] e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?"', async () => {
+  const { srv, porta, recebidos } = await smtpFalso();
+  try {
+    assert.equal((await anon('GET', '/api/senha/disponivel')).corpo.disponivel, false, 'sem SMTP: indisponível');
+    assert.equal((await anon('POST', '/api/senha/esqueci', { identificador: 'admin' })).status, 503);
+    assert.equal((await adm('GET', '/api/licenciador/smtp')).status, 403, 'escola não configura SMTP');
+    const padrao = (await lic('GET', '/api/licenciador/smtp')).corpo;
+    assert.equal(padrao.host, 'smtp-relay.brevo.com'); assert.equal(padrao.porta, 587); assert.equal(padrao.seguranca, 'starttls');
+    assert.equal((await lic('PUT', '/api/licenciador/smtp', { usuario: 'smtp-relay.brevo.com' })).status, 400, 'login não é o servidor');
+    const cfg = { host: '127.0.0.1', porta, seguranca: 'nenhuma', usuario: 'login@smtp-brevo.com', senha: 'chave-errada', remetenteEmail: 'nao-responda@escola.com.br', remetenteNome: 'Escola Teste', urlSistema: 'http://escola.local:3000' };
+    const salvo = (await lic('PUT', '/api/licenciador/smtp', cfg)).corpo;
+    assert.equal(salvo.temSenha, true); assert.ok(!('senha' in salvo), 'chave não volta para a tela');
+    const db = new DatabaseSync(join(DADOS, 'escola.db'));
+    assert.match(JSON.parse(db.prepare("SELECT valor FROM estado WHERE chave = 'smtp'").get().valor).senha, /^enc1:/, 'chave SMTP cifrada');
+    db.close();
+    const falha = await lic('POST', '/api/licenciador/smtp/testar', { para: 'eu@teste.com' });
+    assert.equal(falha.status, 502); assert.match(falha.corpo.erro, /chave SMTP incorretos/);
+    await lic('PUT', '/api/licenciador/smtp', { senha: 'chave-certa' });
+    assert.equal((await lic('POST', '/api/licenciador/smtp/testar', { para: 'eu@teste.com' })).status, 200, 'teste enviado');
+    assert.match(recebidos.at(-1).para, /eu@teste\.com/);
+    assert.match(Buffer.from(/Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(recebidos.at(-1).msg)[1], 'base64').toString(), /^Teste de e-mail/, 'assunto em UTF-8');
+
+    // E-mail no cadastro de usuário
+    const perfis = (await adm('GET', '/api/perfis')).corpo;
+    assert.equal((await adm('POST', '/api/usuarios', { nome: 'Maria', login: 'maria.esq', email: 'invalido', senha: 'senha123', perfil_id: perfis[0].id })).status, 400);
+    const u = (await adm('POST', '/api/usuarios', { nome: 'Maria Esquecida', login: 'maria.esq', email: 'Maria@Escola.com.br', senha: 'senha123', perfil_id: perfis[0].id })).corpo;
+    assert.equal((await adm('GET', '/api/usuarios')).corpo.find((x) => x.id === u.id).email, 'maria@escola.com.br');
+
+    // Esqueceu a senha
+    assert.equal((await anon('GET', '/api/senha/disponivel')).corpo.disponivel, true);
+    const antes = recebidos.length;
+    const r1 = await anon('POST', '/api/senha/esqueci', { identificador: 'ninguem@x.com' });
+    assert.equal(r1.status, 200, 'mesma resposta para quem não existe');
+    const r2 = await anon('POST', '/api/senha/esqueci', { identificador: 'MARIA@escola.com.br' });
+    assert.equal(r2.corpo.mensagem, r1.corpo.mensagem, 'não revela se o e-mail existe');
+    for (let i = 0; i < 40 && recebidos.length === antes; i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.equal(recebidos.length, antes + 1, 'só um e-mail (para a Maria)');
+    const corpo = textoMime(recebidos.at(-1).msg);
+    const link = /http:\/\/escola\.local:3000\/redefinir-senha\?token=([A-Za-z0-9_%-]+)/.exec(corpo);
+    assert.ok(link, 'link usa o endereço configurado');
+    const token = decodeURIComponent(link[1]);
+    const maria = cliente();
+    await maria('POST', '/api/login', { login: 'maria.esq', senha: 'senha123' });
+    assert.equal((await anon('POST', '/api/senha/conferir', { token: 'x' })).status, 400);
+    assert.equal((await anon('POST', '/api/senha/conferir', { token })).corpo.login, 'maria.esq');
+    assert.equal((await anon('POST', '/api/senha/redefinir', { token, nova: '123' })).status, 400, 'senha curta');
+    assert.equal((await anon('POST', '/api/senha/redefinir', { token, nova: 'nova-senha-1' })).status, 200);
+    assert.equal((await maria('GET', '/api/eu')).status, 401, 'sessões antigas encerradas');
+    assert.equal((await anon('POST', '/api/senha/redefinir', { token, nova: 'outra-senha-2' })).status, 400, 'link de uso único');
+    const nova = cliente();
+    assert.equal((await nova('POST', '/api/login', { login: 'maria.esq', senha: 'nova-senha-1' })).status, 200);
+    assert.equal((await nova('GET', '/api/eu')).corpo.trocarSenha, false, 'não exige trocar de novo');
+    assert.equal((await anon('GET', '/redefinir-senha')).status, 200, 'página pública');
+    for (let i = 0; i < 4; i++) await anon('POST', '/api/senha/esqueci', { identificador: 'x' });
+    assert.equal((await anon('POST', '/api/senha/esqueci', { identificador: 'x' })).status, 429, 'limite por IP');
+  } finally { srv.close(); }
 });

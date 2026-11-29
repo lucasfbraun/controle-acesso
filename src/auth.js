@@ -51,6 +51,9 @@ for (const [tabela, col] of [['usuarios', 'oculto'], ['perfis', 'oculto'], ['usu
   if (!db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
 }
 
+// Migração: e-mail do usuário (opcional; usado no "Esqueceu a senha?").
+if (!db.prepare('PRAGMA table_info(usuarios)').all().some((c) => c.name === 'email')) db.exec('ALTER TABLE usuarios ADD COLUMN email TEXT');
+
 // Migração: quem confirmou a entrega na fila.
 const colunasFila = db.prepare('PRAGMA table_info(fila_retirada)').all().map((c) => c.name);
 if (!colunasFila.includes('entregue_por')) db.exec('ALTER TABLE fila_retirada ADD COLUMN entregue_por INTEGER');
@@ -170,7 +173,7 @@ export const temPermissao = (u, perm) => !!u && (!perm || String(perm).split('|'
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 export function listarUsuarios() {
-  return db.prepare(`SELECT u.id, u.nome, u.login, u.ativo, u.perfil_id, p.nome AS perfil, u.criado_em, u.ultimo_acesso
+  return db.prepare(`SELECT u.id, u.nome, u.login, u.email, u.ativo, u.perfil_id, p.nome AS perfil, u.criado_em, u.ultimo_acesso
                        FROM usuarios u JOIN perfis p ON p.id = u.perfil_id WHERE u.oculto = 0 ORDER BY u.nome`).all();
 }
 
@@ -179,8 +182,12 @@ function contarAdminsAtivos(excetoUsuarioId = 0) {
                       WHERE u.ativo = 1 AND u.oculto = 0 AND u.id <> ? AND p.permissoes LIKE '%"usuarios"%'`).get(excetoUsuarioId).n;
 }
 
-export function salvarUsuario(id, { nome, login: lg, senha, perfil_id, ativo }) {
+const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
+
+export function salvarUsuario(id, { nome, login: lg, email, senha, perfil_id, ativo }) {
   if (!nome?.trim()) throw erro('Nome obrigatório');
+  const emailN = String(email ?? '').trim().toLowerCase() || null;
+  if (emailN && (!EMAIL_RE.test(emailN) || emailN.length > 120)) throw erro('E-mail inválido');
   if (!/^[a-z0-9._-]{3,40}$/i.test(lg || '')) throw erro('Login deve ter 3 a 40 caracteres (letras, números, ponto, hífen ou _)');
   const perfil = db.prepare('SELECT * FROM perfis WHERE id = ? AND oculto = 0').get(perfil_id);
   if (!perfil) throw erro('Selecione um perfil');
@@ -192,15 +199,15 @@ export function salvarUsuario(id, { nome, login: lg, senha, perfil_id, ativo }) 
     // Não permite remover o último usuário capaz de gerenciar usuários.
     const vaiGerenciar = ativoN && JSON.parse(perfil.permissoes).includes('usuarios');
     if (!vaiGerenciar && contarAdminsAtivos(id) === 0) throw erro('Este é o último usuário com permissão de gerenciar usuários');
-    db.prepare('UPDATE usuarios SET nome = ?, login = ?, perfil_id = ?, ativo = ? WHERE id = ?').run(nome.trim(), lg, perfil_id, ativoN, id);
+    db.prepare('UPDATE usuarios SET nome = ?, login = ?, email = ?, perfil_id = ?, ativo = ? WHERE id = ?').run(nome.trim(), lg, emailN, perfil_id, ativoN, id);
     // Senha definida por outra pessoa: o usuário precisa trocá-la no próximo acesso.
     if (senha) { validarSenhaNova(senha); db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?').run(hashSenha(senha), id); }
     if (!ativoN || senha) db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').run(id); // derruba sessões
     return { id: Number(id) };
   }
   validarSenhaNova(senha);
-  const r = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, ativo, trocar_senha) VALUES (?, ?, ?, ?, ?, 1)')
-    .run(nome.trim(), lg, hashSenha(senha), perfil_id, ativoN);
+  const r = db.prepare('INSERT INTO usuarios (nome, login, email, senha_hash, perfil_id, ativo, trocar_senha) VALUES (?, ?, ?, ?, ?, ?, 1)')
+    .run(nome.trim(), lg, emailN, hashSenha(senha), perfil_id, ativoN);
   return { id: Number(r.lastInsertRowid) };
 }
 

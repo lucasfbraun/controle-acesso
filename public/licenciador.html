@@ -43,7 +43,15 @@
   .selo-erro { background: #fde8e8; color: var(--erro); }
   .tabela .acoes { text-align: right; white-space: nowrap; }
   h3.sub-titulo { margin: var(--s-lg) 0 var(--s-xs); font-size: 17px; font-weight: 600; }
-  @media (max-width: 760px) { form.gerar, form.revogar { grid-template-columns: 1fr; } }
+  form.smtp { display: grid; grid-template-columns: 2fr 1fr 1.2fr; gap: var(--s-md); align-items: end; }
+  form.smtp label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+  form.smtp .largo { grid-column: span 2; }
+  form.smtp .dica { font-weight: 400; color: var(--ink-muted); font-size: 12px; }
+  .estado-smtp { display: inline-flex; margin-left: var(--s-xs); vertical-align: middle; }
+  .passos { margin: 0 0 var(--s-md); padding-left: 20px; font-size: 14px; color: var(--ink-muted); line-height: 1.6; }
+  .teste-smtp { display: flex; gap: var(--s-sm); align-items: end; margin-top: var(--s-lg); padding-top: var(--s-md); border-top: 1px solid var(--hairline-soft); flex-wrap: wrap; }
+  .teste-smtp label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; flex: 1; min-width: 220px; }
+  @media (max-width: 760px) { form.gerar, form.revogar, form.smtp { grid-template-columns: 1fr; } form.smtp .largo { grid-column: auto; } }
 </style>
 </head>
 <body>
@@ -93,6 +101,35 @@
       <table class="tabela" id="lic-instalacao"></table>
       <h3 class="sub-titulo">Tokens revogados</h3>
       <table class="tabela" id="lic-revogadas"></table>
+    </section>
+
+    <section class="cartao">
+      <h2>E-mail (SMTP) <span class="estado-smtp" id="smtp-estado"></span></h2>
+      <p class="aviso" style="margin-top:-8px">Usado para o <b>"Esqueceu a senha?"</b> das telas de login. Configurado para o <b>Brevo</b>:</p>
+      <ol class="passos">
+        <li>No Brevo, abra <b>Configurações → SMTP &amp; API</b>, aba SMTP.</li>
+        <li>Copie o <b>Login</b> (ex.: <code>xxxx@smtp-brevo.com</code>) e gere uma <b>chave SMTP</b> — a chave de API não funciona no SMTP.</li>
+        <li>Em <b>Remetentes</b>, use um e-mail verificado (ou de domínio autenticado). Não use o login SMTP como remetente.</li>
+      </ol>
+      <form class="smtp" id="form-smtp">
+        <label>Servidor<input class="campo" name="host" required placeholder="smtp-relay.brevo.com"></label>
+        <label>Porta<input class="campo" name="porta" type="number" min="1" max="65535" required></label>
+        <label>Segurança<select class="campo" name="seguranca">
+          <option value="starttls">STARTTLS (porta 587 ou 2525)</option>
+          <option value="ssl">SSL/TLS (porta 465)</option>
+          <option value="nenhuma">Nenhuma (não recomendado)</option></select></label>
+        <label class="largo">Login SMTP <span class="dica">o "Login" de SMTP &amp; API, não o endereço do servidor</span><input class="campo" name="usuario" autocomplete="off" required></label>
+        <label>Chave SMTP <span class="dica" id="smtp-senha-dica"></span><input class="campo" type="password" name="senha" autocomplete="new-password"></label>
+        <label class="largo">E-mail do remetente <span class="dica">verificado no Brevo</span><input class="campo" type="email" name="remetenteEmail" required placeholder="nao-responda@escola.com.br"></label>
+        <label>Nome do remetente<input class="campo" name="remetenteNome" maxlength="80" placeholder="Retirada Escolar"></label>
+        <label class="largo">Endereço do sistema <span class="dica">usado nos links dos e-mails; vazio = IP desta máquina</span><input class="campo" name="urlSistema" placeholder="http://192.168.1.10:3000"></label>
+        <div class="acoes-form" style="grid-column:auto"><span class="erro-txt" id="smtp-erro"></span><button class="btn btn-primario">Salvar</button></div>
+      </form>
+      <div class="teste-smtp">
+        <label>Enviar e-mail de teste para<input class="campo" type="email" id="smtp-teste-para" placeholder="seu@email.com"></label>
+        <button class="btn btn-secundario" id="smtp-testar" type="button">Enviar teste</button>
+        <span class="erro-txt" id="smtp-teste-erro" style="flex-basis:100%"></span>
+      </div>
     </section>
 
     <section class="cartao">
@@ -173,6 +210,34 @@
       || vazioTd(6, 'Nenhum token revogado.'));
   }
 
+  // ---------- SMTP ----------
+  async function carregarSmtp() {
+    const c = await api('GET', '/api/licenciador/smtp');
+    const f = $('#form-smtp');
+    for (const k of ['host', 'porta', 'seguranca', 'usuario', 'remetenteEmail', 'remetenteNome', 'urlSistema']) f[k].value = c[k] ?? '';
+    f.senha.value = '';
+    f.senha.placeholder = c.temSenha ? '•••••••• (salva)' : 'cole a chave SMTP';
+    $('#smtp-senha-dica').textContent = c.temSenha ? 'em branco = manter' : '';
+    $('#smtp-estado').innerHTML = c.configurado ? '<span class="selo selo-ok">Configurado</span>' : '<span class="selo">Não configurado</span>';
+  }
+  const PORTA_PADRAO = { starttls: 587, ssl: 465 };
+  $('#form-smtp').seguranca.onchange = (e) => { const f = $('#form-smtp'); if (PORTA_PADRAO[e.target.value] && [587, 465, 2525].includes(Number(f.porta.value))) f.porta.value = PORTA_PADRAO[e.target.value]; };
+  $('#form-smtp').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#smtp-erro').textContent = '';
+    try {
+      await api('PUT', '/api/licenciador/smtp', { host: f.host.value, porta: Number(f.porta.value), seguranca: f.seguranca.value, usuario: f.usuario.value,
+        senha: f.senha.value || undefined, remetenteEmail: f.remetenteEmail.value, remetenteNome: f.remetenteNome.value, urlSistema: f.urlSistema.value });
+      toast('Configuração de e-mail salva'); await carregarSmtp();
+    } catch (err) { $('#smtp-erro').textContent = err.message; }
+  };
+  $('#smtp-testar').onclick = async (e) => {
+    const btn = e.currentTarget; $('#smtp-teste-erro').textContent = '';
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    try { await api('POST', '/api/licenciador/smtp/testar', { para: $('#smtp-teste-para').value.trim() }); toast('E-mail de teste enviado'); }
+    catch (err) { $('#smtp-teste-erro').textContent = err.message; }
+    finally { btn.disabled = false; btn.textContent = 'Enviar teste'; }
+  };
+
   async function revogar(dados, aviso) {
     if (!confirm(aviso)) return false;
     const r = await api('POST', '/api/licenciador/revogar', dados);
@@ -200,7 +265,7 @@
     const f = $('#form-gerar');
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
     f.vencimento.min = new Date().toLocaleDateString('sv-SE');
-    await Promise.all([historico(), licencas()]);
+    await Promise.all([historico(), licencas(), carregarSmtp()]);
     await carregarBackupsPasta();
   }
 
