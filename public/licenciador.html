@@ -87,7 +87,20 @@
       <p class="aviso">Cada token libera 1 dispositivo até o vencimento e só pode ser inserido uma vez. Envie ao cliente para inserir em Admin → Dispositivos → Inserir token.</p>
     </section>
 
-    <section class="cartao">
+    <section class="cartao" data-so-licenciador hidden>
+      <h2>Geradores de tokens</h2>
+      <p class="aviso" style="margin-top:-8px">Acessos que <b>só geram tokens</b> de dispositivo: não revogam, não importam backup, não configuram e-mail
+        e não entram na administração da escola. Cada um vê apenas os tokens que gerou. A senha inicial é trocada no primeiro acesso.</p>
+      <form class="smtp" id="form-gerador" style="margin-bottom:var(--s-lg)">
+        <label>Nome<input class="campo" name="nome" maxlength="80" required placeholder="Ex.: Revenda Sul"></label>
+        <label>Login<input class="campo" name="login" maxlength="60" required autocomplete="off" placeholder="ex.: revenda.sul"></label>
+        <label>Senha inicial <span class="dica">mín. 8</span><input class="campo" type="password" name="senha" minlength="8" required autocomplete="new-password"></label>
+        <div class="acoes-form"><span class="erro-txt" id="gerador-erro"></span><button class="btn btn-primario">Criar gerador</button></div>
+      </form>
+      <table class="tabela" id="geradores"></table>
+    </section>
+
+    <section class="cartao" data-so-licenciador hidden>
       <h2>Revogar licenças</h2>
       <p class="aviso" style="margin-top:-8px">Um token revogado deixa de valer <b>nesta instalação</b>: o dispositivo que o usa para de enviar reconhecimentos
         para a fila na hora, e o token não pode mais ser inserido. A revogação é mantida nos backups e não é desfeita ao importar um backup antigo.
@@ -104,7 +117,7 @@
       <table class="tabela" id="lic-revogadas"></table>
     </section>
 
-    <section class="cartao">
+    <section class="cartao" data-so-licenciador hidden>
       <h2>E-mail (SMTP) <span class="estado-smtp" id="smtp-estado"></span></h2>
       <p class="aviso" style="margin-top:-8px">Usado para o <b>"Esqueceu a senha?"</b> das telas de login. Configurado para o <b>Brevo</b>:</p>
       <ol class="passos">
@@ -133,7 +146,7 @@
       </div>
     </section>
 
-    <section class="cartao">
+    <section class="cartao" data-so-licenciador hidden>
       <h2>Importar banco de dados</h2>
       <p class="aviso" style="margin-top:-8px">Restaura um backup (.cabk) desta ou de outra instalação. <b>Todos os dados atuais serão substituídos</b>
         (cadastros, fotos, histórico, usuários, dispositivos e licenças). Antes de importar, um backup de segurança do estado atual é gerado automaticamente.</p>
@@ -185,15 +198,56 @@
   }
 
   const vazioTd = (n, msg) => `<tr><td colspan="${n}" style="text-align:center;color:var(--ink-muted);padding:24px">${msg}</td></tr>`;
+  let principal = false; // licenciador principal (acesso total) × gerador de tokens (só gera)
   async function historico() {
     const lista = await api('GET', '/api/licenciador/tokens');
-    $('#historico').innerHTML = `<tr><th>Token</th><th>Cliente</th><th>Vencimento</th><th>Gerado em</th><th></th></tr>`
+    $('#historico').innerHTML = `<tr><th>Token</th><th>Cliente</th><th>Vencimento</th>${principal ? '<th>Gerado por</th>' : ''}<th>Gerado em</th><th></th></tr>`
       + (lista.map((t) => `<tr><td><code>${esc(t.id)}</code>${t.utilizado_aqui ? ' <span class="selo">inserido nesta instalação</span>' : ''}${t.revogado ? ' <span class="selo selo-erro">revogado</span>' : ''}</td>
-          <td>${esc(t.cliente || '—')}</td><td>${fmtD(t.vencimento)}</td><td class="sub">${esc(t.gerado_em)}</td>
+          <td>${esc(t.cliente || '—')}</td><td>${fmtD(t.vencimento)}</td>${principal ? `<td class="sub">${esc(t.gerado_por_nome || 'Licenciador')}</td>` : ''}<td class="sub">${esc(t.gerado_em)}</td>
           <td class="acoes"><button class="btn btn-secundario" data-copiar="${esc(t.token)}">Copiar</button>
-            ${t.revogado ? '' : `<button class="btn btn-perigo" data-revogar="${esc(t.id)}">Revogar</button>`}</td></tr>`).join('')
-      || vazioTd(5, 'Nenhum token gerado ainda.'));
+            ${principal && !t.revogado ? `<button class="btn btn-perigo" data-revogar="${esc(t.id)}">Revogar</button>` : ''}</td></tr>`).join('')
+      || vazioTd(principal ? 6 : 5, 'Nenhum token gerado ainda.'));
   }
+
+  // ---------- Geradores de tokens ----------
+  async function geradores() {
+    const lista = await api('GET', '/api/licenciador/geradores');
+    $('#geradores').innerHTML = `<tr><th>Nome</th><th>Login</th><th>Situação</th><th>Tokens gerados</th><th>Último acesso</th><th></th></tr>`
+      + (lista.map((g) => `<tr><td><b style="font-weight:600">${esc(g.nome)}</b></td><td>${esc(g.login)}</td>
+          <td>${g.ativo ? '<span class="selo selo-ok">Ativo</span>' : '<span class="selo selo-erro">Inativo</span>'}</td>
+          <td>${g.tokens}</td><td class="sub">${esc(g.ultimo_acesso || 'Nunca')}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-ger-ativo="${g.id}" data-ativo="${g.ativo}">${g.ativo ? 'Inativar' : 'Ativar'}</button>
+            <button class="btn btn-secundario" data-ger-senha="${g.id}">Nova senha</button>
+            <button class="btn btn-perigo" data-ger-excluir="${g.id}" data-nome="${esc(g.nome)}">Excluir</button></td></tr>`).join('')
+      || vazioTd(6, 'Nenhum gerador de tokens cadastrado.'));
+    window._geradores = lista;
+  }
+  $('#form-gerador').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; $('#gerador-erro').textContent = '';
+    try { await api('POST', '/api/licenciador/geradores', { nome: f.nome.value, login: f.login.value, senha: f.senha.value }); f.reset(); toast('Gerador criado'); geradores(); }
+    catch (err) { $('#gerador-erro').textContent = err.message; }
+  };
+  document.addEventListener('click', async (e) => {
+    const g = (sel) => e.target.closest(sel);
+    const dados = (id) => (window._geradores || []).find((x) => x.id === Number(id));
+    try {
+      if (g('[data-ger-ativo]')) {
+        const b = g('[data-ger-ativo]'), x = dados(b.dataset.gerAtivo);
+        await api('PUT', `/api/licenciador/geradores/${x.id}`, { nome: x.nome, login: x.login, ativo: !x.ativo });
+        toast(x.ativo ? 'Gerador inativado (sessões encerradas)' : 'Gerador ativado'); geradores();
+      } else if (g('[data-ger-senha]')) {
+        const x = dados(g('[data-ger-senha]').dataset.gerSenha);
+        const senha = prompt(`Nova senha para ${x.nome} (mín. 8 caracteres). Ele troca no próximo acesso:`);
+        if (!senha) return;
+        await api('PUT', `/api/licenciador/geradores/${x.id}`, { nome: x.nome, login: x.login, ativo: !!x.ativo, senha });
+        toast('Senha redefinida');
+      } else if (g('[data-ger-excluir]')) {
+        const b = g('[data-ger-excluir]');
+        if (!confirm(`Excluir o gerador ${b.dataset.nome}? Os tokens que ele gerou continuam válidos.`)) return;
+        await api('DELETE', `/api/licenciador/geradores/${b.dataset.gerExcluir}`); toast('Gerador excluído'); geradores();
+      }
+    } catch (err) { toast(err.message); }
+  });
 
   const SIT = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>',
     vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
@@ -259,14 +313,18 @@
     if (r.status === 401) return mostrarLogin();
     let eu = await r.json();
     if (eu.trocarSenha) { $('#tela-login').hidden = true; await exigirTrocaSenha(eu); eu = await (await fetch('/api/eu')).json(); }
-    if (!eu.permissoes.includes('licencas.gerar')) return mostrarLogin('Este usuário não tem acesso ao licenciamento.');
+    principal = eu.permissoes.includes('licencas.gerar');
+    if (!principal && !eu.permissoes.includes('licencas.tokens')) return mostrarLogin('Este usuário não tem acesso ao licenciamento.');
     $('#tela-login').hidden = true; $('#app').hidden = false;
-    $('.topo .usuario').innerHTML = `${botaoTema()} <a class="btn btn-terciario" href="/admin">Administração</a> ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
+    document.querySelectorAll('[data-so-licenciador]').forEach((s) => { s.hidden = !principal; });
+    $('.topo h1').textContent = principal ? 'Licenciamento de dispositivos' : 'Geração de tokens';
+    $('.topo .usuario').innerHTML = `${botaoTema()} ${principal ? '<a class="btn btn-terciario" href="/admin">Administração</a>' : ''} ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
     $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); mostrarLogin(); };
     const f = $('#form-gerar');
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
     f.vencimento.min = new Date().toLocaleDateString('sv-SE');
-    await Promise.all([historico(), licencas(), carregarSmtp()]);
+    if (!principal) { await historico(); $('#historico').closest('section').querySelector('h2').textContent = 'Tokens gerados por você'; return; }
+    await Promise.all([historico(), licencas(), carregarSmtp(), geradores()]);
     await carregarBackupsPasta();
   }
 

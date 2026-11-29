@@ -1357,6 +1357,8 @@
   async function iniciar() {
     eu = await api('GET', '/api/eu');
     if (eu.trocarSenha) { $('#login').hidden = true; await exigirTrocaSenha(eu); eu = await api('GET', '/api/eu'); }
+    // Gerador de tokens não tem acesso à escola: vai para a tela de geração de tokens.
+    if (eu.permissoes.length && eu.permissoes.every((p) => p === 'licencas.tokens')) return location.replace('/licenciador');
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
     const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];

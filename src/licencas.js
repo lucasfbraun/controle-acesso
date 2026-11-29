@@ -7,6 +7,7 @@
 // Gere com: npm run licenca:configurar -- <login> <senha>
 // A mesma chave precisa estar em todas as instalações para os tokens valerem entre elas.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { hashSenha } from './auth.js';
 import { db } from './db.js';
 import { config } from './config.js';
 import { PERMISSOES } from './auth.js';
@@ -23,8 +24,11 @@ const LICENCIADOR = config.licenca?.licenciadorSenhaHash ? {
   senhaHash: config.licenca.licenciadorSenhaHash,
 } : null;
 export const PERM_LICENCIADOR = 'licencas.gerar';
-// O licenciador tem acesso a tudo: todas as permissões da escola + geração de tokens.
-const PERMISSOES_LICENCIADOR = () => JSON.stringify([...Object.keys(PERMISSOES), PERM_LICENCIADOR]);
+// Gerador de tokens: usuário criado pelo licenciador que SÓ gera tokens (não revoga, não importa, não vê a escola).
+export const PERM_GERAR_TOKENS = 'licencas.tokens';
+const PERFIL_GERADOR = 'Gerador de tokens';
+// O licenciador tem acesso a tudo: todas as permissões da escola + licenciamento.
+const PERMISSOES_LICENCIADOR = () => JSON.stringify([...Object.keys(PERMISSOES), PERM_LICENCIADOR, PERM_GERAR_TOKENS]);
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS licencas (
@@ -51,6 +55,9 @@ db.exec(`
     gerado_em  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
 `);
+const colsTokens = db.prepare('PRAGMA table_info(tokens_gerados)').all().map((c) => c.name);
+if (!colsTokens.includes('gerado_por')) db.exec('ALTER TABLE tokens_gerados ADD COLUMN gerado_por INTEGER');
+if (!colsTokens.includes('gerado_por_nome')) db.exec('ALTER TABLE tokens_gerados ADD COLUMN gerado_por_nome TEXT');
 
 // ---------------- Usuário licenciador (oculto) ----------------
 const colsUsuarios = db.prepare('PRAGMA table_info(usuarios)').all().map((c) => c.name);
@@ -66,11 +73,12 @@ export function garantirLicenciador() {
     perfil = { id: Number(r.lastInsertRowid) };
   }
   db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(PERMISSOES_LICENCIADOR(), perfil.id);
+  const gerador = perfilGerador();
   const configurado = LICENCIADOR && SEGREDO;
 
   // Só o login configurado agora pode existir como licenciador: qualquer outro usuário oculto
   // (login antigo, ou vindo de um backup de outra instalação) é removido, junto com suas sessões.
-  for (const o of db.prepare('SELECT id, login FROM usuarios WHERE oculto = 1').all()) {
+  for (const o of db.prepare('SELECT id, login FROM usuarios WHERE oculto = 1 AND perfil_id <> ?').all(gerador.id)) {
     if (configurado && o.login.toLowerCase() === LICENCIADOR.login.toLowerCase()) continue;
     db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').run(o.id);
     db.prepare('DELETE FROM usuarios WHERE id = ?').run(o.id);
@@ -78,7 +86,11 @@ export function garantirLicenciador() {
   }
   if (!configurado) return;
 
-  const u = db.prepare('SELECT id, oculto FROM usuarios WHERE login = ?').get(LICENCIADOR.login);
+  const u = db.prepare('SELECT id, oculto, perfil_id FROM usuarios WHERE login = ?').get(LICENCIADOR.login);
+  if (u && u.perfil_id === gerador.id) {
+    console.warn(`[licença] o login "${LICENCIADOR.login}" pertence a um gerador de tokens; o acesso de licenciador NÃO foi criado.`);
+    return;
+  }
   if (u && !u.oculto) {
     // Nunca transforma um usuário da escola em licenciador.
     console.warn(`[licença] o login "${LICENCIADOR.login}" já pertence a um usuário da escola; o acesso de licenciador NÃO foi criado. Use outro login em licenca.licenciadorLogin.`);
@@ -92,7 +104,50 @@ export function garantirLicenciador() {
       .run(LICENCIADOR.nome, LICENCIADOR.login, LICENCIADOR.senhaHash, perfil.id);
   }
 }
+/** Perfil oculto dos geradores de tokens (só a permissão de gerar). */
+function perfilGerador() {
+  let p = db.prepare('SELECT id FROM perfis WHERE nome = ? AND oculto = 1').get(PERFIL_GERADOR);
+  if (!p) p = { id: Number(db.prepare('INSERT INTO perfis (nome, permissoes, oculto) VALUES (?, ?, 1)').run(PERFIL_GERADOR, '[]').lastInsertRowid) };
+  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([PERM_GERAR_TOKENS]), p.id);
+  return p;
+}
 garantirLicenciador();
+
+// ---------------- Geradores de tokens (cadastrados pelo licenciador) ----------------
+export function listarGeradores() {
+  return db.prepare(`SELECT u.id, u.nome, u.login, u.ativo, u.criado_em, u.ultimo_acesso,
+                            (SELECT COUNT(*) FROM tokens_gerados g WHERE g.gerado_por = u.id) AS tokens
+                       FROM usuarios u WHERE u.perfil_id = ? ORDER BY u.nome`).all(perfilGerador().id);
+}
+
+export function salvarGerador(id, { nome, login, senha, ativo } = {}) {
+  const perfil = perfilGerador();
+  const nm = String(nome || '').trim();
+  const lg = String(login || '').trim();
+  if (!nm || nm.length > 80) throw erro('Informe o nome');
+  if (!/^[a-z0-9._@-]{3,60}$/i.test(lg)) throw erro('Login deve ter 3 a 60 caracteres (letras, números, ponto, @, hífen ou _)');
+  if (LICENCIADOR && lg.toLowerCase() === LICENCIADOR.login.toLowerCase()) throw erro('Este login é do licenciador');
+  if (db.prepare('SELECT 1 FROM usuarios WHERE login = ? AND id <> ?').get(lg, id || 0)) throw erro('Já existe um usuário com este login');
+  if (senha !== undefined && senha !== '' && String(senha).length < 8) throw erro('A senha deve ter pelo menos 8 caracteres');
+  const ativoN = ativo === false ? 0 : 1;
+  if (id) {
+    if (!db.prepare('SELECT 1 FROM usuarios WHERE id = ? AND perfil_id = ?').get(id, perfil.id)) throw erro('Gerador não encontrado', 404);
+    db.prepare('UPDATE usuarios SET nome = ?, login = ?, ativo = ? WHERE id = ?').run(nm, lg, ativoN, id);
+    if (senha) db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?').run(hashSenha(senha), id);
+    if (!ativoN || senha) db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').run(id);
+    return { id: Number(id) };
+  }
+  if (!senha) throw erro('Informe a senha inicial');
+  // Senha definida pelo licenciador: o gerador troca no primeiro acesso.
+  const r = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, ativo, oculto, trocar_senha) VALUES (?, ?, ?, ?, ?, 1, 1)')
+    .run(nm, lg, hashSenha(senha), perfil.id, ativoN);
+  return { id: Number(r.lastInsertRowid) };
+}
+
+export function excluirGerador(id) {
+  const r = db.prepare('DELETE FROM usuarios WHERE id = ? AND perfil_id = ?').run(id, perfilGerador().id);
+  if (!r.changes) throw erro('Gerador não encontrado', 404);
+}
 
 // ---------------- Tokens ----------------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
@@ -104,19 +159,19 @@ const hoje = () => new Date().toLocaleDateString('sv-SE');
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 /** Gera N tokens com o vencimento informado. */
-export function gerarTokens({ quantidade = 1, vencimento, cliente = '' }) {
+export function gerarTokens({ quantidade = 1, vencimento, cliente = '' }, usuario = null) {
   const qtd = Number(quantidade);
   if (!Number.isInteger(qtd) || qtd < 1 || qtd > 100) throw erro('Quantidade deve ser entre 1 e 100');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento || '')) throw erro('Informe o vencimento (AAAA-MM-DD)');
   if (vencimento < hoje()) throw erro('O vencimento não pode ser no passado');
   const cli = String(cliente || '').trim().slice(0, 60);
-  const ins = db.prepare('INSERT INTO tokens_gerados (id, token, vencimento, cliente) VALUES (?, ?, ?, ?)');
+  const ins = db.prepare('INSERT INTO tokens_gerados (id, token, vencimento, cliente, gerado_por, gerado_por_nome) VALUES (?, ?, ?, ?, ?, ?)');
   const tokens = [];
   for (let n = 0; n < qtd; n++) {
     const payload = { i: randomBytes(6).toString('hex'), v: vencimento, e: hoje(), ...(cli ? { c: cli } : {}) };
     const corpo = b64(JSON.stringify(payload));
     const token = `${PREFIXO}-${corpo}.${b64(assinar(`${PREFIXO}-${corpo}`))}`;
-    ins.run(payload.i, token, vencimento, cli || null);
+    ins.run(payload.i, token, vencimento, cli || null, usuario?.id || null, usuario ? `${usuario.nome} (${usuario.login})` : null);
     tokens.push({ id: payload.i, token, vencimento, cliente: cli || null });
   }
   return tokens;
@@ -225,6 +280,12 @@ export function ocultarDatas(l) {
   return resto;
 }
 
-export const listarTokensGerados = () => db.prepare(`SELECT g.*, (SELECT 1 FROM licencas l WHERE l.id = g.id) AS utilizado_aqui,
-                                                      (SELECT 1 FROM licencas_revogadas r WHERE r.id = g.id) AS revogado
-                                                      FROM tokens_gerados g ORDER BY g.gerado_em DESC LIMIT 200`).all();
+/** Histórico de tokens. O licenciador vê todos; o gerador vê só os que ele gerou (sem situação de uso/revogação). */
+export function listarTokensGerados(usuario = null) {
+  if (usuario && !usuario.permissoes?.includes(PERM_LICENCIADOR)) {
+    return db.prepare('SELECT id, token, vencimento, cliente, gerado_em FROM tokens_gerados WHERE gerado_por = ? ORDER BY gerado_em DESC LIMIT 200').all(usuario.id);
+  }
+  return db.prepare(`SELECT g.*, (SELECT 1 FROM licencas l WHERE l.id = g.id) AS utilizado_aqui,
+                            (SELECT 1 FROM licencas_revogadas r WHERE r.id = g.id) AS revogado
+                       FROM tokens_gerados g ORDER BY g.gerado_em DESC LIMIT 200`).all();
+}

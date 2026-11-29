@@ -15,7 +15,7 @@ import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalid
 import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
-  revogarToken, reativarToken, listarRevogados, ocultarDatas } from './licencas.js';
+  revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador } from './licencas.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido } from './email.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
@@ -82,6 +82,8 @@ function apagarFoto(nome) {
 }
 
 // ---------------- Rotas da API ----------------
+const ehSoGerador = (u) => !!u && u.permissoes.length > 0 && u.permissoes.every((p) => p === PERM_GERAR_TOKENS);
+const LIVRES_GERADOR = new Set(['/api/eu', '/api/eu/senha', '/api/logout']);
 const rotas = [];
 /** Permissão exigida por padrão, conforme o recurso. `null` = basta estar logado. */
 function permissaoPadrao(metodo, padrao) {
@@ -343,8 +345,15 @@ rota('POST', '/api/licenciador/importar', rotaImportar, { perm: PERM_LICENCIADOR
 rota('GET', '/api/licenciador/backups', () => ({ pasta: obterConfigBackup().pasta, backups: listarBackups() }), { perm: PERM_LICENCIADOR });
 
 // --- Licenciador (acesso oculto)
-rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req)), { perm: PERM_LICENCIADOR });
-rota('GET', '/api/licenciador/tokens', () => listarTokensGerados(), { perm: PERM_LICENCIADOR });
+// Gerar tokens: licenciador ou gerador de tokens (o gerador só faz isto e só vê os próprios tokens).
+const PERM_TOKENS = `${PERM_LICENCIADOR}|${PERM_GERAR_TOKENS}`;
+rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req), req.usuario), { perm: PERM_TOKENS });
+rota('GET', '/api/licenciador/tokens', (req) => listarTokensGerados(req.usuario), { perm: PERM_TOKENS });
+// Cadastro de geradores de tokens: só o licenciador
+rota('GET', '/api/licenciador/geradores', () => listarGeradores(), { perm: PERM_LICENCIADOR });
+rota('POST', '/api/licenciador/geradores', async (req) => salvarGerador(null, await lerJson(req)), { perm: PERM_LICENCIADOR });
+rota('PUT', '/api/licenciador/geradores/:id', async (req, p) => salvarGerador(Number(p.id), await lerJson(req)), { perm: PERM_LICENCIADOR });
+rota('DELETE', '/api/licenciador/geradores/:id', (req, p) => { excluirGerador(Number(p.id)); return { ok: true }; }, { perm: PERM_LICENCIADOR });
 // --- E-mail (SMTP / Brevo): configurado pelo licenciador
 rota('GET', '/api/licenciador/smtp', () => obterConfigSmtp(), { perm: PERM_LICENCIADOR });
 rota('PUT', '/api/licenciador/smtp', async (req) => salvarConfigSmtp(await lerJson(req)), { perm: PERM_LICENCIADOR });
@@ -483,6 +492,8 @@ async function tratarRequisicao(req, res) {
           if (req.usuario.trocarSenha && !['/api/eu', '/api/eu/senha'].includes(caminho)) {
             return enviar(res, 403, { erro: 'Troque sua senha para continuar', codigo: 'trocar_senha' });
           }
+          // Gerador de tokens: além das rotas de tokens, só pode consultar a si mesmo, trocar a senha e sair.
+          if (!r.perm && ehSoGerador(req.usuario) && !LIVRES_GERADOR.has(caminho)) return semPermissao(res, PERM_LICENCIADOR);
           if (!temPermissao(req.usuario, r.perm)) return semPermissao(res, r.perm);
         }
         const params = Object.fromEntries(r.chaves.map((k, i) => [k, m[i + 1]]));

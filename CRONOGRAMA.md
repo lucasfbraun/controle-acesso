@@ -120,6 +120,13 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - logos pensadas para fundo claro ganham uma placa clara discreta no escuro
   - validado com capturas do painel, admin, janela de edição, licenciador e login nos dois temas
 
+### Entregue em 29/11 (rodada 18)
+- [x] **Geradores de tokens** (F45): o licenciador cria acessos que só geram tokens de dispositivo
+  - não revogam, não importam backup, não configuram e-mail, não veem licenças nem dados da escola (todas as rotas da escola respondem 403; o admin redireciona para a tela de tokens)
+  - cada gerador vê só os tokens que gerou; o licenciador vê todos, com "gerado por"
+  - licenciador cria, inativa (derruba a sessão), redefine senha e exclui; senha inicial trocada no 1º acesso; ocultos para a escola
+  - validado: teste com varredura de todas as rotas + capturas da tela do gerador e da seção no licenciador
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -234,6 +241,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (18) | Geradores de tokens criados pelo licenciador (só geram tokens); instalador regenerado. |
 | 29/11/2026 (17) | Modo escuro (automático/claro/escuro) no painel, admin e licenciador; instalador regenerado. |
 | 29/11/2026 (16) | E-mail no cadastro de usuário, "Esqueceu a senha?" por e-mail e configurador SMTP (Brevo) no licenciador; instalador regenerado. |
 | 28/11/2026 (15) | Revogação de licenças no licenciador; escola não vê vencimento/datas das licenças; instalador regenerado. |

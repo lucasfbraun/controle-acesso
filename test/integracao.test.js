@@ -618,3 +618,56 @@ test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async
     assert.ok(head.indexOf('/tema.js') > 0 && head.indexOf('/tema.js') < head.indexOf('/icones.js'), `${pag}: tema.js no <head>`);
   }
 });
+
+test('[F45] gerador de tokens: só gera tokens, nada mais', async () => {
+  assert.equal((await adm('POST', '/api/licenciador/geradores', { nome: 'X', login: 'x.gen', senha: 'senha-gerador-1' })).status, 403, 'escola não cria gerador');
+  assert.equal((await lic('POST', '/api/licenciador/geradores', { nome: 'Revenda', login: 'licenciador', senha: 'senha-gerador-1' })).status, 400, 'login do licenciador');
+  assert.equal((await lic('POST', '/api/licenciador/geradores', { nome: 'Revenda', login: 'rev.sul', senha: 'curta' })).status, 400, 'senha curta');
+  const g = (await lic('POST', '/api/licenciador/geradores', { nome: 'Revenda Sul', login: 'rev.sul', senha: 'senha-gerador-1' })).corpo;
+  assert.ok(g.id);
+  assert.ok(!(await adm('GET', '/api/usuarios')).corpo.some((u) => u.login === 'rev.sul'), 'oculto para a escola');
+  assert.equal((await adm('PUT', `/api/usuarios/${g.id}`, { nome: 'x', login: 'rev.sul', perfil_id: ids.portaria })).status, 404, 'escola não edita');
+
+  const gen = cliente();
+  assert.equal((await gen('POST', '/api/login', { login: 'rev.sul', senha: 'senha-gerador-1' })).status, 200);
+  const eu = (await gen('GET', '/api/eu')).corpo;
+  assert.equal(eu.trocarSenha, true, 'troca a senha no primeiro acesso');
+  assert.deepEqual(eu.permissoes, ['licencas.tokens']);
+  assert.equal((await gen('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).status, 403, 'antes de trocar a senha');
+  assert.equal((await gen('POST', '/api/eu/senha', { atual: 'senha-gerador-1', nova: 'senha-gerador-2' })).status, 200);
+
+  const tk = await gen('POST', '/api/licenciador/tokens', { quantidade: 2, vencimento: '2099-01-01', cliente: 'Escola da revenda' });
+  assert.equal(tk.status, 200); assert.equal(tk.corpo.length, 2, 'gera tokens');
+  const meus = (await gen('GET', '/api/licenciador/tokens')).corpo;
+  assert.equal(meus.length, 2, 'vê só os próprios tokens');
+  assert.ok(meus.every((x) => !('revogado' in x) && !('utilizado_aqui' in x)), 'sem situação de uso/revogação');
+  const todos = (await lic('GET', '/api/licenciador/tokens')).corpo;
+  assert.ok(todos.length > 2, 'licenciador vê todos');
+  assert.equal(todos.find((x) => x.id === tk.corpo[0].id).gerado_por_nome, 'Revenda Sul (rev.sul)', 'registra quem gerou');
+
+  // Nada além de gerar tokens
+  const bloqueadas = [['POST', '/api/licenciador/revogar', { id: tk.corpo[0].id }], ['GET', '/api/licenciador/licencas'], ['GET', '/api/licenciador/smtp'],
+    ['GET', '/api/licenciador/geradores'], ['POST', '/api/licenciador/importar'], ['GET', '/api/licenciador/backups'], ['GET', '/api/responsaveis'],
+    ['GET', '/api/usuarios'], ['GET', '/api/dispositivos/0'], ['GET', '/api/licencas'], ['GET', '/api/fila'], ['GET', '/api/backup'], ['GET', '/api/diagnostico/rotas'],
+    ['PUT', '/api/identidade', { nomeEscola: 'x' }], ['POST', '/api/licencas', { token: tk.corpo[1].token }]];
+  for (const [m, url, corpo] of bloqueadas) {
+    const s = (await gen(m, url, corpo)).status;
+    assert.ok(s === 403 || s === 404, `${m} ${url} bloqueado (veio ${s})`);
+  }
+  assert.equal((await gen('GET', '/api/licenciador/tokens')).status, 200);
+  // Varredura: nenhuma rota GET (fora tokens e o próprio usuário) responde ao gerador
+  const rotasTodas = (await lic('GET', '/api/diagnostico/rotas')).corpo;
+  for (const r of rotasTodas.filter((x) => x.metodo === 'GET' && !x.publica && !x.rota.includes(':') && !['/api/eu', '/api/licenciador/tokens'].includes(x.rota))) {
+    assert.equal((await gen('GET', r.rota)).status, 403, `GET ${r.rota} fechado para o gerador`);
+  }
+
+  // Licenciador gerencia: inativa (derruba a sessão), redefine senha e exclui
+  const lista = (await lic('GET', '/api/licenciador/geradores')).corpo;
+  assert.equal(lista.find((x) => x.id === g.id).tokens, 2);
+  await lic('PUT', `/api/licenciador/geradores/${g.id}`, { nome: 'Revenda Sul', login: 'rev.sul', ativo: false });
+  assert.equal((await gen('GET', '/api/licenciador/tokens')).status, 401, 'inativo perde a sessão');
+  assert.equal((await gen('POST', '/api/login', { login: 'rev.sul', senha: 'senha-gerador-2' })).status, 403, 'inativo não entra');
+  assert.equal((await lic('DELETE', `/api/licenciador/geradores/${g.id}`)).status, 200);
+  assert.equal((await lic('DELETE', `/api/licenciador/geradores/${ids.licenciador}`)).status, 404, 'não exclui o licenciador por aqui');
+  assert.ok((await lic('GET', '/api/licenciador/tokens')).corpo.some((x) => x.id === tk.corpo[0].id), 'tokens continuam no histórico');
+});
