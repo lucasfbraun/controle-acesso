@@ -159,7 +159,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 ### Entregue em 29/11 (rodada 24)
 - [x] **Logo oficial atualizada** (logo com selo "11 anos", fundo preto removido): versões para claro e escuro em `public/img/`, maiores no login e nos cabeçalhos; nova ferramenta `tools/logo-sem-fundo.js` e quantização no `logo:gerar` (PNGs de ~30 KB)
 - [x] **Paleta ajustada ao verde da logo oficial** `#38c808` (botões com texto escuro, contraste 7,5:1; links `#237c05` no claro); instalações com o verde anterior `#6cbd45` ou o azul antigo migram sozinhas
-- [x] **Vídeo institucional** (2min19, 1920×1080, narração masculina neural pt-BR): login, turma, aluno, responsável com vínculo, vários responsáveis, funcionário, painel com chegada/entrega, aviso de aluno já retirado e histórico (chegada, entrega, espera, quem confirmou; acessos liberados e negados; Excel/PDF). Gravado em instância isolada com leitor simulado e pessoas fictícias (avatares ilustrados) — `dist/video/` (fora do git)
+- [x] **Vídeo institucional** (2min19, 1920×1080, modo escuro, escola fictícia "Demonstração", narração masculina neural pt-BR): login, turma, aluno, responsável com vínculo, vários responsáveis, funcionário, painel com chegada/entrega, aviso de aluno já retirado e histórico (chegada, entrega, espera, quem confirmou; acessos liberados e negados; Excel/PDF). Gravado em instância isolada com leitor simulado e pessoas fictícias (avatares ilustrados) — `dist/video/` (fora do git)
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
