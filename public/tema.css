@@ -3,7 +3,7 @@
  * fundo cinza-claro, cartões brancos com borda fina e raio de 18 px, sem sombras,
  * tipografia do sistema (SF Pro / Segoe UI) com tracking negativo, um único azul de ação,
  * botões em pílula, barras de vidro fosco e movimento curto e suave.
- * Paleta Lima e Lima: verde da logo (#6cbd45) em todos os botões e destaques (texto escuro por cima, contraste 7:1),
+ * Paleta Lima e Lima: verde da logo (#38c808) em todos os botões e destaques (texto escuro por cima, contraste 7:1),
  * links em verde mais fechado no claro (legível sobre fundo claro), neutros levemente esverdeados e,
  * no escuro, o preto da logo (#0b0b0b).
  * As cores de marca (--primaria, --destaque) vêm de /identidade.css (configuráveis no admin).
@@ -41,7 +41,7 @@
   --sucesso-forte: #30d158;
   --alerta: #a05a00;
   --erro: #d70015;
-  --foco: #4e9a2e;
+  --foco: #2f9e07;
   --selo-ok-fundo: #e3f5e8;
   --selo-alerta-fundo: #fdf0dc;
   --selo-erro-fundo: #fde8ea;
@@ -52,9 +52,9 @@
   --perigo-hover-borda: #f5c2c7;
 
   /* Marca (sobrescritas por /identidade.css) */
-  --primaria: #6cbd45;
+  --primaria: #38c808;
   --primaria-texto: #1d1d1f;
-  --destaque: #6cbd45;
+  --destaque: #38c808;
   --destaque-texto: #0b0b0b;
   --link: color-mix(in srgb, var(--primaria) 62%, #000000); /* texto em cor de marca (links, botões terciários): mais fechado para ler no claro */
 
@@ -111,7 +111,7 @@
   --sucesso-forte: #30d158;
   --alerta: #ff9f0a;
   --erro: #ff453a;
-  --foco: #6cbd45;
+  --foco: #38c808;
   --selo-ok-fundo: rgba(48, 209, 88, 0.16);
   --selo-alerta-fundo: rgba(255, 159, 10, 0.16);
   --selo-erro-fundo: rgba(255, 69, 58, 0.16);
@@ -130,12 +130,12 @@
 [data-tema="escuro"] .marca img, [data-tema="escuro"] .login-logo img { background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 4px 8px; }
 /* Logo Lima e Lima: versão com texto grafite no claro e texto branco no escuro */
 .logo-lima { display: flex; align-items: center; flex: none; }
-.logo-lima img { height: 44px; width: auto; display: block; }
+.logo-lima img { height: 52px; width: auto; display: block; }
 .logo-lima .ll-escuro, [data-tema="escuro"] .logo-lima .ll-claro { display: none; }
 [data-tema="escuro"] .logo-lima .ll-escuro { display: block; }
 .logo-lima + .marca { padding-left: var(--s-md); border-left: 1px solid var(--hairline); }
 .login-cartao .logo-lima { justify-content: center; margin-bottom: calc(var(--s-xs) * -1); }
-.login-cartao .logo-lima img { height: 96px; }
+.login-cartao .logo-lima img { height: 132px; }
 .btn-tema { color: var(--ink-muted); }
 .btn-tema:hover:not(:disabled) { color: var(--ink); }
 

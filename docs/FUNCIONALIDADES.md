@@ -68,7 +68,7 @@ Total: **49 funcionalidades**, 45 testes.
 | F23 | **Identidade visual** — Nome da escola, logo e cores com contraste automático. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F24 | **Tela de login personalizada** — Logo, título, mensagem, cor e imagem de fundo do login. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F44 | **Modo escuro** — Automático (segue o sistema), claro ou escuro; lembrado por navegador; sem piscar ao abrir; logos ganham placa clara no escuro. | Botão de tema no cabeçalho (painel, admin e licenciador) | `—` | modo escuro: script de tema no <head> e paleta escura no CSS |
-| F49 | **Paleta e logo Lima e Lima** — Verde da logo (#6cbd45) em todos os botões (texto escuro) e destaques, links em verde mais fechado, neutros esverdeados e preto da logo no escuro; mantém fonte, raios e estilo Apple. Logo Lima e Lima nos cabeçalhos e logins (versões para claro e escuro); cores azuis padrão antigas migram sozinhas. | Painel, admin, licenciador e telas de login | `—` | paleta e logo Lima e Lima no painel, admin e licenciador |
+| F49 | **Paleta e logo Lima e Lima** — Verde da logo (#38c808) em todos os botões (texto escuro) e destaques, links em verde mais fechado, neutros esverdeados e preto da logo no escuro; mantém fonte, raios e estilo Apple. Logo Lima e Lima nos cabeçalhos e logins (versões para claro e escuro); cores azuis padrão antigas migram sozinhas. | Painel, admin, licenciador e telas de login | `—` | paleta e logo Lima e Lima no painel, admin e licenciador |
 
 ## Backup
 

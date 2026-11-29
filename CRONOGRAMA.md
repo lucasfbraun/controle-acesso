@@ -151,10 +151,15 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [ ] Em campo: conferir a chegada do primeiro e-mail semanal com a conta Brevo real
 
 ### Entregue em 29/11 (rodada 23)
-- [x] **Nova paleta Lima e Lima** mantendo fonte, raios, pílulas e vidro do design Apple: todos os botões no verde da logo `#6cbd45` (primários com texto escuro, 7:1; secundários em verde suave com borda verde; excluir/revogar seguem vermelhos), links em verde mais fechado no claro, neutros esverdeados, foco verde; escuro com o preto da logo `#0b0b0b`. Padrões da identidade visual atualizados; instalações com o azul padrão antigo migram sozinhas (cores personalizadas são mantidas)
+- [x] **Nova paleta Lima e Lima** mantendo fonte, raios, pílulas e vidro do design Apple: todos os botões no verde da logo `#38c808` (primários com texto escuro, 7:1; secundários em verde suave com borda verde; excluir/revogar seguem vermelhos), links em verde mais fechado no claro, neutros esverdeados, foco verde; escuro com o preto da logo `#0b0b0b`. Padrões da identidade visual atualizados; instalações com o azul padrão antigo migram sozinhas (cores personalizadas são mantidas)
 - [x] **Logo Lima e Lima** no cabeçalho do painel, do admin e do licenciador e no topo de todos os cartões de login (inclusive troca de senha e "Esqueceu a senha?"); versões para claro (texto grafite) e escuro (texto branco) geradas por `npm run logo:gerar` (Node puro)
 - [x] **Fila de retirada na paleta Lima e Lima**: "já retirado" sem laranja — todos retirados = card invertido (preto no claro, claro no escuro) com borda e faixa no verde da logo; parcial = borda grafite e faixa preta com texto verde; selo "Retirado" grafite; espera de 5–9 min em negrito (vermelho só a partir de 10 min); "Nenhum aluno vinculado" em cinza com filete verde
 - [x] Teste F49 — 45/45; capturas do login, painel (1600 px e celular), admin e licenciador nos dois temas
+
+### Entregue em 29/11 (rodada 24)
+- [x] **Logo oficial atualizada** (logo com selo "11 anos", fundo preto removido): versões para claro e escuro em `public/img/`, maiores no login e nos cabeçalhos; nova ferramenta `tools/logo-sem-fundo.js` e quantização no `logo:gerar` (PNGs de ~30 KB)
+- [x] **Paleta ajustada ao verde da logo oficial** `#38c808` (botões com texto escuro, contraste 7,5:1; links `#237c05` no claro); instalações com o verde anterior `#6cbd45` ou o azul antigo migram sozinhas
+- [x] **Vídeo institucional** (2min19, 1920×1080, narração masculina neural pt-BR): login, turma, aluno, responsável com vínculo, vários responsáveis, funcionário, painel com chegada/entrega, aviso de aluno já retirado e histórico (chegada, entrega, espera, quem confirmou; acessos liberados e negados; Excel/PDF). Gravado em instância isolada com leitor simulado e pessoas fictícias (avatares ilustrados) — `dist/video/` (fora do git)
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
@@ -270,6 +275,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (24) | Logo oficial (11 anos) e verde #38c808; vídeo institucional; instalador regenerado. |
 | 29/11/2026 (23) | Paleta e logo Lima e Lima no painel, admin, licenciador e logins (F49); instalador regenerado. |
 | 29/11/2026 (22) | E-mail semanal que mantém a chave SMTP do Brevo ativa (F48); destino embutido no instalador; instalador regenerado. |
 | 29/11/2026 (21) | Aviso de aluno já retirado hoje (card em cor de alerta, parcial/total, ao vivo); F47; instalador regenerado. |

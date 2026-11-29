@@ -283,10 +283,10 @@ test('[F32] busca avançada no histórico', async () => {
 
 test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () => {
   const i = (await anon('GET', '/api/identidade')).corpo;
-  assert.equal(i.corPrimaria, '#6cbd45', 'botões no verde da logo');
-  assert.equal(i.corDestaque, '#6cbd45', 'destaque = verde da logo');
+  assert.equal(i.corPrimaria, '#38c808', 'botões no verde da logo');
+  assert.equal(i.corDestaque, '#38c808', 'destaque = verde da logo');
   const css = await (await fetch(B + '/identidade.css')).text();
-  assert.match(css, /--primaria: #6cbd45/);
+  assert.match(css, /--primaria: #38c808/);
   assert.match(css, /--primaria-texto: #1d1d1f/, 'texto escuro legível no verde da logo');
   assert.match(await (await fetch(B + '/tema.css')).text(), /\.btn-secundario \{[^}]*var\(--primaria\)/, 'botões secundários também verdes');
   const tema = await (await fetch(B + '/tema.css')).text();
@@ -304,8 +304,10 @@ test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () 
   // Instalação antiga que nunca personalizou as cores (azul padrão) passa para a paleta nova; cor personalizada é mantida
   const arq = join(DADOS, 'identidade.json');
   writeFileSync(arq, JSON.stringify({ nomeEscola: 'Antiga', corPrimaria: '#0066cc', corDestaque: '#0071e3', loginCorFundo: '#f5f5f7' }));
+  assert.equal((await anon('GET', '/api/identidade')).corpo.corPrimaria, '#38c808', 'azul padrão antigo migra');
+  writeFileSync(arq, JSON.stringify({ nomeEscola: 'Antiga', corPrimaria: '#38c808', corDestaque: '#38c808', loginCorFundo: '#f5f5f7' }));
   let a = (await anon('GET', '/api/identidade')).corpo;
-  assert.equal(a.corPrimaria, '#6cbd45'); assert.equal(a.corDestaque, '#6cbd45'); assert.equal(a.loginCorFundo, '#f4f6f3'); assert.equal(a.nomeEscola, 'Antiga');
+  assert.equal(a.corPrimaria, '#38c808'); assert.equal(a.corDestaque, '#38c808'); assert.equal(a.loginCorFundo, '#f4f6f3'); assert.equal(a.nomeEscola, 'Antiga');
   writeFileSync(arq, JSON.stringify({ corPrimaria: '#aa3300' }));
   a = (await anon('GET', '/api/identidade')).corpo;
   assert.equal(a.corPrimaria, '#aa3300', 'cor personalizada mantida');

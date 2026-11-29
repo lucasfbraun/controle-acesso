@@ -72,6 +72,11 @@ function reduzir(img, k) {
 const original = lerPng(readFileSync(origem));
 let img = recortar(original, 20);
 img = reduzir(img, Math.max(1, Math.ceil(img.w / Number(maxArg || 900))));
+// Quantização leve (passos de 8 nas cores, 16 no alfa): tira o ruído de JPEG e deixa o PNG bem menor, sem diferença visível
+for (let i = 0; i < img.px.length; i += 4) {
+  for (let c = 0; c < 3; c++) img.px[i + c] = Math.min(255, Math.round(img.px[i + c] / 8) * 8);
+  const a = img.px[i + 3]; img.px[i + 3] = a < 8 ? 0 : a > 247 ? 255 : Math.round(a / 16) * 16;
+}
 gravarPng(join(RAIZ, 'public', 'img', 'lima-logo-escuro.png'), img);
 
 // Fundo claro: pixels brancos/cinza-claros (sem saturação) viram grafite, mantendo o alfa

@@ -15,8 +15,8 @@
   },
   "identidade": {
     "nomeEscola": "Retirada Escolar",
-    "corPrimaria": "#6cbd45",
-    "corDestaque": "#6cbd45"
+    "corPrimaria": "#38c808",
+    "corDestaque": "#38c808"
   },
   "licenca": {
     "segredo": "",
