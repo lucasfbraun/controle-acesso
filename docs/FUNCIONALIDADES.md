@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **43 funcionalidades**, 38 testes.
+Total: **44 funcionalidades**, 39 testes.
 
 ## Acesso
 
@@ -64,6 +64,7 @@ Total: **43 funcionalidades**, 38 testes.
 |---|---|---|---|---|
 | F23 | **Identidade visual** — Nome da escola, logo e cores com contraste automático. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F24 | **Tela de login personalizada** — Logo, título, mensagem, cor e imagem de fundo do login. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
+| F44 | **Modo escuro** — Automático (segue o sistema), claro ou escuro; lembrado por navegador; sem piscar ao abrir; logos ganham placa clara no escuro. | Botão de tema no cabeçalho (painel, admin e licenciador) | `—` | modo escuro: script de tema no <head> e paleta escura no CSS |
 
 ## Backup
 

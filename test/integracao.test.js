@@ -606,3 +606,15 @@ test('[F42] [F43] e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?"'
     assert.equal((await anon('POST', '/api/senha/esqueci', { identificador: 'x' })).status, 429, 'limite por IP');
   } finally { srv.close(); }
 });
+
+test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async () => {
+  const js = await (await fetch(B + '/tema.js')).text();
+  assert.match(js, /data-alternar-tema/);
+  const css = await (await fetch(B + '/tema.css')).text();
+  assert.match(css, /:root\[data-tema="escuro"\]/);
+  for (const pag of ['/admin', '/painel.html', '/licenciador', '/redefinir-senha']) {
+    const html = await (await fetch(B + pag)).text();
+    const head = html.split('</head>')[0];
+    assert.ok(head.indexOf('/tema.js') > 0 && head.indexOf('/tema.js') < head.indexOf('/icones.js'), `${pag}: tema.js no <head>`);
+  }
+});

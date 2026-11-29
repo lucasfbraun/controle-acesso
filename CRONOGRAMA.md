@@ -113,6 +113,13 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - validado: teste automático com servidor SMTP falso (envio, link, redefinição) e conexão real ao Brevo nas portas 587, 2525 e 465 até a autenticação
 - [ ] Configurar com a conta Brevo real (login, chave SMTP e remetente verificado) e enviar um teste
 
+### Entregue em 29/11 (rodada 17)
+- [x] **Modo escuro** no painel de retirada, no admin e no licenciador (e nas telas de login e de redefinir senha) — F44
+  - botão no cabeçalho alterna Automático (segue o Windows) → Claro → Escuro; escolha lembrada em cada navegador
+  - paleta escura no estilo Apple (cinzas do sistema, verde/laranja/vermelho mais claros), transição suave na troca, sem piscar ao abrir
+  - logos pensadas para fundo claro ganham uma placa clara discreta no escuro
+  - validado com capturas do painel, admin, janela de edição, licenciador e login nos dois temas
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -227,6 +234,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (17) | Modo escuro (automático/claro/escuro) no painel, admin e licenciador; instalador regenerado. |
 | 29/11/2026 (16) | E-mail no cadastro de usuário, "Esqueceu a senha?" por e-mail e configurador SMTP (Brevo) no licenciador; instalador regenerado. |
 | 28/11/2026 (15) | Revogação de licenças no licenciador; escola não vê vencimento/datas das licenças; instalador regenerado. |
 | 28/11/2026 (14) | Instalador .exe de arquivo único com Node.js embutido (funciona sem internet); versão 1.0.0. Licenciador e backup embutidos (opcional). Som do painel lembrado. |

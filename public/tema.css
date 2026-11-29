@@ -14,6 +14,13 @@
   --hairline: #e0e0e0;
   --hairline-soft: #f0f0f0;
   --vidro: rgba(245, 245, 247, 0.8);
+  --vidro-borda: rgba(0, 0, 0, 0.08);
+  --campo-borda: #d2d2d7;
+  --campo-borda-hover: #b8b8bd;
+  --segmento: rgba(118, 118, 128, 0.12);
+  --login-cartao: rgba(255, 255, 255, 0.86);
+  --toast: rgba(29, 29, 31, 0.92);
+  --veu: rgba(0, 0, 0, 0.32);
 
   /* Tinta */
   --ink: #1d1d1f;
@@ -32,12 +39,21 @@
   --alerta: #a05a00;
   --erro: #d70015;
   --foco: #0071e3;
+  --selo-ok-fundo: #e3f5e8;
+  --selo-alerta-fundo: #fdf0dc;
+  --selo-erro-fundo: #fde8ea;
+  --btn-sec-tinta: #333336;
+  --btn-sec-hover: #f2f2f5;
+  --btn-sec-hover-borda: #d2d2d7;
+  --perigo-hover: #fff2f3;
+  --perigo-hover-borda: #f5c2c7;
 
   /* Marca (sobrescritas por /identidade.css) */
   --primaria: #0066cc;
   --primaria-texto: #ffffff;
   --destaque: #0071e3;
   --destaque-texto: #ffffff;
+  --link: var(--primaria);       /* texto em cor de marca (links, botões terciários) */
 
   /* Tipografia — fonte do sistema (SF Pro no Mac, Segoe UI no Windows); sem CDN para funcionar offline */
   --fonte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", sans-serif;
@@ -59,6 +75,59 @@
   --ease-mola: cubic-bezier(0.32, 0.72, 0, 1);    /* desaceleração tipo mola (janelas, avisos) */
 }
 
+:root { color-scheme: light; }
+/* ---------------- Modo escuro (definido por /tema.js em <html data-tema="escuro">) ---------------- */
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --canvas: #111113;
+  --surface-1: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #242426;
+  --hairline: #38383a;
+  --hairline-soft: #2a2a2c;
+  --vidro: rgba(28, 28, 30, 0.72);
+  --vidro-borda: rgba(255, 255, 255, 0.08);
+  --campo-borda: #48484a;
+  --campo-borda-hover: #636366;
+  --segmento: rgba(118, 118, 128, 0.24);
+  --login-cartao: rgba(28, 28, 30, 0.86);
+  --login-fundo: var(--canvas);  /* a cor clara do login (identidade) não é usada no escuro */
+  --toast: rgba(58, 58, 60, 0.94);
+  --veu: rgba(0, 0, 0, 0.55);
+
+  --ink: #f5f5f7;
+  --ink-muted: #a1a1a6;
+  --ink-subtle: #8e8e93;
+  --ink-tertiary: #6e6e73;
+
+  --inverse-canvas: #f5f5f7;
+  --inverse-surface: #e5e5ea;
+  --inverse-ink: #ffffff;
+
+  --sucesso: #30d158;
+  --sucesso-forte: #30d158;
+  --alerta: #ff9f0a;
+  --erro: #ff453a;
+  --foco: #0a84ff;
+  --selo-ok-fundo: rgba(48, 209, 88, 0.16);
+  --selo-alerta-fundo: rgba(255, 159, 10, 0.16);
+  --selo-erro-fundo: rgba(255, 69, 58, 0.16);
+  --btn-sec-tinta: #f5f5f7;
+  --btn-sec-hover: #2c2c2e;
+  --btn-sec-hover-borda: #48484a;
+  --perigo-hover: rgba(255, 69, 58, 0.12);
+  --perigo-hover-borda: rgba(255, 69, 58, 0.45);
+  --link: color-mix(in srgb, var(--primaria) 62%, #ffffff); /* cor de marca clareada para ler sobre fundo escuro */
+}
+/* Troca suave de tema (só durante a troca, para não pesar o resto da navegação) */
+.trocando-tema, .trocando-tema *, .trocando-tema *::before, .trocando-tema *::after {
+  transition: background-color 320ms var(--ease), border-color 320ms var(--ease), color 320ms var(--ease), fill 320ms var(--ease) !important;
+}
+/* Logos pensadas para fundo claro ficam legíveis no escuro sobre uma placa clara discreta */
+[data-tema="escuro"] .marca img, [data-tema="escuro"] .login-logo img { background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 4px 8px; }
+.btn-tema { color: var(--ink-muted); }
+.btn-tema:hover:not(:disabled) { color: var(--ink); }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -75,7 +144,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 h1, h2, h3, .t-display, .t-headline, .t-card-title { font-family: var(--fonte-display); }
-::selection { background: rgba(0, 113, 227, 0.18); }
+::selection { background: color-mix(in srgb, var(--foco) 28%, transparent); }
 
 /* Tipografia */
 .t-display { font-size: 40px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
@@ -86,7 +155,7 @@ h1, h2, h3, .t-display, .t-headline, .t-card-title { font-family: var(--fonte-di
 .t-caption { font-size: 12px; line-height: 1.33; color: var(--ink-muted); letter-spacing: 0; }
 .t-eyebrow { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink-muted); letter-spacing: -0.005em; }
 .muted { color: var(--ink-muted); }
-a { color: var(--primaria); text-decoration: none; }
+a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 /* Ícones SVG (traço) */
@@ -107,25 +176,25 @@ a:hover { text-decoration: underline; }
 .btn:focus-visible, .campo:focus-visible, nav button:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 .btn-primario { background: var(--primaria); color: var(--primaria-texto); }
 .btn-primario:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-secundario { background: var(--surface-3); color: #333336; border-color: var(--hairline); border-radius: var(--r-md); }
-.btn-secundario:hover:not(:disabled) { background: #f2f2f5; border-color: #d2d2d7; }
-.btn-terciario { background: transparent; color: var(--primaria); border-radius: var(--r-md); }
-.btn-terciario:hover:not(:disabled) { background: rgba(0, 102, 204, 0.08); }
+.btn-secundario { background: var(--surface-3); color: var(--btn-sec-tinta); border-color: var(--hairline); border-radius: var(--r-md); }
+.btn-secundario:hover:not(:disabled) { background: var(--btn-sec-hover); border-color: var(--btn-sec-hover-borda); }
+.btn-terciario { background: transparent; color: var(--link); border-radius: var(--r-md); }
+.btn-terciario:hover:not(:disabled) { background: color-mix(in srgb, var(--primaria) 12%, transparent); }
 .btn-perigo { background: var(--surface-3); color: var(--erro); border-color: var(--hairline); border-radius: var(--r-md); }
-.btn-perigo:hover:not(:disabled) { background: #fff2f3; border-color: #f5c2c7; }
+.btn-perigo:hover:not(:disabled) { background: var(--perigo-hover); border-color: var(--perigo-hover-borda); }
 .btn-icone { padding: 9px; min-width: 40px; }
 
 /* Campos */
 .campo {
   width: 100%; min-height: 44px; padding: 10px 14px;
   background: var(--surface-1); color: var(--ink);
-  border: 1px solid #d2d2d7; border-radius: var(--r-md);
+  border: 1px solid var(--campo-borda); border-radius: var(--r-md);
   font: inherit; font-size: 16px; letter-spacing: -0.015em;
   transition: border-color var(--t-rapido) var(--ease), box-shadow var(--t-rapido) var(--ease);
 }
 .campo::placeholder { color: var(--ink-tertiary); }
-.campo:hover { border-color: #b8b8bd; }
-.campo:focus { border-color: var(--foco); outline: none; box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.16); }
+.campo:hover { border-color: var(--campo-borda-hover); }
+.campo:focus { border-color: var(--foco); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--foco) 22%, transparent); }
 input[type=search].campo { border-radius: var(--r-pill); padding-left: 18px; }
 select.campo { appearance: none; padding-right: 36px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
@@ -137,9 +206,9 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primaria); width: 
 
 /* Selos */
 .selo { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; letter-spacing: 0; background: var(--surface-2); color: var(--ink-muted); }
-.selo-ok { background: #e3f5e8; color: var(--sucesso); }
-.selo-alerta { background: #fdf0dc; color: var(--alerta); }
-.selo-erro { background: #fde8ea; color: var(--erro); }
+.selo-ok { background: var(--selo-ok-fundo); color: var(--sucesso); }
+.selo-alerta { background: var(--selo-alerta-fundo); color: var(--alerta); }
+.selo-erro { background: var(--selo-erro-fundo); color: var(--erro); }
 
 /* Indicador de status (pulso suave quando ativo) */
 .ponto { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--erro); flex: none; transition: background-color var(--t) var(--ease); }
@@ -157,7 +226,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primaria); width: 
 }
 .login-cartao { width: min(400px, 100%); display: grid; gap: var(--s-md); padding: var(--s-xl) var(--s-lg); border-radius: var(--r-xxl);
   animation: surgir var(--t-lento) var(--ease-mola) both; }
-.tela-login .login-cartao { background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.tela-login .login-cartao { background: var(--login-cartao); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
 .login-logo { display: flex; justify-content: center; min-height: 40px; }
 .login-logo img { max-height: 72px; max-width: 280px; object-fit: contain; display: block; }
 .login-logo .nome-escola { font-family: var(--fonte-display); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-align: center; }
@@ -168,7 +237,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primaria); width: 
 .login-cartao .btn-primario { min-height: 46px; font-size: 16px; margin-top: var(--s-xs); }
 .login-cartao .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
 .login-cartao .esqueci { margin: calc(var(--s-xs) * -1) 0 0; text-align: right; font-size: 13px; }
-.login-cartao .esqueci a { color: var(--primaria); text-decoration: none; }
+.login-cartao .esqueci a { color: var(--link); text-decoration: none; }
 .login-cartao .esqueci a:hover { text-decoration: underline; }
 
 /* Marca (logo ou nome) */

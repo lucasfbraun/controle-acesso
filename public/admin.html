@@ -6,9 +6,11 @@
 <title>Administração</title>
 <link rel="stylesheet" href="/tema.css">
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
+<meta name="theme-color" content="#f5f5f7">
+<script src="/tema.js"></script>
 <script src="/icones.js"></script>
 <style>
-  header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+  header { position: sticky; top: 0; z-index: 5; border-bottom: 1px solid var(--vidro-borda); }
   .topo { max-width: 1280px; margin: 0 auto; padding: 0 var(--s-md); min-height: 64px; display: flex; align-items: center; gap: var(--s-md); }
   .topo .marca { flex: none; }
   nav { flex-wrap: nowrap !important; overflow-x: auto; min-width: 0; scrollbar-width: none; }
@@ -22,8 +24,8 @@
   .topo .marca img { height: 34px; }
   .topo .marca .nome-escola { font-size: 19px; }
   /* Controle segmentado: o indicador branco desliza até a aba ativa */
-  nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: rgba(118, 118, 128, 0.12); padding: 3px; border-radius: var(--r-md); }
-  nav .indicador { position: absolute; top: 3px; left: 0; height: calc(100% - 6px); width: 0; background: var(--surface-1); border-radius: 8px; border: 0.5px solid rgba(0, 0, 0, 0.04); transition: transform var(--t) var(--ease-mola), width var(--t) var(--ease-mola); pointer-events: none; }
+  nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: var(--segmento); padding: 3px; border-radius: var(--r-md); }
+  nav .indicador { position: absolute; top: 3px; left: 0; height: calc(100% - 6px); width: 0; background: var(--surface-1); border-radius: 8px; border: 0.5px solid var(--vidro-borda); transition: transform var(--t) var(--ease-mola), width var(--t) var(--ease-mola); pointer-events: none; }
   nav.sem-transicao .indicador { transition: none; }
   nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--ink-muted); transition: color var(--t-rapido) var(--ease); }
   nav button:hover { color: var(--ink); }
@@ -58,7 +60,7 @@
   dialog { border: 0; border-radius: var(--r-xxl); padding: 0; width: min(660px, 96vw); background: var(--surface-1); color: var(--ink); }
   dialog[open] { animation: janela-abrir var(--t-lento) var(--ease-mola); }
   dialog.fechando { animation: janela-fechar 180ms var(--ease-saida) forwards; }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.32); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: aparecer var(--t) var(--ease); }
+  dialog::backdrop { background: var(--veu); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: aparecer var(--t) var(--ease); }
   dialog.fechando::backdrop { animation: aparecer 180ms var(--ease-saida) reverse forwards; }
   @keyframes janela-abrir { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
   @keyframes janela-fechar { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
@@ -75,7 +77,7 @@
   .dica { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
   .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
 
-  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translate(-50%, 24px) scale(0.96); background: rgba(29, 29, 31, 0.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); color: var(--inverse-ink); padding: 12px 22px; border-radius: var(--r-pill); opacity: 0; transition: opacity var(--t) var(--ease), transform var(--t-lento) var(--ease-mola); pointer-events: none; font-size: 15px; max-width: min(92vw, 640px); text-align: center; z-index: 80; }
+  #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translate(-50%, 24px) scale(0.96); background: var(--toast); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); color: var(--inverse-ink); padding: 12px 22px; border-radius: var(--r-pill); opacity: 0; transition: opacity var(--t) var(--ease), transform var(--t-lento) var(--ease-mola); pointer-events: none; font-size: 15px; max-width: min(92vw, 640px); text-align: center; z-index: 80; }
   #toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 
 
@@ -121,7 +123,7 @@
   .resumo .cartao { padding: var(--s-md); }
   .resumo .num { font-family: var(--fonte-display); font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .resumo .cartao { transition: border-color var(--t-rapido) var(--ease), transform var(--t-rapido) var(--ease); }
-  .resumo .cartao:hover { border-color: #d2d2d7; }
+  .resumo .cartao:hover { border-color: var(--campo-borda); }
   .busca-alunos { margin-bottom: var(--s-xs); min-height: 40px; }
   .lista-alunos .marcados { font-size: 12px; color: var(--ink-muted); padding: 2px 0 6px; }
   @media (max-width: 760px) { .resumo { grid-template-columns: repeat(2, 1fr); } }
@@ -161,6 +163,7 @@
         <button data-aba="diagnostico" data-perm="diagnostico">Diagnóstico</button>
       </nav>
       <div id="status"></div>
+      <button type="button" class="btn btn-terciario btn-icone btn-tema" data-alternar-tema></button>
     </div>
   </header>
   <main id="conteudo"></main>
