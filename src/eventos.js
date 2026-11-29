@@ -52,8 +52,27 @@ export function listarFila() {
      WHERE date(f.chegada) = date('now','localtime')
   ORDER BY f.chegada, f.id`).all();
   const montar = (f) => ({ ...f, ...montarRetirada(f.responsavel_id) });
+  // Alunos já retirados hoje (por qualquer responsável): vale só para o dia corrente.
+  const retirados = new Map();
+  for (const f of itens) {
+    if (f.status !== 'entregue') continue;
+    const r = montarRetirada(f.responsavel_id);
+    if (!r) continue;
+    for (const c of r.criancas) {
+      const atual = retirados.get(c.id);
+      if (!atual || (f.entregue_em || '') < atual.em) retirados.set(c.id, { por: r.responsavel.nome, parentesco: r.responsavel.parentesco, em: f.entregue_em, mesmo: false, responsavel_id: f.responsavel_id });
+    }
+  }
+  const marcar = (f) => {
+    for (const c of f.criancas) {
+      const x = retirados.get(c.id);
+      if (x) c.retirado = { por: x.por, parentesco: x.parentesco, em: x.em, mesmo: x.responsavel_id === f.responsavel_id };
+    }
+    f.jaRetirados = f.criancas.filter((c) => c.retirado).length;
+    return f;
+  };
   return {
-    aguardando: itens.filter((f) => f.status === 'aguardando').map(montar).filter((f) => f.responsavel),
+    aguardando: itens.filter((f) => f.status === 'aguardando').map(montar).filter((f) => f.responsavel).map(marcar),
     entregues: itens.filter((f) => f.status === 'entregue').reverse().slice(0, 30).map(montar).filter((f) => f.responsavel),
   };
 }

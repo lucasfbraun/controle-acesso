@@ -711,3 +711,63 @@ test('[F46] vínculo aluno × responsável pelos dois lados e painel atualizado 
   assert.deepEqual((await adm('GET', '/api/responsaveis')).corpo.find((r) => r.id === rs).alunos, [al]);
   ctrl.abort();
 });
+
+test('[F47] aluno com vários responsáveis: painel avisa que já foi retirado hoje', async () => {
+  const tur = (await adm('POST', '/api/turmas', { nome: 'Retirado T1' })).corpo.id;
+  const a1 = (await adm('POST', '/api/alunos', { nome: 'Bia Retirada', turma_id: tur, foto: FOTO })).corpo.id;
+  const a2 = (await adm('POST', '/api/alunos', { nome: 'Caio Irmão', turma_id: tur, foto: FOTO })).corpo.id;
+  const mae = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Retirada', parentesco: 'Mãe', foto: FOTO, alunos: [a1] })).corpo.id;
+  const pai = (await adm('POST', '/api/responsaveis', { nome: 'Pai Retirada', parentesco: 'Pai', foto: FOTO, alunos: [a1, a2] })).corpo.id;
+  const avo = (await adm('POST', '/api/responsaveis', { nome: 'Avó Retirada', foto: FOTO, alunos: [a1] })).corpo.id;
+  const item = async (rs) => (await adm('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel.id === rs);
+
+  await adm('POST', `/api/simular/${mae}`);
+  await adm('POST', `/api/simular/${pai}`);
+  assert.equal((await item(pai)).jaRetirados, 0, 'ninguém retirado ainda');
+  assert.equal((await item(pai)).criancas.find((c) => c.id === a1).retirado, undefined);
+
+  // A mãe retira a Bia: o card do pai (ainda aguardando) passa a marcar a Bia como já retirada
+  assert.equal((await adm('POST', `/api/fila/${(await item(mae)).id}/entregar`, {})).status, 200);
+  const p = await item(pai);
+  assert.equal(p.jaRetirados, 1, 'parcial: 1 de 2');
+  const bia = p.criancas.find((c) => c.id === a1);
+  assert.equal(bia.retirado.por, 'Mãe Retirada');
+  assert.equal(bia.retirado.parentesco, 'Mãe');
+  assert.equal(bia.retirado.mesmo, false);
+  assert.ok(bia.retirado.em, 'horário da retirada');
+  assert.equal(p.criancas.find((c) => c.id === a2).retirado, undefined, 'irmão ainda não retirado');
+
+  // A avó chega depois: o único aluno dela já foi retirado (card todo em alerta)
+  await adm('POST', `/api/simular/${avo}`);
+  const v = await item(avo);
+  assert.equal(v.jaRetirados, v.criancas.length, 'todos retirados');
+
+  // Desfazer a entrega da mãe tira o aviso dos outros cards
+  const ent = (await adm('GET', '/api/fila')).corpo.entregues.find((x) => x.responsavel.id === mae);
+  await adm('POST', `/api/fila/${ent.id}/desfazer`);
+  assert.equal((await item(pai)).jaRetirados, 0, 'desfazer remove o aviso');
+  await adm('POST', `/api/fila/${ent.id}/entregar`, {});
+
+  // A mãe passa de novo no leitor (outro segundo): aparece como retirado por ela mesma
+  await new Promise((ok) => setTimeout(ok, 1100));
+  await adm('POST', `/api/simular/${mae}`);
+  assert.equal((await item(mae)).criancas[0].retirado.mesmo, true);
+  for (const x of (await adm('GET', '/api/fila')).corpo.aguardando.filter((x) => [mae, pai, avo].includes(x.responsavel.id))) await adm('POST', `/api/fila/${x.id}/entregar`, {});
+});
+
+test('[F47] retirado só vale para hoje', async () => {
+  const a = (await adm('POST', '/api/alunos', { nome: 'Ontem Aluno', foto: FOTO })).corpo.id;
+  const r1 = (await adm('POST', '/api/responsaveis', { nome: 'Ontem R1', foto: FOTO, alunos: [a] })).corpo.id;
+  const r2 = (await adm('POST', '/api/responsaveis', { nome: 'Ontem R2', foto: FOTO, alunos: [a] })).corpo.id;
+  await adm('POST', `/api/simular/${r1}`);
+  const it1 = (await adm('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel.id === r1);
+  await adm('POST', `/api/fila/${it1.id}/entregar`, {});
+  // joga a entrega para ontem direto no banco
+  const banco = new DatabaseSync(join(DADOS, 'escola.db'));
+  banco.prepare("UPDATE fila_retirada SET chegada = datetime('now','localtime','-1 day'), entregue_em = datetime('now','localtime','-1 day') WHERE id = ?").run(it1.id);
+  banco.close();
+  await adm('POST', `/api/simular/${r2}`);
+  const it2 = (await adm('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel.id === r2);
+  assert.equal(it2.jaRetirados, 0, 'retirada de ontem não conta');
+  await adm('POST', `/api/fila/${it2.id}/entregar`, {});
+});

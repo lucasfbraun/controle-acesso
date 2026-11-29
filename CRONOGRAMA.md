@@ -139,6 +139,11 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Admin → Dispositivos sem o card "Próximo vencimento" e sem colunas de datas (Licença até, Vencimento, Inserida em) para todos, inclusive o licenciador; a mensagem ao inserir token não mostra data. Vencimentos ficam só em `/licenciador`
 - [x] Documentação revisada: README (modo escuro, esqueceu a senha, e-mail no usuário, SMTP/Brevo, revogação, geradores de tokens, vínculo pelo aluno, card com vários alunos, instalador com embutido) e guia de instalação ("Depois de instalar")
 
+### Entregue em 29/11 (rodada 21)
+- [x] Confirmado: um aluno pode ser vinculado a vários responsáveis (pelo responsável ou pelo aluno; a lista de alunos mostra todos)
+- [x] **Aviso de aluno já retirado hoje** no painel: card em cor de alerta quando todos os alunos do responsável já foram entregues hoje (por outro responsável ou pelo mesmo), com quem retirou e o horário; botão "Ciente" (registra "Aluno(s) já retirado(s) anteriormente" se a observação estiver vazia). Retirada parcial: alunos já entregues riscados com selo "Retirado" e aviso "N alunos já foram retirados hoje". Atualiza ao vivo em cards já abertos; vale só para o dia; desfazer remove o aviso
+- [x] Testes F47 (vários responsáveis, parcial, total, mesmo responsável, desfazer, retirada de ontem não conta) — 43/43; capturas em 1920/1366/900 px nos dois temas
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -253,6 +258,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 29/11/2026 (21) | Aviso de aluno já retirado hoje (card em cor de alerta, parcial/total, ao vivo); F47; instalador regenerado. |
 | 29/11/2026 (20) | Admin sem "Próximo vencimento"/datas de licença; documentação revisada; instalador regenerado. |
 | 29/11/2026 (19) | Correção: painel atualiza ao vincular aluno; vínculo também pelo cadastro do aluno; instalador regenerado. |
 | 29/11/2026 (18) | Geradores de tokens criados pelo licenciador (só geram tokens); instalador regenerado. |

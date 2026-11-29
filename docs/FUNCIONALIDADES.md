@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **46 funcionalidades**, 41 testes.
+Total: **47 funcionalidades**, 43 testes.
 
 ## Acesso
 
@@ -51,6 +51,7 @@ Total: **46 funcionalidades**, 41 testes.
 | F19 | **Confirmar entrega** — Entregue, observação e desfazer, registrando quem confirmou. | Painel da TV | `painel.entregar` | fila de retirada, entrega, observação e desfazer |
 | F20 | **Atualização em tempo real** — Fila e status dos leitores enviados por SSE com reconexão automática. | Painel da TV | `painel.ver` | atualização em tempo real (SSE) |
 | F38 | **Som, relógio e tempo de espera** — Aviso sonoro a cada chegada, relógio e contador de espera com cores. | Painel da TV | `painel.ver` | — |
+| F47 | **Aviso de aluno já retirado hoje** — Aluno pode ter vários responsáveis. Se já foi entregue hoje e outro responsável (ou o mesmo) passa no leitor, o card fica em cor de alerta com "já foi retirado(a) hoje por X às HH:MM"; com vários alunos, só os já retirados ficam marcados. Vale só para o dia; desfazer a entrega remove o aviso. | Painel de retirada | `painel` | aluno com vários responsáveis: painel avisa que já foi retirado hoje<br>retirado só vale para hoje |
 
 ## Relatórios
 

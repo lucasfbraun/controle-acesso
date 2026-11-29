@@ -32,7 +32,8 @@ npm start
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status) e a mensagem confirma quantos alunos ficaram vinculados.
    O vínculo também pode ser feito pelo aluno ("Responsáveis que podem retirar"). Qualquer alteração de responsável, aluno ou turma aparece na hora nos painéis abertos
-4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica). O card mostra 1–2 alunos com fotos grandes e 3 ou mais em lista compacta ("Vai retirar · N alunos")
+4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica). O card mostra 1–2 alunos com fotos grandes e 3 ou mais em lista compacta ("Vai retirar · N alunos").
+   Um aluno pode ter **vários responsáveis**. Se ele já foi entregue **hoje** e outro responsável (ou o mesmo) passa no leitor, o card aparece em **cor de alerta** com "já foi retirado(a) hoje por *Nome (parentesco)* às *HH:MM*" e o botão vira **Ciente**; se só parte dos alunos já saiu, eles ficam riscados com o selo "Retirado" e o atendente entrega só os demais. No dia seguinte o aviso não vale mais; desfazer a entrega remove o aviso na hora
 5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
 6. **Histórico** no admin: retiradas e acessos por período (de/até, Hoje, 7 dias, Este mês), com busca, resumo e exportação para **Excel** (.xlsx) e **PDF** (relatório pronto para "Salvar como PDF")
 
