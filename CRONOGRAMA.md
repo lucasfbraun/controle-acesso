@@ -132,6 +132,8 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Vínculo também pelo cadastro do aluno** ("Responsáveis que podem retirar", com pesquisa) — F46
 - [x] Confirmação ao salvar: quantos alunos ficaram vinculados ao responsável (ou "sem alunos vinculados")
 - [x] Validado: teste com stream do painel (SSE) recebendo a fila nova após editar responsável e aluno; captura do formulário
+- [x] Vínculo Lucas × Igor (dados reais) refeito pela interface: o salvamento anterior não havia gravado o aluno
+- [x] **Card do painel com vários alunos**: 1–2 alunos em fotos grandes; 3+ em lista compacta de 2 colunas (3 na largura toda); 9+ rola dentro do card; "Vai retirar · N alunos"; nomes longos em até 2 linhas; cards não esticam até o mais alto da linha (validado por capturas em 1920, 1366 e 900 px)
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)

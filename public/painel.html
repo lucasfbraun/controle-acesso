@@ -24,7 +24,7 @@
   #relogio { font-family: var(--fonte-display); font-size: 32px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 
   .corpo { flex: 1; display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
-  #fila { padding: var(--s-lg) var(--s-xl); overflow-y: auto; display: grid; gap: var(--s-lg); grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-content: start; }
+  #fila { padding: var(--s-lg) var(--s-xl); overflow-y: auto; display: grid; gap: var(--s-lg); grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-content: start; align-items: start; }
 
   .vazio { grid-column: 1 / -1; min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-xs); text-align: center; }
   .vazio .t-headline { color: var(--ink); }
@@ -50,10 +50,22 @@
   .espera.medio { color: var(--alerta); } .espera.longo { color: var(--erro); font-weight: 600; }
 
   .rotulo { font-size: 14px; font-weight: 600; color: var(--ink-muted); }
-  .criancas { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--s-sm); }
-  .crianca { background: var(--canvas); border-radius: var(--r-md); padding: var(--s-sm); display: flex; flex-direction: column; gap: var(--s-xs); }
+  .rotulo .qtd { color: var(--ink-subtle); font-weight: 400; }
+  /* 1 ou 2 alunos: fotos grandes */
+  .criancas { display: grid; grid-template-columns: repeat(2, minmax(0, 168px)); gap: var(--s-sm); }
+  .criancas.c1 { grid-template-columns: minmax(0, 168px); }
+  .crianca { background: var(--canvas); border-radius: var(--r-md); padding: var(--s-sm); display: flex; flex-direction: column; gap: var(--s-xs); min-width: 0; }
   .crianca .foto { width: 100%; aspect-ratio: 1; border-radius: var(--r-sm); }
-  .crianca .nome { font-size: 17px; font-weight: 600; line-height: 1.2; }
+  .crianca .nome { font-size: 17px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .crianca .info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  /* 3 ou mais: lista compacta em colunas (foto menor ao lado do nome e da turma), sem esticar o card */
+  .criancas.lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-xs); }
+  .criancas.lista .crianca { flex-direction: row; align-items: center; gap: 10px; padding: var(--s-xs); }
+  .criancas.lista .foto { width: 46px; height: 46px; aspect-ratio: auto; flex: none; font-size: 18px; }
+  .criancas.lista .nome { font-size: 15px; }
+  .criancas.lista .turma { font-size: 12px; padding: 2px 9px; }
+  .criancas.lista .info { gap: 4px; }
+  .criancas.lista.muitos { max-height: 284px; overflow-y: auto; scrollbar-width: thin; } /* 9+ alunos: rola dentro do card */
   .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
   .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--alerta); font-size: 15px; background: var(--selo-alerta-fundo); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
 
@@ -86,6 +98,7 @@
     #fila { grid-template-columns: minmax(0, 1fr); padding: var(--s-md); }
     header { padding: var(--s-sm) var(--s-md); gap: var(--s-sm) var(--s-md); } .titulo { border: 0; padding: 0; }
     .item { grid-template-columns: 96px minmax(0, 1fr); padding: var(--s-md); gap: var(--s-md); } .resp .foto { width: 96px; height: 128px; }
+    .criancas.lista { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } /* card na largura toda: mais colunas */
   }
   @media (max-width: 600px) {
     header .marca img { height: 36px; } .titulo h1 { font-size: 18px; }
@@ -186,8 +199,9 @@
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
         <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span><span class="espera"></span></div>
-        ${f.criancas.length ? `<div class="rotulo">Vai retirar</div><div class="criancas">${f.criancas.map((c) => `
-          <div class="crianca">${foto(c.foto, c.nome)}<div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div>`).join('')}</div>`
+        ${f.criancas.length ? `<div class="rotulo">Vai retirar${f.criancas.length > 1 ? ` <span class="qtd">· ${f.criancas.length} alunos</span>` : ''}</div>
+          <div class="criancas${f.criancas.length === 1 ? ' c1' : ''}${f.criancas.length >= 3 ? ' lista' : ''}${f.criancas.length >= 9 ? ' muitos' : ''}">${f.criancas.map((c) => `
+          <div class="crianca">${foto(c.foto, c.nome)}<div class="info"><div class="nome">${esc(c.nome)}</div><div class="turma">${esc(c.turma || 'Sem turma')}</div></div></div>`).join('')}</div>`
           : `<div class="sem-vinculo">${icone('alerta')} Nenhum aluno vinculado a este responsável</div>`}
         <div class="acoes">
           <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">
