@@ -207,6 +207,16 @@ export function atualizarDispositivo(id, dados) {
   return { id };
 }
 
+/** Remove pessoas (usuário e face) de todos os leitores conectados — usado na redefinição do banco. */
+export async function removerPessoasDosDispositivos(ids) {
+  let removidos = 0, falhas = 0;
+  for (const [, c] of conexoes) {
+    if (!c.conectado || !c.leitor) continue;
+    for (const id of ids) { try { await c.leitor.removerUsuario(id); removidos++; } catch { falhas++; } }
+  }
+  return { removidos, falhas };
+}
+
 export function excluirDispositivo(id) {
   obter(id);
   parar(id);

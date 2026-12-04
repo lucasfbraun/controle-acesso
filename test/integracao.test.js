@@ -840,3 +840,51 @@ test('[F47] retirado só vale para hoje', async () => {
   assert.equal(it2.jaRetirados, 0, 'retirada de ontem não conta');
   await adm('POST', `/api/fila/${it2.id}/entregar`, {});
 });
+
+// Este teste apaga os dados da escola: deve ser o último do arquivo.
+test('[F50] licenciador redefine o banco de dados (escola volta ao estado de instalação nova)', async () => {
+  const tur = (await adm('POST', '/api/turmas', { nome: 'Redefinir T1' })).corpo.id;
+  const al = (await adm('POST', '/api/alunos', { nome: 'Aluno Redefinir', turma_id: tur, foto: FOTO })).corpo.id;
+  const rs = (await adm('POST', '/api/responsaveis', { nome: 'Resp Redefinir', foto: FOTO, alunos: [al] })).corpo.id;
+  await adm('POST', '/api/funcionarios', { nome: 'Func Redefinir', cargo: 'Portaria', foto: FOTO });
+  await adm('POST', `/api/simular/${rs}`);
+  const perfis = (await adm('GET', '/api/perfis')).corpo;
+  await adm('POST', '/api/usuarios', { nome: 'Usuária Escola', login: 'usuaria.redef', senha: 'senha-123', perfil_id: perfis[0].id });
+  const licencasAntes = (await lic('GET', '/api/licenciador/licencas')).corpo.licencas;
+  const identAntes = (await anon('GET', '/api/identidade')).corpo;
+
+  assert.equal((await adm('GET', '/api/licenciador/redefinir')).status, 403, 'escola não redefine');
+  assert.equal((await adm('POST', '/api/licenciador/redefinir', { senha: SENHA_ADMIN, confirmacao: 'REDEFINIR' })).status, 403);
+  const resumo = (await lic('GET', '/api/licenciador/redefinir')).corpo;
+  assert.equal(resumo.frase, 'REDEFINIR');
+  assert.ok(resumo.alunos >= 1 && resumo.responsaveis >= 1 && resumo.funcionarios >= 1 && resumo.turmas >= 1 && resumo.acessos >= 1 && resumo.retiradas >= 1 && resumo.usuarios >= 2);
+  assert.equal((await lic('POST', '/api/licenciador/redefinir', { senha: SENHA_LIC, confirmacao: 'apagar' })).status, 400, 'frase errada');
+  assert.equal((await lic('POST', '/api/licenciador/redefinir', { senha: 'errada', confirmacao: 'REDEFINIR' })).status, 403, 'senha errada');
+  assert.ok((await adm('GET', '/api/alunos')).corpo.length >= 1, 'nada foi apagado nas tentativas inválidas');
+
+  const r = await lic('POST', '/api/licenciador/redefinir', { senha: SENHA_LIC, confirmacao: 'redefinir' });
+  assert.equal(r.status, 200);
+  assert.equal(r.corpo.apagados.alunos, resumo.alunos);
+  const depois = (await lic('GET', '/api/licenciador/redefinir')).corpo;
+  for (const k of ['turmas', 'alunos', 'responsaveis', 'funcionarios', 'acessos', 'retiradas']) assert.equal(depois[k], 0, `${k} apagados`);
+  assert.equal(depois.usuarios, 1, 'só o admin inicial');
+
+  // Escola: sessões antigas encerradas, admin inicial com troca obrigatória, usuários antigos não existem
+  assert.equal((await adm('GET', '/api/alunos')).status, 401, 'sessão da escola encerrada');
+  const novo = cliente();
+  assert.equal((await novo('POST', '/api/login', { login: 'usuaria.redef', senha: 'senha-123' })).status, 401);
+  assert.equal((await novo('POST', '/api/login', { login: 'admin', senha: SENHA_ADMIN })).status, 200, 'admin com a senha inicial');
+  assert.equal((await novo('GET', '/api/eu')).corpo.trocarSenha, true, 'troca de senha exigida');
+  assert.deepEqual((await lic('GET', '/api/perfis')).corpo.map((p) => p.nome).sort(), ['Administrador', 'Portaria', 'Secretaria'], 'perfis padrão');
+
+  // Licenciador continua logado; licenças, identidade e fila
+  assert.equal((await lic('GET', '/api/eu')).status, 200, 'licenciador continua com acesso');
+  assert.deepEqual((await lic('GET', '/api/licenciador/licencas')).corpo.licencas.map((l) => l.id), licencasAntes.map((l) => l.id), 'licenças mantidas');
+  assert.equal((await anon('GET', '/api/identidade')).corpo.nomeEscola, identAntes.nomeEscola, 'identidade mantida');
+  const fila = (await lic('GET', '/api/fila')).corpo;
+  assert.equal(fila.aguardando.length + fila.entregues.length, 0, 'fila vazia');
+  assert.equal(readdirSync(join(DADOS, 'fotos')).length, 0, 'fotos apagadas');
+  // IDs de pessoas não se repetem (o leitor pode ainda ter o cadastro antigo)
+  const rs2 = (await lic('POST', '/api/responsaveis', { nome: 'Depois da redefinição', foto: FOTO, alunos: [] })).corpo.id;
+  assert.ok(rs2 > rs, 'ID novo maior que os antigos');
+});

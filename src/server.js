@@ -17,6 +17,7 @@ import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fa
 import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador } from './licencas.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
+import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
   renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas } from './dispositivos.js';
@@ -388,6 +389,13 @@ rota('POST', '/api/licenciador/smtp/testar', async (req) => {
   return { ok: true };
 }, { perm: PERM_LICENCIADOR });
 
+// --- Redefinir o banco de dados (só o licenciador; senha + frase de confirmação; backup antes)
+rota('GET', '/api/licenciador/redefinir', () => ({ ...resumoRedefinicao(), frase: FRASE_CONFIRMACAO }), { perm: PERM_LICENCIADOR });
+rota('POST', '/api/licenciador/redefinir', async (req) => {
+  const r = await redefinirBanco(await lerJson(req), req.usuario);
+  transmitirFila(); transmitir('leitor', statusLeitor());
+  return r;
+}, { perm: PERM_LICENCIADOR });
 rota('POST', '/api/licenciador/smtp/manter-ativa', async () => { await enviarManterAtiva({ forcar: true }); return obterConfigSmtp(); }, { perm: PERM_LICENCIADOR });
 
 // --- Esqueceu a senha? (rotas públicas)

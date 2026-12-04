@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **49 funcionalidades**, 45 testes.
+Total: **50 funcionalidades**, 46 testes.
 
 ## Acesso
 
@@ -102,4 +102,5 @@ Total: **49 funcionalidades**, 45 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
+| F50 | **Redefinir banco de dados** — Apaga usuários da escola, perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos e histórico; recria o admin inicial (troca obrigatória). Mantém licenciador, geradores, licenças/tokens, revogações, identidade, e-mail, backup e retenção (dispositivos opcionalmente). Senha do licenciador + frase REDEFINIR, backup de segurança antes, remoção nos leitores conectados. | Licenciador → Redefinir banco de dados | `licenciador` | licenciador redefine o banco de dados (escola volta ao estado de instalação nova) |
 | F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |

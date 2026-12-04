@@ -161,6 +161,13 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Paleta ajustada ao verde da logo oficial** `#38c808` (botões com texto escuro, contraste 7,5:1; links `#237c05` no claro); instalações com o verde anterior `#6cbd45` ou o azul antigo migram sozinhas
 - [x] **Vídeo institucional** (2min19, 1920×1080, modo escuro, escola fictícia "Demonstração", narração masculina neural pt-BR): login, turma, aluno, responsável com vínculo, vários responsáveis, funcionário, painel com chegada/entrega, aviso de aluno já retirado e histórico (chegada, entrega, espera, quem confirmou; acessos liberados e negados; Excel/PDF). Gravado em instância isolada com leitor simulado e pessoas fictícias (avatares ilustrados) — `dist/video/` (fora do git)
 
+### Entregue em 04/12 (rodada 25)
+- [x] **Redefinir banco de dados** no licenciador (só o licenciador principal; geradores e escola não acessam): mostra o que será apagado (com contagens) e o que será mantido; exige a senha do licenciador e digitar REDEFINIR; gera backup de segurança antes
+- [x] Apaga usuários da escola e perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos, acessos e retiradas; recria os perfis padrão e o `admin` com a senha inicial (troca obrigatória); encerra as sessões da escola (o licenciador continua logado)
+- [x] Mantém licenciador, geradores, licenças e tokens (token usado não volta a valer), revogações, identidade visual, SMTP, backup e retenção; opção de também remover os dispositivos (licenças voltam a ficar disponíveis)
+- [x] Leitores: as pessoas são removidas dos leitores conectados em segundo plano; IDs de pessoas não são reaproveitados e a leitura de eventos continua "de agora" (não reimporta acessos antigos do aparelho)
+- [x] Teste F50 (bloqueios, frase/senha erradas, apagamento, admin inicial, licenças e identidade mantidas, IDs novos) — 46/46
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -275,6 +282,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 04/12/2026 (25) | Redefinir banco de dados no licenciador (F50); instalador regenerado. |
 | 29/11/2026 (24) | Logo oficial (11 anos) e verde #38c808; vídeo institucional; instalador regenerado. |
 | 29/11/2026 (23) | Paleta e logo Lima e Lima no painel, admin, licenciador e logins (F49); instalador regenerado. |
 | 29/11/2026 (22) | E-mail semanal que mantém a chave SMTP do Brevo ativa (F48); destino embutido no instalador; instalador regenerado. |

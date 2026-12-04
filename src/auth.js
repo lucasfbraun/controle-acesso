@@ -17,7 +17,7 @@ export const PERMISSOES = {
   usuarios: 'Gerenciar usuários e perfis de acesso',
 };
 
-const PERFIS_PADRAO = [
+export const PERFIS_PADRAO = [
   { nome: 'Administrador', permissoes: Object.keys(PERMISSOES) },
   { nome: 'Secretaria', permissoes: ['painel.ver', 'painel.entregar', 'cadastros', 'historico'] },
   { nome: 'Portaria', permissoes: ['painel.ver', 'painel.entregar'] },
