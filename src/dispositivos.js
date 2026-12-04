@@ -242,6 +242,8 @@ export function renovarLicenca(id) {
 export async function testarConexao({ id, ip, porta, usuario, senha, modelo }) {
   const salvo = id ? obter(id) : null;
   if (!salvo && (!ip || !usuario || !senha)) throw erro('Informe IP, usuário e senha para testar');
+  const mudouDestino = salvo && ((ip && String(ip).trim() !== salvo.ip) || (porta && Number(porta) !== Number(salvo.porta)) || (usuario && String(usuario).trim() !== salvo.usuario));
+  if (mudouDestino && !senha) throw erro('Para testar com outro IP, porta ou usuário, informe também a senha do leitor');
   try { return await testar(salvo, { ip, porta, usuario, senha, modelo }); }
   catch (e) { if (e.status) throw e; throw erro(`Não foi possível conectar: ${e.cause?.code || e.message}`); }
 }

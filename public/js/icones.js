@@ -90,3 +90,14 @@ window.aplicarLogoLima = (raiz = document) => {
   });
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => aplicarLogoLima()); else aplicarLogoLima();
+
+// Foto que não carrega (arquivo apagado ou corrompido): troca por um marcador, sem handler inline (CSP).
+//   data-fallback="iniciais" → <div class="foto ph">INICIAIS</div>   ·   data-fallback="mini" → <span class="mini"></span>
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.fallback) return;
+  const el = document.createElement(img.dataset.fallback === 'mini' ? 'span' : 'div');
+  el.className = img.dataset.fallback === 'mini' ? 'mini' : 'foto ph';
+  if (img.dataset.fallback === 'iniciais') el.textContent = img.dataset.ini || '?';
+  img.replaceWith(el);
+}, true);

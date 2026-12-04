@@ -1,5 +1,6 @@
 // Processa eventos de acesso e distribui para os painéis conectados (Server-Sent Events).
 import { writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
@@ -121,10 +122,15 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   const pessoa = responsavelId && db.prepare('SELECT tipo FROM responsaveis WHERE id = ?').get(responsavelId);
   const existe = !!pessoa;
 
+  // Foto do evento: nome montado só com números (nunca com texto vindo do leitor) e tamanho limitado.
   let fotoEvento = null;
-  if (fotoBase64) {
-    fotoEvento = `ev-${utc}-${uid || 'x'}.jpg`;
-    try { writeFileSync(join(DIR_EVENTOS, fotoEvento), Buffer.from(fotoBase64, 'base64')); } catch { fotoEvento = null; }
+  const utcNum = Math.trunc(Number(utc));
+  if (fotoBase64 && Number.isFinite(utcNum) && utcNum > 0) {
+    const img = Buffer.from(String(fotoBase64), 'base64');
+    if (img.length > 0 && img.length <= 1024 * 1024) {
+      fotoEvento = `ev-${utcNum}-${responsavelId ?? 'x'}-${randomBytes(3).toString('hex')}.jpg`;
+      try { writeFileSync(join(DIR_EVENTOS, fotoEvento), img); } catch { fotoEvento = null; }
+    }
   }
 
   const r = db.prepare(`INSERT OR IGNORE INTO eventos (utc, user_id, responsavel_id, liberado, metodo, erro, origem, foto_evento, dispositivo_id)

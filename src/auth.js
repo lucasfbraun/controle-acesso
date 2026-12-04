@@ -130,15 +130,30 @@ function lerCookie(req, nome) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function cookieSessao(token, maxAgeSeg) {
-  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeg}`;
+export function cookieSessao(token, maxAgeSeg, seguro = false) {
+  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeg}${seguro ? '; Secure' : ''}`;
 }
+export const tokenDaRequisicao = (req) => lerCookie(req, COOKIE);
 
-export function login(loginTxt, senha) {
-  const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(String(loginTxt || '').trim());
-  // Compara mesmo quando o usuário não existe, para não revelar logins válidos pelo tempo de resposta.
-  const ok = u ? conferirSenha(senha, u.senha_hash) : (conferirSenha(senha, hashSenha('x')), false);
-  if (!u || !ok) throw Object.assign(new Error('Usuário ou senha inválidos'), { status: 401 });
+// Limite de tentativas de login: 8 erros por login+IP ou 30 por IP em 15 minutos → espera.
+const JANELA_LOGIN_MS = 15 * 60_000;
+const falhasLogin = new Map(); // chave -> [instantes]
+const recentes = (k) => (falhasLogin.get(k) || []).filter((t) => Date.now() - t < JANELA_LOGIN_MS);
+function registrarFalha(...chaves) { for (const k of chaves) falhasLogin.set(k, [...recentes(k), Date.now()]); }
+setInterval(() => { for (const k of falhasLogin.keys()) if (!recentes(k).length) falhasLogin.delete(k); }, JANELA_LOGIN_MS).unref?.();
+let hashFicticio = null; // comparado quando o login não existe: mesmo custo de um login real
+
+export function login(loginTxt, senha, ip = '') {
+  const lg = String(loginTxt || '').trim();
+  const kLogin = `l:${lg.toLowerCase()}|${ip}`, kIp = `i:${ip}`;
+  if (recentes(kLogin).length >= 8 || recentes(kIp).length >= 30) {
+    throw Object.assign(new Error('Muitas tentativas de login. Aguarde alguns minutos e tente de novo.'), { status: 429 });
+  }
+  const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(lg);
+  hashFicticio ||= hashSenha(randomBytes(16).toString('hex'));
+  const ok = u ? conferirSenha(senha, u.senha_hash) : (conferirSenha(String(senha || ''), hashFicticio), false);
+  if (!u || !ok) { registrarFalha(kLogin, kIp); throw Object.assign(new Error('Usuário ou senha inválidos'), { status: 401 }); }
+  falhasLogin.delete(kLogin);
   if (!u.ativo) throw Object.assign(new Error('Usuário desativado. Procure o administrador.'), { status: 403 });
   const token = randomBytes(32).toString('base64url');
   db.prepare('INSERT INTO sessoes (token, usuario_id, expira_em) VALUES (?, ?, ?)').run(token, u.id, Date.now() + DURACAO_MS());
@@ -218,13 +233,15 @@ export function excluirUsuario(id, atual) {
   db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
 }
 
-export function trocarMinhaSenha(usuarioId, atual, nova) {
+export function trocarMinhaSenha(usuarioId, atual, nova, tokenAtual = null) {
   const u = db.prepare('SELECT senha_hash FROM usuarios WHERE id = ?').get(usuarioId);
   if (!u || !conferirSenha(atual, u.senha_hash)) throw erro('Senha atual incorreta');
   validarSenhaNova(nova);
   if (nova === atual) throw erro('A nova senha deve ser diferente da atual');
   if (nova === config.admin.senha) throw erro('Não use a senha inicial do sistema');
   db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 0 WHERE id = ?').run(hashSenha(nova), usuarioId);
+  // As outras sessões deste usuário (outros navegadores) são encerradas; a atual continua.
+  db.prepare('DELETE FROM sessoes WHERE usuario_id = ? AND token IS NOT ?').run(usuarioId, tokenAtual);
 }
 
 export function listarPerfis() {

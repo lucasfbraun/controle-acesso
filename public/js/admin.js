@@ -1,0 +1,1214 @@
+// Comportamento da página admin.html.
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let eu = null; // usuário logado { nome, login, perfil, permissoes }
+  const pode = (perm) => !!eu && String(perm).split('|').some((p) => eu.permissoes.includes(p));
+  let dados = { turmas: [], alunos: [], responsaveis: [], funcionarios: [], dispositivos: [] };
+  let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#38c808', corDestaque: '#38c808', logo: null };
+  let aba = 'responsaveis';
+  const hojeISO = () => new Date().toLocaleDateString('sv-SE');
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  let historicoAtual = { ret: [], ev: [] };
+  let retencaoAtual = null;
+  let verificacaoAtual = null;
+  let dadosUsuarios = { usuarios: [], perfis: [] };
+  let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
+  let permissoesDisp = {};
+  const ROTULO_PERM = { 'painel.ver': 'Ver fila', 'painel.entregar': 'Confirmar entrega', cadastros: 'Cadastros', historico: 'Histórico',
+    leitor: 'Leitor', identidade: 'Identidade', usuarios: 'Usuários', dispositivos: 'Dispositivos', backup: 'Backup', diagnostico: 'Diagnóstico' };
+  const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
+  const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
+    turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
+  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}`;
+
+  // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
+  function filtrarTabela(id) {
+    const tab = document.getElementById(id); if (!tab) return;
+    const norm = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ª/g, 'a').replace(/º|°/g, 'o').toLowerCase();
+    const termo = norm(($(`[data-busca="${id}"]`)?.value || '').trim());
+    const turma = $(`[data-busca-turma="${id}"]`)?.value ?? '';
+    const sit = $(`[data-busca-sit="${id}"]`)?.value ?? '';
+    let visiveis = 0;
+    tab.querySelectorAll('tr[data-txt]').forEach((tr) => {
+      const ok = (!termo || termo.split(/\s+/).every((p) => norm(tr.dataset.txt).includes(p))) && (!turma || tr.dataset.turma === turma) && (!sit || tr.dataset.sit === sit);
+      tr.hidden = !ok; if (ok) visiveis++;
+    });
+    const sem = tab.querySelector('.sem-resultado');
+    if (sem) sem.hidden = visiveis > 0 || !tab.querySelector('tr[data-txt]');
+  }
+
+  // -------- Exportação --------
+  async function baixarExcel(tipo) {
+    const extra = tipo === 'retiradas' ? `&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}` : `&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
+    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
+    const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: nome });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  // PDF: relatório formatado em nova janela + diálogo de impressão ("Salvar como PDF").
+  function gerarPdf(tipo) {
+    const w = window.open('', '_blank');
+    if (!w) return toast('Permita pop-ups para gerar o PDF');
+    const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+    const periodo = filtros.inicio === filtros.fim ? fmtD(filtros.inicio) : `${fmtD(filtros.inicio)} a ${fmtD(filtros.fim)}`;
+    const marca = identidade.logo ? `<img src="${location.origin}/marca/${encodeURIComponent(identidade.logo)}" alt="">` : `<strong>${esc(identidade.nomeEscola)}</strong>`;
+    let titulo, cab, linhas, resumo = '';
+    if (tipo === 'retiradas') {
+      const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
+      const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
+      titulo = 'Relatório de retiradas';
+      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div></div>`;
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Observação'];
+      linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
+        f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`, f.observacao || '']);
+    } else {
+      titulo = 'Relatório de acessos no leitor facial';
+      cab = ['Data', 'Hora', 'Pessoa', 'Tipo', 'Resultado', 'Leitor'];
+      linhas = historicoAtual.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'), { responsavel: 'Responsável', funcionario: 'Funcionário' }[e.tipo_pessoa] || '—',
+        e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
+    }
+    const nomeLeitorFiltro = filtros.dispositivo ? (dados.dispositivos.find((d) => String(d.id) === String(filtros.dispositivo))?.nome || '') : '';
+    const filtrosTxt = [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`,
+      filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
+      tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
+      (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
+      @page { size: A4 ${tipo === 'retiradas' ? 'landscape' : 'portrait'}; margin: 14mm; }
+      * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
+      header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #d3cec6; padding-bottom: 10px; margin-bottom: 14px; }
+      header img { height: 34px; } header strong { font-size: 16px; font-weight: 600; }
+      h1 { font-size: 18px; font-weight: 600; margin: 0 0 2px; letter-spacing: -.3px; } .meta { color: #626260; font-size: 11px; }
+      .resumo { display: flex; gap: 10px; margin: 12px 0; } .resumo div { flex: 1; border: 1px solid #d3cec6; border-radius: 8px; padding: 8px 10px; }
+      .resumo span { display: block; color: #626260; font-size: 10px; } .resumo b { font-size: 16px; font-weight: 600; }
+      table { width: 100%; border-collapse: collapse; } th { text-align: left; font-weight: 600; font-size: 10px; color: #626260; background: #ebe7e1; padding: 6px; }
+      td { padding: 5px 6px; border-bottom: 1px solid #ebe7e1; vertical-align: top; } tr { break-inside: avoid; }
+      footer { margin-top: 12px; color: #9c9fa5; font-size: 9px; display: flex; justify-content: space-between; }
+      .lgpd { margin-top: 14px; padding: 8px 10px; border: 1px solid #d3cec6; border-radius: 6px; font-size: 10px; color: #626260; }
+    </style></head><body>
+      <header><div>${marca}</div><div class="meta">Gerado em ${new Date().toLocaleString('pt-BR')}</div></header>
+      <h1>${esc(titulo)}</h1><div class="meta">Período: ${esc(periodo)}${filtrosTxt ? ' · ' + esc(filtrosTxt) : ''} · ${linhas.length} registro(s)</div>
+      ${resumo}
+      <table><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>
+      ${linhas.map((l) => `<tr>${l.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cab.length}">Nenhum registro no período.</td></tr>`}
+      </tbody></table>
+      ${retencaoAtual ? `<p class="lgpd">${esc(retencaoAtual.texto)}</p>` : ''}
+      <footer><span>${esc(identidade.nomeEscola)}</span><span>Use "Salvar como PDF" no destino da impressão</span></footer>
+    </body></html>`);
+    w.document.close();
+    w.focus();
+    let impresso = false;
+    const imprimir = () => { if (!impresso) { impresso = true; w.print(); } };
+    if (w.document.readyState === 'complete') setTimeout(imprimir, 300); else w.addEventListener('load', () => setTimeout(imprimir, 200));
+    setTimeout(imprimir, 3000); // reserva, se o evento load não chegar
+  }
+
+  {
+    const dlg = document.getElementById('dlg');
+    const fecharNativo = dlg.close.bind(dlg);
+    dlg.close = (...a) => {
+      if (!dlg.open || dlg.classList.contains('fechando')) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fecharNativo(...a);
+      dlg.classList.add('fechando');
+      setTimeout(() => { dlg.classList.remove('fechando'); fecharNativo(...a); }, 170);
+    };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); dlg.close(); });
+  }
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); }
+
+  async function api(metodo, url, corpo) {
+    const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: corpo ? JSON.stringify(corpo) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && url !== '/api/login') { mostrarLogin(); throw new Error('Sessão expirada. Entre novamente.'); }
+    if (r.status === 403 && j.codigo === 'trocar_senha') { await exigirTrocaSenha(eu); return api(metodo, url, corpo); }
+    if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+    return j;
+  }
+
+  let timers = [];
+  // "Esqueceu a senha?" só aparece quando o envio de e-mail está configurado (licenciador → SMTP).
+  fetch('/api/senha/disponivel').then((r) => r.json()).then((d) => document.querySelectorAll('[data-esqueci]').forEach((el) => { el.hidden = !d.disponivel; })).catch(() => {});
+  function mostrarLogin(msg = '') {
+    timers.forEach(clearInterval); timers = [];
+    eu = null; $('#app').hidden = true; $('#login').hidden = false; $('#login-erro').textContent = msg;
+    setTimeout(() => $('#login-usuario').focus(), 50);
+  }
+  async function sair() { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); $('#senha').value = ''; mostrarLogin(); }
+
+  $('#form-login-adm').onsubmit = async (e) => {
+    e.preventDefault(); $('#login-erro').textContent = '';
+    try {
+      await api('POST', '/api/login', { login: $('#login-usuario').value, senha: $('#senha').value });
+      $('#senha').value = '';
+      await iniciar();
+    } catch (err) { $('#login-erro').textContent = err.message; }
+  };
+
+  // -------- Foto: recorta 3:4 e comprime < 95KB (limite do leitor: 100KB) --------
+  async function processarImagem(fonte, { largura = 480, altura = 640, maxBytes = 95 * 1024 } = {}) {
+    const cv = document.createElement('canvas'); cv.width = largura; cv.height = altura;
+    const ctx = cv.getContext('2d');
+    const sw = fonte.videoWidth || fonte.naturalWidth || fonte.width, sh = fonte.videoHeight || fonte.naturalHeight || fonte.height;
+    const alvo = largura / altura; let cw = sw, ch = sh;
+    if (sw / sh > alvo) cw = sh * alvo; else ch = sw / alvo;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, largura, altura);
+    ctx.drawImage(fonte, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, largura, altura);
+    for (let q = 0.9; q >= 0.4; q -= 0.08) {
+      const url = cv.toDataURL('image/jpeg', q);
+      if ((url.length - 23) * 0.75 <= maxBytes) return url;
+    }
+    return cv.toDataURL('image/jpeg', 0.35);
+  }
+  const arquivoParaImg = (file) => new Promise((ok, falha) => { const img = new Image(); img.onload = () => ok(img); img.onerror = falha; img.src = URL.createObjectURL(file); });
+  const LIMITE_KB = 100;
+  const bytesDataUrl = (url) => Math.ceil((url.length - url.indexOf(',') - 1) * 0.75);
+  /**
+   * Ajusta imagem da identidade para no máximo 100 KB.
+   * tipo 'logo': mantém transparência (PNG/WEBP), reduz dimensões se preciso; SVG só é aceito se já couber.
+   * tipo 'fundo': JPEG, até 1920×1080, reduz qualidade e depois dimensões.
+   */
+  async function ajustarImagem(arq, tipo) {
+    const max = LIMITE_KB * 1024;
+    if (arq.type === 'image/svg+xml') {
+      if (tipo !== 'logo') throw new Error('Use JPG, PNG ou WEBP para o fundo.');
+      if (arq.size > max) throw new Error(`SVG com ${Math.ceil(arq.size / 1024)} KB: o limite é 100 KB. Otimize o arquivo ou envie um PNG.`);
+      return arquivoParaDataUrl(arq);
+    }
+    if (arq.size <= max && tipo === 'logo' && arq.type === 'image/png') return arquivoParaDataUrl(arq);
+    const img = await arquivoParaImg(arq);
+    let [w, h] = [img.naturalWidth, img.naturalHeight];
+    const [mw, mh] = tipo === 'fundo' ? [1920, 1080] : [1200, 600];
+    const esc = Math.min(1, mw / w, mh / h); w = Math.round(w * esc); h = Math.round(h * esc);
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    for (let tentativa = 0; tentativa < 8; tentativa++) {
+      cv.width = w; cv.height = h; ctx.clearRect(0, 0, w, h);
+      if (tipo === 'fundo') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+      ctx.drawImage(img, 0, 0, w, h);
+      if (tipo === 'fundo') {
+        for (let q = 0.85; q >= 0.4; q -= 0.09) { const u = cv.toDataURL('image/jpeg', q); if (bytesDataUrl(u) <= max) return u; }
+      } else {
+        const png = cv.toDataURL('image/png'); if (bytesDataUrl(png) <= max) return png;
+        for (let q = 0.92; q >= 0.6; q -= 0.08) { const u = cv.toDataURL('image/webp', q); if (u.startsWith('data:image/webp') && bytesDataUrl(u) <= max) return u; }
+      }
+      w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+    }
+    throw new Error('Não foi possível reduzir a imagem para 100 KB. Use um arquivo mais simples.');
+  }
+  const arquivoParaDataUrl = (file) => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = falha; r.readAsDataURL(file); });
+
+  function montarFoto(container, fotoAtual, opts) {
+    let escolhida = null, stream = null;
+    container.innerHTML = `<div class="fotobox"><img src="${fotoAtual ? '/fotos/' + encodeURIComponent(fotoAtual) : ''}" alt=""><video autoplay playsinline hidden></video>
+      <div class="bts"><label class="btn btn-secundario">${icone('upload')} Escolher arquivo<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      <button type="button" class="btn btn-secundario" data-cam>${icone('camera')} Usar câmera</button><button type="button" class="btn btn-primario" data-capt hidden>Capturar</button>
+      <span class="dica">${opts?.dica || 'JPG, PNG ou WEBP. Comprimida automaticamente para até 100 KB.'}</span></div></div>`;
+    const img = $('img', container), video = $('video', container);
+    const aviso = $('.dica', container);
+    $('input', container).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      aviso.textContent = 'Processando foto…';
+      try {
+        escolhida = await processarImagem(await arquivoParaImg(f), opts);
+        img.src = escolhida;
+        aviso.textContent = 'Foto pronta. Clique em Salvar para gravar.';
+      } catch {
+        escolhida = null;
+        aviso.innerHTML = `<span style="color:var(--erro)">Não foi possível abrir "${esc(f.name)}". Use JPG, PNG ou WEBP (fotos HEIC do iPhone precisam ser convertidas).</span>`;
+      }
+      e.target.value = '';
+    };
+    $('[data-cam]', container).onclick = async () => {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); }
+      catch { return toast('Câmera indisponível (use http://localhost ou HTTPS)'); }
+      video.srcObject = stream; video.hidden = false; img.hidden = true; $('[data-capt]', container).hidden = false;
+    };
+    $('[data-capt]', container).onclick = async () => {
+      if (!video.videoWidth) return toast('Câmera ainda iniciando, tente de novo');
+      escolhida = await processarImagem(video, opts); img.src = escolhida; parar();
+      aviso.textContent = 'Foto capturada. Clique em Salvar para gravar.';
+    };
+    function parar() { stream?.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; img.hidden = false; $('[data-capt]', container).hidden = true; }
+    return { valor: () => escolhida, parar };
+  }
+
+  // -------- Dados --------
+  async function carregar() {
+    if (!pode('cadastros')) return;
+    const [turmas, alunos, responsaveis, funcionarios, disp] = await Promise.all([api('GET', '/api/turmas'), api('GET', '/api/alunos'),
+      api('GET', '/api/responsaveis'), api('GET', '/api/funcionarios'), api('GET', '/api/dispositivos')]);
+    dados = { turmas, alunos, responsaveis, funcionarios, dispositivos: disp.dispositivos };
+  }
+
+  async function status() {
+    try {
+      const s = await fetch('/api/status').then((r) => r.json());
+      const l = s.leitor;
+      $('#status').innerHTML = `<span title="${esc(l.dispositivos.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join('\n'))}"><span class="ponto ${l.ativos && l.conectados === l.ativos ? 'ok' : ''}"></span>${l.total ? `Leitores ${l.conectados}/${l.ativos}` : 'Nenhum leitor'}</span>
+        <span class="extra">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
+        <span class="extra">${s.paineis} painel(is)</span>
+        ${pode('licencas.gerar') ? `<a class="btn btn-terciario" href="/licenciador" title="Gerar tokens de licença">Licenciamento</a>` : ''}
+        <button class="btn btn-terciario" data-acao="minha-conta" title="Minha conta: ${esc(eu?.nome || '')}">${icone('usuario')} <span class="nome-usuario">${esc(eu?.nome || '')}</span></button>
+        <button class="btn btn-terciario btn-icone" data-acao="sair" title="Sair" aria-label="Sair">${icone('sair')}</button>`;
+    } catch { $('#status').innerHTML = '<span><span class="ponto"></span>Servidor offline</span>'; }
+  }
+
+  const foto = (arq) => arq ? `<img class="mini" src="/fotos/${encodeURIComponent(arq)}" alt="" data-fallback="mini">` : '<span class="mini"></span>';
+  const syncTag = (r) => ({ ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span><div class="sub" style="color:var(--erro);max-width:260px">${esc((r.sync_erro || '').replace(/^[^:]+: Foto não aceita: /, 'Foto recusada: ').replace(/\. Use foto.*$/, ''))}</div>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
+  const acessoTxt = (p) => !p.dispositivos ? '<span class="sub">Todos</span>'
+    : p.dispositivos.map((id) => dados.dispositivos.find((d) => d.id === id)?.nome).filter(Boolean).map((n) => `<span class="selo">${esc(n)}</span>`).join(' ') || '<span class="sub">Nenhum</span>';
+  const botaoAtivo = (p, rota) => `<button class="btn btn-secundario" data-acao="alternar-ativo" data-rota="${rota}" data-id="${p.id}" data-ativo="${p.ativo ? 0 : 1}"
+    title="${p.ativo ? 'Inativar: o leitor passa a negar o acesso' : 'Reativar o acesso no leitor'}">${p.ativo ? 'Inativar' : 'Ativar'}</button>`;
+  const vazio = (n, msg) => `<tr><td colspan="${n}" class="vazio-td">${msg}</td></tr>`;
+
+  // -------- Telas --------
+  const telas = {
+    responsaveis() {
+      const aluno = (id) => dados.alunos.find((a) => a.id === id);
+      const lista = dados.responsaveis;
+      return `<div class="barra"><h2>Responsáveis</h2><input class="campo" type="search" data-busca="tab-resp" placeholder="Buscar responsável ou aluno" value="${esc(filtros.resp)}">
+        <button class="btn btn-primario" data-acao="novo-resp">Novo responsável</button></div>
+        <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.flatMap((id) => [aluno(id)?.nome, aluno(id)?.turma])].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+          <td class="esconde-m">${esc(r.parentesco || '')}</td>
+          <td>${r.alunos.map((id) => { const a = aluno(id); return a ? `<span class="selo">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="sub">Nenhum</span>'}</td>
+          <td class="esconde-m">${acessoTxt(r)}</td>
+          <td>${syncTag(r)}</td>
+          <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="simular" data-id="${r.id}" title="Simular reconhecimento no painel" aria-label="Testar">${icone('testar')}</button>
+            <button class="btn btn-secundario btn-icone" data-acao="sync" data-id="${r.id}" title="Reenviar ao leitor" aria-label="Reenviar">${icone('sincronizar')}</button>
+            ${botaoAtivo(r, 'responsaveis')}
+            <button class="btn btn-secundario" data-acao="edit-resp" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(7, 'Nenhum responsável cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum responsável encontrado.</td></tr>
+        </table>`;
+    },
+    funcionarios() {
+      return `<div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
+        <button class="btn btn-primario" data-acao="novo-func">Novo funcionário</button></div>
+        <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
+        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
+          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+          <td>${esc(r.cargo || '—')}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
+          <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
+            ${botaoAtivo(r, 'funcionarios')}
+            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum funcionário cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
+        </table>`;
+    },
+    alunos() {
+      const resps = (a) => dados.responsaveis.filter((r) => r.alunos.includes(a.id));
+      return `<div class="barra"><h2>Alunos</h2>
+          <input class="campo" type="search" data-busca="tab-alunos" placeholder="Buscar aluno ou responsável" value="${esc(filtros.alunos)}">
+          <select class="campo" data-busca-turma="tab-alunos" style="max-width:200px"><option value="">Todas as turmas</option><option value="0" ${filtros.alunosTurma === '0' ? 'selected' : ''}>Sem turma</option>
+            ${dados.turmas.map((t) => `<option value="${t.id}" ${filtros.alunosTurma === String(t.id) ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>
+          <button class="btn btn-primario" data-acao="novo-aluno">Novo aluno</button></div>
+        <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Responsáveis</th><th></th></tr>
+        ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}">
+          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}</td><td>${esc(a.turma || '—')}</td>
+          <td>${resps(a).map((r) => `<span class="selo">${esc(r.nome)}</span>`).join('') || '<span class="sub">Nenhum</span>'}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhum aluno cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhum aluno encontrado.</td></tr>
+        </table>`;
+    },
+    turmas() {
+      return `<div class="barra"><h2>Turmas</h2>
+          <input class="campo" type="search" data-busca="tab-turmas" placeholder="Buscar turma ou período" value="${esc(filtros.turmas)}">
+          <button class="btn btn-primario" data-acao="nova-turma">Nova turma</button></div>
+        <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Alunos</th><th></th></tr>
+        ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td><td>${t.total_alunos}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(4, 'Nenhuma turma cadastrada.')}
+        <tr class="sem-resultado" hidden><td colspan="4" class="vazio-td">Nenhuma turma encontrada.</td></tr>
+        </table>`;
+    },
+    async eventos() {
+      const qs = queryHistorico();
+      const [ret, ev] = await Promise.all([
+        api('GET', `/api/retiradas?${queryRetiradas()}`),
+        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=5000`),
+      ]);
+      const opcoes = await api('GET', '/api/historico/opcoes');
+      const leitores = opcoes.leitores;
+      retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
+      historicoAtual = { ret, ev };
+      const entregues = ret.filter((f) => f.status === 'entregue');
+      const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
+      const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+      const multiDia = filtros.inicio !== filtros.fim;
+      const antesDoLimite = retencaoAtual && filtros.inicio < retencaoAtual.limiteHistorico;
+      return `<div class="barra"><h2>Histórico</h2></div>
+        ${retencaoAtual ? `<div class="aviso-lgpd">${icone('alerta')}<div><b>Política de retenção (LGPD).</b> ${esc(retencaoAtual.texto.replace(/^Política de retenção \(LGPD\): (.)/, (m, c) => c.toUpperCase()))}
+          ${antesDoLimite ? `<div style="color:var(--alerta);margin-top:4px">O período escolhido começa antes de ${retencaoAtual.limiteHistorico.split('-').reverse().join('/')}: registros anteriores a essa data já foram eliminados.</div>` : ''}</div></div>` : ''}
+        <form class="cartao filtros" id="form-filtros">
+          <label class="l">De<input class="campo" type="date" name="inicio" value="${filtros.inicio}"></label>
+          <label class="l">Até<input class="campo" type="date" name="fim" value="${filtros.fim}"></label>
+          <div class="atalhos"><span class="dica">Atalhos</span><div>
+            <button type="button" class="btn btn-terciario" data-periodo="hoje">Hoje</button>
+            <button type="button" class="btn btn-terciario" data-periodo="7">7 dias</button>
+            <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
+          <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
+            ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno, turma, documento, quem entregou, observação…" value="${esc(filtros.busca)}"></label>
+          <button class="btn btn-primario">Filtrar</button>
+          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin ? 'open' : ''}>
+            <summary>Mais filtros</summary>
+            <div class="mais-filtros-campos">
+              <label class="l">Turma<select class="campo" name="turmaH"><option value="">Todas</option>
+                ${opcoes.turmas.map((t) => `<option value="${t.id}" ${String(filtros.turmaH) === String(t.id) ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label>
+              <label class="l">Entregue por<select class="campo" name="entreguePor"><option value="">Qualquer pessoa</option>
+                <option value="__ninguem__" ${filtros.entreguePor === '__ninguem__' ? 'selected' : ''}>Sem entrega confirmada</option>
+                ${opcoes.entregadores.map((n) => `<option ${filtros.entreguePor === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+              <label class="l">Horário de<input class="campo" type="time" name="horaInicio" value="${esc(filtros.horaInicio)}"></label>
+              <label class="l">até<input class="campo" type="time" name="horaFim" value="${esc(filtros.horaFim)}"></label>
+              <label class="l">Espera mínima (min)<input class="campo" type="number" min="0" name="esperaMin" value="${esc(filtros.esperaMin)}" placeholder="0"></label>
+              <button type="button" class="btn btn-terciario" data-acao="limpar-filtros">Limpar filtros</button>
+            </div>
+            <p class="dica" style="margin:var(--s-xs) 0 0">Busca: acentos e maiúsculas são ignorados; várias palavras precisam aparecer (em qualquer campo); use aspas para frase exata, ex.: <code>"maria souza"</code>.
+              Turma e horário também filtram os acessos.</p>
+          </details>
+        </form>
+
+        <div class="secao">
+          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Retiradas</h3>
+            <select class="campo" id="f-status" style="max-width:170px"><option value="">Todas</option>
+              <option value="entregue" ${filtros.status === 'entregue' ? 'selected' : ''}>Entregues</option>
+              <option value="aguardando" ${filtros.status === 'aguardando' ? 'selected' : ''}>Aguardando</option></select>
+            <button class="btn btn-secundario" data-exportar="retiradas" data-formato="xlsx">${icone('planilha')} Excel</button>
+            <button class="btn btn-secundario" data-exportar="retiradas" data-formato="pdf">${icone('documento')} PDF</button></div>
+          <div class="resumo">
+            <div class="cartao"><div class="t-eyebrow">Retiradas</div><div class="num">${ret.length}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Entregues</div><div class="num">${entregues.length}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
+          </div>
+          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
+          ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
+            <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
+            <td>${esc(f.alunos || '—')}</td>
+            <td class="esconde-m">${esc(f.dispositivo || '—')}</td>
+            <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
+            <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
+            <td class="esconde-m">${f.espera_min ?? ''} min</td>
+            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 9 : 8, 'Nenhuma retirada no período.')}
+          </table>
+        </div>
+
+        <div class="secao">
+          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Acessos no leitor</h3>
+            <select class="campo" id="f-tipo" style="max-width:190px"><option value="">Responsáveis e funcionários</option>
+              <option value="responsavel" ${filtros.tipo === 'responsavel' ? 'selected' : ''}>Só responsáveis</option>
+              <option value="funcionario" ${filtros.tipo === 'funcionario' ? 'selected' : ''}>Só funcionários</option>
+              <option value="nao_identificado" ${filtros.tipo === 'nao_identificado' ? 'selected' : ''}>Não identificados</option></select>
+            <select class="campo" id="f-resultado" style="max-width:170px"><option value="">Todos</option>
+              <option value="liberado" ${filtros.resultado === 'liberado' ? 'selected' : ''}>Liberados</option>
+              <option value="negado" ${filtros.resultado === 'negado' ? 'selected' : ''}>Negados</option></select>
+            <button class="btn btn-secundario" data-exportar="acessos" data-formato="xlsx">${icone('planilha')} Excel</button>
+            <button class="btn btn-secundario" data-exportar="acessos" data-formato="pdf">${icone('documento')} PDF</button>
+            ${pode('leitor') ? '<button class="btn btn-terciario" data-acao="recuperar">Buscar nos dispositivos</button>' : ''}</div>
+          <table class="tabela"><tr><th>Data/hora</th><th>Pessoa</th><th>Tipo</th><th>Resultado</th><th class="esconde-m">Leitor</th></tr>
+          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : 'Não identificado'))}${e.cargo ? `<div class="sub">${esc(e.cargo)}</div>` : ''}</td>
+            <td>${e.tipo_pessoa === 'funcionario' ? '<span class="selo">Funcionário</span>' : e.tipo_pessoa === 'responsavel' ? '<span class="selo">Responsável</span>' : '<span class="sub">—</span>'}</td>
+            <td>${e.liberado ? '<span class="selo selo-ok">Liberado</span>' : `<span class="selo selo-erro">Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
+            <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(5, 'Nenhum acesso no período.')}
+          </table>
+          ${ev.length >= 5000 ? '<p class="dica" style="color:var(--alerta)">Mostrando os 5000 mais recentes (limite da tela e das exportações). Refine o período ou os filtros.</p>' : ''}
+        </div>`;
+    },
+    async leitor() {
+      const gerencia = pode('dispositivos');
+      const [{ dispositivos, licencas: res }, lic, modelos] = await Promise.all([
+        api('GET', '/api/dispositivos'),
+        gerencia ? api('GET', '/api/licencas') : Promise.resolve({ licencas: [] }),
+        gerencia ? api('GET', '/api/modelos') : Promise.resolve([]),
+      ]);
+      dadosDispositivos = { dispositivos, modelos, resumo: res };
+      const SIT = { conectado: '<span class="selo selo-ok">Conectado</span>', desconectado: '<span class="selo selo-erro">Desconectado</span>',
+        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>' };
+      const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', inativa: '<span class="selo selo-erro">Inativa</span>',
+        vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
+      // O admin não mostra vencimentos nem datas das licenças (nem para o licenciador): só se a licença está ativa.
+      // Vencimentos e datas ficam em /licenciador.
+      return `<div class="barra"><h2>Dispositivos</h2>
+          <input class="campo" type="search" data-busca="tab-disp" placeholder="Buscar nome, local, modelo, IP ou S/N" value="${esc(filtros.disp)}">
+          <select class="campo" data-busca-sit="tab-disp" style="max-width:190px">
+            ${[['', 'Todas as situações'], ['conectado', 'Conectados'], ['desconectado', 'Desconectados'], ['pausado', 'Pausados'], ['licenca_vencida', 'Licença inativa']]
+              .map(([v, t]) => `<option value="${v}" ${filtros.dispSit === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          ${gerencia ? `<button class="btn btn-secundario" data-acao="inserir-token">Inserir token</button>
+          <button class="btn btn-primario" data-acao="novo-dispositivo" ${res.disponiveis ? '' : 'disabled title="Sem licenças disponíveis. Insira um token."'}>Novo dispositivo</button>` : ''}</div>
+        <div class="resumo" style="grid-template-columns: repeat(3, 1fr)">
+          <div class="cartao"><div class="t-eyebrow">Licenças liberadas</div><div class="num">${res.total}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Em uso</div><div class="num">${res.emUso}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Disponíveis</div><div class="num" style="${res.disponiveis ? '' : 'color:var(--ink-subtle)'}">${res.disponiveis}</div></div>        </div>
+        ${res.inativas ? `<p class="dica" style="color:var(--erro);margin:0 0 var(--s-md)">${res.inativas} licença(s) inativa(s). Dispositivos com licença inativa param de enviar reconhecimentos para a fila — contate o fornecedor.</p>` : ''}
+        <table class="tabela" id="tab-disp"><tr><th>Dispositivo</th><th>Modelo</th><th class="esconde-m">Endereço</th><th>Situação</th><th class="esconde-m">Último contato</th><th></th></tr>
+        ${dispositivos.map((d) => `<tr data-txt="${esc([d.nome, d.local, d.modelo, d.ip, d.serial, d.firmware].join(' ').toLowerCase())}" data-sit="${d.situacao}"><td><div class="nome-linha">${esc(d.nome)}</div><div class="sub">${esc(d.local || '')}${d.serial ? ` · S/N ${esc(d.serial)}` : ''}</div></td>
+          <td>${esc(d.modelo)}<div class="sub">${esc(d.firmware || '')}</div></td>
+          <td class="esconde-m">${esc(d.ip)}${d.porta !== 80 ? ':' + d.porta : ''}</td>
+          <td>${SIT[d.situacao] || ''}${d.erro && d.situacao === 'desconectado' ? `<div class="sub" title="${esc(d.erro)}">${esc(d.erro.slice(0, 40))}</div>` : ''}</td>
+          <td class="esconde-m sub">${d.ultimoContato ? new Date(d.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</td>
+          <td class="acoes">
+            ${d.situacao === 'licenca_vencida' && gerencia ? `<button class="btn btn-primario" data-acao="renovar" data-id="${d.id}" ${res.disponiveis ? '' : 'disabled title="Insira um token novo"'}>Renovar licença</button>` : ''}
+            ${pode('leitor') && d.conectado ? `<button class="btn btn-secundario btn-icone" data-acao="hora" data-id="${d.id}" title="Acertar relógio" aria-label="Acertar relógio">${icone('relogio')}</button>
+              <button class="btn btn-secundario btn-icone" data-acao="recuperar" data-id="${d.id}" title="Buscar acessos no dispositivo" aria-label="Recuperar eventos">${icone('sincronizar')}</button>` : ''}
+            ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
+          || vazio(6, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}
+        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum dispositivo encontrado.</td></tr>
+        </table>
+        ${gerencia ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Licenças</h3></div>
+        <table class="tabela"><tr><th>Licença</th><th>Situação</th><th>Dispositivo</th><th></th></tr>
+        ${lic.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}</td>
+          <td>${SITL[l.situacao] || ''}</td><td>${esc(l.dispositivo || '—')}</td>
+          <td class="acoes">${l.situacao !== 'em_uso' ? `<button class="btn btn-perigo" data-acao="remover-licenca" data-id="${esc(l.id)}">Remover</button>` : ''}</td></tr>`).join('')
+          || vazio(6, 'Nenhum token inserido. Solicite tokens de licença ao fornecedor.')}
+        </table></div>` : ''}`;
+    },
+    async usuarios() {
+      const [usuarios, perfis] = await Promise.all([api('GET', '/api/usuarios'), api('GET', '/api/perfis')]);
+      dadosUsuarios = { usuarios, perfis };
+      const nomePerm = (k) => permissoesDisp[k] || k;
+      return `<div class="barra"><h2>Usuários</h2>
+          <input class="campo" type="search" data-busca="tab-usuarios" placeholder="Buscar nome, login, e-mail ou perfil" value="${esc(filtros.usuarios || '')}">
+          <button class="btn btn-primario" data-acao="novo-usuario">Novo usuário</button></div>
+        <table class="tabela" id="tab-usuarios"><tr><th>Nome</th><th>Login</th><th class="esconde-m">E-mail</th><th>Perfil</th><th>Situação</th><th class="esconde-m">Último acesso</th><th></th></tr>
+        ${usuarios.map((u) => `<tr data-txt="${esc([u.nome, u.login, u.email, u.perfil].join(' ').toLowerCase())}">
+          <td class="nome-linha">${esc(u.nome)}${u.id === eu.id ? ' <span class="selo">Você</span>' : ''}</td><td>${esc(u.login)}</td><td class="esconde-m sub">${esc(u.email || '—')}</td><td><span class="selo">${esc(u.perfil)}</span></td>
+          <td>${u.ativo ? '<span class="selo selo-ok">Ativo</span>' : '<span class="selo selo-erro">Inativo</span>'}</td>
+          <td class="esconde-m sub">${esc(u.ultimo_acesso || 'Nunca')}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-usuario" data-id="${u.id}">Editar</button></td></tr>`).join('')}
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum usuário encontrado.</td></tr>
+        </table>
+
+        <div class="secao"><div class="barra"><h2>Perfis de acesso</h2><button class="btn btn-primario" data-acao="novo-perfil">Novo perfil</button></div>
+        <table class="tabela"><tr><th>Perfil</th><th>Permissões</th><th>Usuários</th><th></th></tr>
+        ${perfis.map((p) => `<tr><td class="nome-linha">${esc(p.nome)}</td>
+          <td>${p.permissoes.map((k) => `<span class="selo" title="${esc(nomePerm(k))}">${esc(ROTULO_PERM[k] || k)}</span>`).join(' ') || '<span class="sub">Nenhuma</span>'}</td>
+          <td>${p.total_usuarios}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-perfil" data-id="${p.id}">Editar</button></td></tr>`).join('')}
+        </table></div>`;
+    },
+    async backup() {
+      const [{ config: c, backups }, ret] = await Promise.all([api('GET', '/api/backup'), api('GET', '/api/retencao')]);
+      const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+      const kb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
+      const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      return `<div class="barra"><h2>Backup</h2>
+          <button class="btn btn-primario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'} title="Gera um backup imediatamente na pasta configurada">Executar agora</button></div>
+        ${c.configurado ? '' : `<div class="cartao" style="border-color:var(--erro);margin-bottom:var(--s-md)"><b>Backup não configurado nesta instalação.</b>
+          <div class="sub">No servidor, execute <code>npm run backup:configurar -- &lt;senha&gt;</code> e reinicie a aplicação.</div></div>`}
+        <div class="resumo" style="grid-template-columns:repeat(3,1fr)">
+          <div class="cartao"><div class="t-eyebrow">Último backup</div><div class="num" style="font-size:20px">${quando(c.ultimo)}</div>
+            ${c.ultimoErro ? `<div class="sub" style="color:var(--erro)">${esc(c.ultimoErro)}</div>` : ''}</div>
+          <div class="cartao"><div class="t-eyebrow">Próximo backup</div><div class="num" style="font-size:20px">${c.ativo ? quando(c.proximo) : 'Automático desligado'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Backups na pasta</div><div class="num" style="font-size:20px">${backups.length}</div><div class="sub">mantendo os ${c.manter} mais recentes</div></div>
+        </div>
+        <form class="cartao" id="form-backup" style="display:grid;gap:var(--s-md)">
+          <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight: 600"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Backup automático</label>
+          <div class="linha">
+            <label class="l">Periodicidade<select class="campo" name="periodicidade">
+              <option value="diario" ${c.periodicidade === 'diario' ? 'selected' : ''}>Diário</option>
+              <option value="semanal" ${c.periodicidade === 'semanal' ? 'selected' : ''}>Semanal</option>
+              <option value="intervalo" ${c.periodicidade === 'intervalo' ? 'selected' : ''}>A cada N horas</option></select></label>
+            <div class="linha" style="gap:var(--s-sm)">
+              <label class="l" data-mostrar="diario semanal">Horário<input class="campo" type="time" name="hora" value="${c.hora}"></label>
+              <label class="l" data-mostrar="semanal">Dia<select class="campo" name="diaSemana">${DIAS.map((d, i) => `<option value="${i}" ${c.diaSemana === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+              <label class="l" data-mostrar="intervalo">A cada (horas)<input class="campo" type="number" min="1" max="168" name="intervaloHoras" value="${c.intervaloHoras}"></label>
+            </div>
+          </div>
+          <div class="l">Pasta de destino <span class="dica">nesta máquina (servidor)</span>
+            <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap"><input class="campo" name="pasta" value="${esc(c.pasta)}" style="flex:1;min-width:260px;font-family:var(--fonte-mono);font-size:14px">
+              <button type="button" class="btn btn-secundario" data-acao="escolher-pasta">Escolher pasta</button>
+              <button type="button" class="btn btn-terciario" data-acao="verificar-pasta">Verificar</button></div>
+            <span class="dica" id="pasta-res">Use um disco diferente do sistema ou uma pasta sincronizada (ex.: pendrive, HD externo, OneDrive) para proteger contra falhas do computador.</span></div>
+          <label class="l" style="max-width:260px">Manter os últimos<input class="campo" type="number" min="1" max="365" name="manter" value="${c.manter}"><span class="dica">backups mais antigos são apagados</span></label>
+          <p class="dica" style="margin:0">Os backups são criptografados. Só podem ser abertos com a senha de descriptografia, pelo licenciador.</p>
+          <div class="erro-txt" id="backup-erro"></div>
+          <div style="display:flex;justify-content:flex-end;gap:var(--s-xs)">
+            <button type="button" class="btn btn-secundario" data-acao="backup-agora" ${c.configurado ? '' : 'disabled'}>Executar agora</button>
+            <button class="btn btn-primario">Salvar configuração</button></div>
+        </form>
+        <form class="cartao secao" id="form-retencao" style="display:grid;gap:var(--s-md)">
+          <h3 class="t-card-title" style="margin:0">Retenção de dados (LGPD)</h3>
+          <p class="dica" style="margin:0">A LGPD exige guardar dados pessoais só pelo tempo necessário para a finalidade (art. 6º, III) e eliminá-los depois (arts. 15 e 16).
+            Os registros mais antigos que os prazos abaixo são apagados automaticamente, e a política aparece no Histórico e nos relatórios.</p>
+          <div class="linha">
+            <label class="l">Acessos e retiradas (meses)<input class="campo" type="number" min="1" max="60" name="mesesHistorico" value="${ret.mesesHistorico}"><span class="dica">Padrão: 12 meses</span></label>
+            <label class="l">Fotos registradas pelos leitores (dias)<input class="campo" type="number" min="1" max="365" name="diasFotosEventos" value="${ret.diasFotosEventos}"><span class="dica">Padrão: 30 dias</span></label>
+          </div>
+          <p class="dica" style="margin:0">Última limpeza: ${ret.ultimaExecucao ? new Date(ret.ultimaExecucao).toLocaleString('pt-BR') : '—'}${ret.ultimoResultado ? ` · eliminados ${ret.ultimoResultado.eventos} acesso(s), ${ret.ultimoResultado.retiradas} retirada(s), ${ret.ultimoResultado.fotos} foto(s)` : ''}.
+            Os backups seguem a quantidade configurada acima; cópias antigas são apagadas pela retenção de backups.</p>
+          <div class="erro-txt" id="retencao-erro"></div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primario">Salvar prazos</button></div>
+        </form>
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Backups na pasta</h3></div>
+        <table class="tabela"><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr>
+        ${backups.map((b) => `<tr><td><code style="font-size:13px">${esc(b.arquivo)}</code></td><td>${quando(b.criadoEm)}</td><td>${kb(b.tamanho)}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="baixar-backup" data-arquivo="${esc(b.arquivo)}">Baixar</button></td></tr>`).join('')
+          || vazio(4, 'Nenhum backup nesta pasta ainda.')}
+        </table></div>`;
+    },
+    async diagnostico() {
+      const d = await api('GET', '/api/diagnostico');
+      const u = d.ultimo;
+      const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+      const SEL = { ok: '<span class="selo selo-ok">OK</span>', alerta: '<span class="selo selo-alerta">Atenção</span>', erro: '<span class="selo selo-erro">Problema</span>',
+        passou: '<span class="selo selo-ok">Passou</span>', falhou: '<span class="selo selo-erro">Falhou</span>', sem_teste: '<span class="selo">Sem teste</span>',
+        pulado: '<span class="selo selo-alerta">Pulado</span>', manual: '<span class="selo" title="Validada manualmente (veja docs/FUNCIONALIDADES.md)">Validação manual</span>' };
+      const cobertas = d.funcionalidades.filter((f) => f.testes > 0).length;
+      const modulos = [...new Set(d.funcionalidades.map((f) => f.modulo))];
+      const v = verificacaoAtual;
+      return `<div class="barra"><h2>Diagnóstico</h2>
+          <button class="btn btn-secundario" data-acao="verificar-sistema">Verificar sistema</button>
+          <button class="btn btn-primario" data-acao="executar-testes" ${d.emExecucao ? 'disabled' : ''}>${d.emExecucao ? 'Testes em execução…' : 'Executar testes'}</button></div>
+        <p class="dica" style="margin:-4px 0 var(--s-md)"><b>Verificar sistema</b> confere o ambiente em uso (banco, leitores, licenças, backup, senhas, LGPD, serviço) sem alterar nada.
+          <b>Executar testes</b> roda a bateria automatizada em um servidor isolado, com dados temporários — não mexe nos dados reais nem nos leitores.</p>
+        <div class="resumo">
+          <div class="cartao"><div class="t-eyebrow">Funcionalidades mapeadas</div><div class="num">${d.funcionalidades.length}</div><div class="sub">${cobertas} cobertas por testes</div></div>
+          <div class="cartao"><div class="t-eyebrow">Últimos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? `${u.passou}/${u.total}` : '—'}</div>
+            <div class="sub">${u ? `${quando(u.executadoEm)} · ${(u.duracaoMs / 1000).toFixed(0)} s` : 'Ainda não executados'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Verificação do sistema</div><div class="num" style="font-size:22px">${v ? `${v.resumo.ok} OK` : '—'}</div>
+            <div class="sub">${v ? `${v.resumo.alerta} atenção · ${v.resumo.erro} problema(s)` : 'Clique em Verificar sistema'}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Falhas nos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? u.falhou : '—'}</div></div>
+        </div>
+        ${v ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Verificação do sistema</h3><span class="sub">${quando(v.executadoEm)}</span></div>
+          <table class="tabela"><tr><th>Situação</th><th>Item</th><th>Detalhe</th><th class="esconde-m">Funcionalidade</th></tr>
+          ${[...v.itens].sort((a, b) => ({ erro: 0, alerta: 1, ok: 2 }[a.status] - { erro: 0, alerta: 1, ok: 2 }[b.status])).map((i) => `<tr><td>${SEL[i.status]}</td><td class="nome-linha">${esc(i.nome)}</td><td class="sub">${esc(i.detalhe)}</td><td class="esconde-m"><code>${esc(i.funcionalidade)}</code></td></tr>`).join('')}
+          </table></div>` : ''}
+        ${u && u.falhou ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0;color:var(--erro)">Testes que falharam</h3></div>
+          <table class="tabela"><tr><th>Teste</th><th>Erro</th></tr>${u.testes.filter((t) => !t.ok && !t.todo).map((t) => `<tr><td class="nome-linha">${esc(t.nome)}</td><td class="sub">${esc(t.erro || '')}</td></tr>`).join('')}</table></div>` : ''}
+        ${u && (!u.total || u.execucaoComErro) ? `<div class="secao cartao" style="border-color:var(--erro)"><b>${u.tempoEsgotado ? 'Os testes passaram do tempo limite e foram encerrados.' : !u.total ? 'Os testes não puderam ser executados.' : `A execução terminou com erro (código ${u.codigoSaida}) — algum arquivo de teste pode não ter rodado.`}</b><pre style="white-space:pre-wrap;font-size:12px">${esc(u.saidaResumida || '')}</pre></div>` : ''}
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Mapa de funcionalidades</h3>
+          <input class="campo" type="search" data-busca="tab-func-mapa" placeholder="Buscar funcionalidade" value="${esc(filtros.mapa || '')}"></div>
+          <table class="tabela" id="tab-func-mapa"><tr><th>Código</th><th>Funcionalidade</th><th class="esconde-m">Onde</th><th class="esconde-m">Permissão</th><th>Testes</th><th>Resultado</th></tr>
+          ${modulos.map((m) => `<tr><td colspan="6" style="background:var(--canvas);font-weight: 600;font-size:13px;color:var(--ink-muted)">${esc(m)}</td></tr>`
+            + d.funcionalidades.filter((f) => f.modulo === m).map((f) => `<tr data-txt="${esc([f.id, f.nome, f.descricao, f.onde, f.modulo].join(' ').toLowerCase())}">
+              <td><code>${f.id}</code></td><td><div class="nome-linha">${esc(f.nome)}</div><div class="sub">${esc(f.descricao)}</div></td>
+              <td class="esconde-m sub">${esc(f.onde)}</td><td class="esconde-m"><code style="font-size:12px">${esc(f.permissao)}</code></td>
+              <td>${f.testes}</td><td>${u ? SEL[f.status] : '<span class="sub">Não executado</span>'}</td></tr>`).join('')).join('')}
+          <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhuma funcionalidade encontrada.</td></tr>
+          </table></div>
+        ${u && u.total ? `<details class="secao"><summary class="t-card-title" style="cursor:pointer">Todos os testes da última execução (${u.total})</summary>
+          <table class="tabela" style="margin-top:var(--s-sm)"><tr><th>Teste</th><th>Resultado</th><th>Tempo</th></tr>
+          ${u.testes.map((t) => `<tr><td style="padding-left:${12 + (t.nivel || 0) * 4}px">${esc(t.nome)}</td><td>${t.pulado ? SEL.pulado : t.ok ? SEL.passou : SEL.falhou}</td><td class="sub">${t.duracaoMs ?? '—'} ms</td></tr>`).join('')}</table></details>` : ''}`;
+    },
+    identidade() {
+      const i = identidade;
+      return `<div class="barra"><h2>Identidade visual</h2></div>
+        <div class="ident">
+          <form class="cartao" id="form-ident">
+            <label class="l">Nome da escola<input class="campo" name="nomeEscola" maxlength="80" value="${esc(i.nomeEscola)}"><span class="dica">Exibido no lugar da logo quando nenhuma for enviada, e no título das páginas.</span></label>
+            <div class="l">Logo
+              <div class="logo-area" id="logo-area">${i.logo ? `<img src="/marca/${encodeURIComponent(i.logo)}" alt="">` : '<span class="dica">Nenhuma logo enviada</span>'}</div>
+              <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap">
+                <label class="btn btn-secundario">${icone('upload')} Enviar logo<input type="file" id="logo-arq" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden></label>
+                <button type="button" class="btn btn-perigo" id="logo-remover" ${i.logo ? '' : 'hidden'}>Remover logo</button>
+              </div>
+              <ul class="especs">
+                <li><b>Formato recomendado:</b> SVG ou PNG com fundo transparente</li>
+                <li><b>Proporção:</b> horizontal, cerca de 4:1 (ex.: 800 × 200 px). Logos quadradas também funcionam</li>
+                <li><b>Tamanho mínimo:</b> 400 × 100 px, para ficar nítida na TV</li>
+                <li><b>Arquivo:</b> até 100 KB (PNG/JPG maiores são reduzidos automaticamente). Use uma versão legível sobre fundo claro (#f4f6f3)</li>
+                <li>Exibida com 48 px de altura no painel e 36 px no admin</li>
+              </ul>
+            </div>
+            <div class="linha">
+              <label class="l">Cor primária<div class="cor"><input type="color" name="corPrimaria" value="${i.corPrimaria}"><input class="campo" data-hex="corPrimaria" value="${i.corPrimaria}" maxlength="7"></div><span class="dica">Botões e etiqueta da turma.</span></label>
+              <label class="l">Cor de destaque<div class="cor"><input type="color" name="corDestaque" value="${i.corDestaque}"><input class="campo" data-hex="corDestaque" value="${i.corDestaque}" maxlength="7"></div><span class="dica">Contador da fila e chegada nova.</span></label>
+            </div>
+
+            <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Tela de login</h3><span class="dica">Vale para o login da administração e do painel da TV.</span></div>
+            <div class="linha">
+              <label class="l">Título<input class="campo" name="loginTitulo" maxlength="80" value="${esc(i.loginTitulo || '')}" placeholder="Bem-vindo"></label>
+              <label class="l">Cor de fundo<div class="cor"><input type="color" name="loginCorFundo" value="${i.loginCorFundo}"><input class="campo" data-hex="loginCorFundo" value="${i.loginCorFundo}" maxlength="7"></div></label>
+            </div>
+            <label class="l">Mensagem <span class="dica">opcional</span><input class="campo" name="loginMensagem" maxlength="240" value="${esc(i.loginMensagem || '')}" placeholder="Ex.: Use o usuário fornecido pela secretaria."></label>
+            <div class="linha">
+              <div class="l">Logo do login <span class="dica">se vazio, usa a logo principal</span>
+                <div class="logo-area pequena" id="llogo-area">${i.loginLogo ? `<img src="/marca/${encodeURIComponent(i.loginLogo)}" alt="">` : '<span class="dica">Usando a logo principal</span>'}</div>
+                <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap">
+                  <label class="btn btn-secundario">${icone('upload')} Enviar<input type="file" id="llogo-arq" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden></label>
+                  <button type="button" class="btn btn-perigo" id="llogo-remover" ${i.loginLogo ? '' : 'hidden'}>Remover</button>
+                </div>
+                <ul class="especs"><li>SVG ou PNG transparente, até 100 KB (PNG maior é reduzido automaticamente)</li><li>Horizontal até 4:1 ou quadrada, mín. 300 px de largura</li><li>Exibida com até 72 px de altura</li></ul>
+              </div>
+              <div class="l">Imagem de fundo <span class="dica">opcional</span>
+                <div class="logo-area pequena" id="lfundo-area">${i.loginFundo ? `<img src="/marca/${encodeURIComponent(i.loginFundo)}" alt="" style="max-height:100%;width:100%;object-fit:cover;border-radius:6px">` : '<span class="dica">Sem imagem, usa a cor de fundo</span>'}</div>
+                <div style="display:flex;gap:var(--s-xs);flex-wrap:wrap">
+                  <label class="btn btn-secundario">${icone('upload')} Enviar<input type="file" id="lfundo-arq" accept="image/jpeg,image/png,image/webp" hidden></label>
+                  <button type="button" class="btn btn-perigo" id="lfundo-remover" ${i.loginFundo ? '' : 'hidden'}>Remover</button>
+                </div>
+                <ul class="especs"><li>JPG ou WEBP, 1920 × 1080 px (16:9)</li><li>Até 100 KB: imagens maiores são comprimidas automaticamente</li><li>Prefira imagens suaves: o cartão de login fica por cima, no centro</li></ul>
+              </div>
+            </div>
+            <div class="erro-txt" id="ident-erro"></div>
+            <div style="display:flex;gap:var(--s-xs);justify-content:flex-end">
+              <button type="button" class="btn btn-terciario" id="ident-padrao">Restaurar cores padrão</button>
+              <button class="btn btn-primario">Salvar identidade</button>
+            </div>
+          </form>
+          <div>
+            <div class="t-eyebrow" style="margin-bottom:var(--s-xs)">Prévia do painel</div>
+            <div class="previa" id="previa"></div>
+            <div class="t-eyebrow" style="margin:var(--s-lg) 0 var(--s-xs)">Prévia da tela de login</div>
+            <div class="previa previa-login" id="previa-login"></div>
+          </div>
+        </div>`;
+    },
+  };
+
+  // Identidade: estado do formulário e prévia ao vivo
+  let identForm = null;
+  function montarIdentidade() {
+    const f = $('#form-ident'); if (!f) return;
+    identForm = { ...identidade, logoNovo: null, removerLogo: false, loginLogoNovo: null, removerLoginLogo: false, loginFundoNovo: null, removerLoginFundo: false };
+    const previa = () => {
+      const contraste = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); const L = 0.2126 * r + 0.7152 * g + 0.0722 * b; return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#fff' : '#111'; };
+      const logoSrc = identForm.logoNovo || (!identForm.removerLogo && identidade.logo ? '/marca/' + encodeURIComponent(identidade.logo) : null);
+      $('#previa').innerHTML = `<div class="p-topo"><div class="marca">${logoSrc ? `<img src="${logoSrc}" alt="">` : `<span class="nome-escola">${esc(f.nomeEscola.value || 'Escola')}</span>`}</div>
+          <span style="font-weight: 600">Fila de retirada</span><span class="p-pill" style="background:${identForm.corDestaque};color:${contraste(identForm.corDestaque)}">3</span></div>
+        <div class="p-corpo"><div class="p-item" style="border-color:${identForm.corDestaque}">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="nome-linha">Maria Souza</span><span class="sub">Chegou às 17:02</span></div>
+          <div><span class="p-pill" style="background:${identForm.corPrimaria};color:${contraste(identForm.corPrimaria)}">2º Ano B</span></div>
+          <div style="display:flex;justify-content:flex-end"><span class="btn" style="background:${identForm.corPrimaria};color:${contraste(identForm.corPrimaria)}">${icone('check')} Entregue</span></div>
+        </div></div>`;
+      // Prévia do login
+      const src = (novo, remover, atual) => novo || (!remover && atual ? '/marca/' + encodeURIComponent(atual) : null);
+      const llogo = src(identForm.loginLogoNovo, identForm.removerLoginLogo, identidade.loginLogo) || logoSrc;
+      const lfundo = src(identForm.loginFundoNovo, identForm.removerLoginFundo, identidade.loginFundo);
+      const pl = $('#previa-login');
+      pl.style.backgroundColor = identForm.loginCorFundo;
+      pl.style.backgroundImage = lfundo ? `url("${lfundo}")` : 'none';
+      pl.innerHTML = `<div class="pl-cartao">${llogo ? `<img src="${llogo}" alt="">` : `<span class="nome-linha">${esc(f.nomeEscola.value || 'Escola')}</span>`}
+        <div class="nome-linha" style="font-size:15px">${esc(f.loginTitulo.value || 'Bem-vindo')}</div>
+        ${f.loginMensagem.value ? `<div class="sub" style="font-size:11px">${esc(f.loginMensagem.value)}</div>` : ''}
+        <div class="pl-campo"></div><div class="pl-campo"></div><div class="pl-botao" style="background:${identForm.corPrimaria}"></div></div>`;
+    };
+    const syncCor = (nome, valor) => {
+      if (!/^#[0-9a-f]{6}$/i.test(valor)) return;
+      identForm[nome] = valor.toLowerCase();
+      f[nome].value = identForm[nome]; $(`[data-hex=${nome}]`, f).value = identForm[nome];
+      previa();
+    };
+    for (const nome of ['corPrimaria', 'corDestaque', 'loginCorFundo']) {
+      f[nome].oninput = () => syncCor(nome, f[nome].value);
+      $(`[data-hex=${nome}]`, f).oninput = (e) => syncCor(nome, e.target.value.trim());
+    }
+    f.nomeEscola.oninput = previa; f.loginTitulo.oninput = previa; f.loginMensagem.oninput = previa;
+    // Upload genérico de imagem da identidade (logo do login, fundo)
+    const configurarUpload = (prefixo, chaveNovo, chaveRemover, tipo, vazio, estiloImg = '') => {
+      $(`#${prefixo}-arq`).onchange = async (e) => {
+        const arq = e.target.files[0]; if (!arq) return;
+        try { identForm[chaveNovo] = await ajustarImagem(arq, tipo); }
+        catch (err) { $('#ident-erro').textContent = err.message || `Não foi possível abrir "${arq.name}".`; e.target.value = ''; return; }
+        identForm[chaveRemover] = false;
+        $('#ident-erro').textContent = arq.size > LIMITE_KB * 1024 ? `Imagem ajustada de ${Math.ceil(arq.size / 1024)} KB para ${Math.ceil(bytesDataUrl(identForm[chaveNovo]) / 1024)} KB (limite 100 KB).` : '';
+        $(`#${prefixo}-area`).innerHTML = `<img src="${identForm[chaveNovo]}" alt="" style="${estiloImg}">`; $(`#${prefixo}-remover`).hidden = false; previa();
+        e.target.value = '';
+      };
+      $(`#${prefixo}-remover`).onclick = () => { identForm[chaveNovo] = null; identForm[chaveRemover] = true; $(`#${prefixo}-area`).innerHTML = `<span class="dica">${vazio}</span>`; $(`#${prefixo}-remover`).hidden = true; previa(); };
+    };
+    configurarUpload('llogo', 'loginLogoNovo', 'removerLoginLogo', 'logo', 'Usando a logo principal');
+    configurarUpload('lfundo', 'loginFundoNovo', 'removerLoginFundo', 'fundo', 'Sem imagem, usa a cor de fundo', 'max-height:100%;width:100%;object-fit:cover;border-radius:6px');
+    $('#logo-arq').onchange = async (e) => {
+      const arq = e.target.files[0]; if (!arq) return;
+      try { identForm.logoNovo = await ajustarImagem(arq, 'logo'); } catch (err) { $('#ident-erro').textContent = err.message; e.target.value = ''; return; }
+      identForm.removerLogo = false; e.target.value = '';
+      const img = await arquivoParaImg(arq);
+      $('#ident-erro').textContent = img.naturalWidth && img.naturalWidth < 400 && !arq.type.includes('svg') ? `Aviso: logo com ${img.naturalWidth} px de largura pode ficar borrada na TV (recomendado ≥ 400 px).` : '';
+      $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
+    };
+    $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#38c808'); syncCor('corDestaque', '#38c808'); syncCor('loginCorFundo', '#f4f6f3'); };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); $('#ident-erro').textContent = '';
+      try {
+        identidade = await api('PUT', '/api/identidade', { nomeEscola: f.nomeEscola.value, corPrimaria: identForm.corPrimaria, corDestaque: identForm.corDestaque,
+          logo: identForm.logoNovo || undefined, removerLogo: identForm.removerLogo,
+          loginTitulo: f.loginTitulo.value, loginMensagem: f.loginMensagem.value, loginCorFundo: identForm.loginCorFundo,
+          loginLogoNovo: identForm.loginLogoNovo || undefined, removerLoginLogo: identForm.removerLoginLogo,
+          loginFundoNovo: identForm.loginFundoNovo || undefined, removerLoginFundo: identForm.removerLoginFundo });
+        aplicarMarca(identidade, 'Administração'); toast('Identidade salva. Os painéis abertos já foram atualizados.'); render();
+      } catch (err) { $('#ident-erro').textContent = err.message; }
+    };
+    previa();
+  }
+
+  let abaRenderizada = null;
+  /** Move o indicador do controle segmentado até a aba ativa. */
+  function moverIndicador(semTransicao) {
+    const nav = $('#abas'), ativa = nav?.querySelector('button.ativo:not([hidden])'), ind = nav?.querySelector('.indicador');
+    if (!ind) return;
+    if (!ativa) { ind.style.width = '0'; return; }
+    nav.classList.toggle('sem-transicao', !!semTransicao);
+    ind.style.width = ativa.offsetWidth + 'px';
+    ind.style.transform = `translateX(${ativa.offsetLeft}px)`;
+    if (semTransicao) requestAnimationFrame(() => nav.classList.remove('sem-transicao'));
+    ativa.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: semTransicao ? 'auto' : 'smooth' });
+  }
+  window.addEventListener('resize', () => moverIndicador(true));
+  /** Números dos cartões de resumo contam até o valor (somente ao entrar na aba). */
+  function contarNumeros(raiz) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    raiz.querySelectorAll('.resumo .num').forEach((el) => {
+      const m = /^(\d+)(.*)$/.exec(el.textContent.trim());
+      if (!m || Number(m[1]) < 2) return;
+      const alvo = Number(m[1]), resto = m[2], t0 = performance.now(), dur = 520;
+      const passo = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(alvo * (1 - Math.pow(1 - p, 3))) + resto; if (p < 1) requestAnimationFrame(passo); };
+      requestAnimationFrame(passo);
+    });
+  }
+
+  async function render() {
+    document.querySelectorAll('#abas button').forEach((b) => { b.hidden = !pode(b.dataset.perm); b.classList.toggle('ativo', b.dataset.aba === aba); });
+    if (!aba) { $('#conteudo').innerHTML = `<div class="cartao"><h3 class="t-card-title" style="margin:0 0 8px">Sem acesso à administração</h3>
+      <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
+    const trocouAba = abaRenderizada !== aba;
+    moverIndicador(abaRenderizada === null);
+    try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    if (trocouAba) {
+      // Entrada suave do conteúdo e das primeiras linhas das tabelas — só quando a aba muda (atualizações automáticas não piscam).
+      const c = $('#conteudo');
+      c.classList.remove('entrar'); void c.offsetWidth; c.classList.add('entrar');
+      c.querySelectorAll('.tabela > tbody').forEach((tb) => tb.classList.add('escalonar'));
+      contarNumeros(c);
+      abaRenderizada = aba;
+    }
+    if (aba === 'identidade') montarIdentidade();
+    const fr = $('#form-retencao');
+    if (fr) fr.onsubmit = async (e) => {
+      e.preventDefault(); $('#retencao-erro').textContent = '';
+      try { const r = await api('PUT', '/api/retencao', { mesesHistorico: Number(fr.mesesHistorico.value), diasFotosEventos: Number(fr.diasFotosEventos.value) });
+        toast(`Prazos salvos. Limpeza executada: ${r.ultimoResultado.eventos + r.ultimoResultado.retiradas} registro(s) eliminado(s).`); render(); }
+      catch (err) { $('#retencao-erro').textContent = err.message; }
+    };
+    const fb = $('#form-backup');
+    if (fb) {
+      const mostrar = () => fb.querySelectorAll('[data-mostrar]').forEach((el) => { el.hidden = !el.dataset.mostrar.split(' ').includes(fb.periodicidade.value); });
+      fb.periodicidade.onchange = mostrar; mostrar();
+      fb.onsubmit = async (e) => {
+        e.preventDefault(); $('#backup-erro').textContent = '';
+        try {
+          await api('PUT', '/api/backup', { ativo: fb.ativo.checked, periodicidade: fb.periodicidade.value, hora: fb.hora.value, diaSemana: Number(fb.diaSemana.value),
+            intervaloHoras: Number(fb.intervaloHoras.value), pasta: fb.pasta.value, manter: Number(fb.manter.value) });
+          toast('Configuração de backup salva'); render();
+        } catch (err) { $('#backup-erro').textContent = err.message; }
+      };
+    }
+    // Buscas instantâneas (responsáveis, alunos, turmas)
+    const chave = { 'tab-func-mapa': 'mapa', 'tab-disp': 'disp', 'tab-resp': 'resp', 'tab-func': 'func', 'tab-alunos': 'alunos', 'tab-turmas': 'turmas', 'tab-usuarios': 'usuarios' };
+    document.querySelectorAll('[data-busca]').forEach((inp) => {
+      const id = inp.dataset.busca;
+      inp.oninput = () => { filtros[chave[id]] = inp.value; filtrarTabela(id); };
+      filtrarTabela(id);
+    });
+    const selSit = $('[data-busca-sit]');
+    if (selSit) selSit.onchange = () => { filtros.dispSit = selSit.value; filtrarTabela(selSit.dataset.buscaSit); };
+    const selTurma = $('[data-busca-turma]');
+    if (selTurma) selTurma.onchange = () => { filtros.alunosTurma = selTurma.value; filtrarTabela(selTurma.dataset.buscaTurma); };
+
+    // Histórico: período, atalhos, situação/resultado
+    const ff = $('#form-filtros');
+    if (ff) {
+      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; };
+      ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render(); };
+      for (const n of ['turmaH', 'entreguePor']) ff[n].onchange = () => ff.requestSubmit();
+      ff.dispositivo.onchange = () => ff.requestSubmit();
+      ff.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
+        const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
+        filtros.fim = iso(hoje);
+        filtros.inicio = b.dataset.periodo === 'hoje' ? iso(hoje)
+          : b.dataset.periodo === '7' ? iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6))
+          : iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+        filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render();
+      });
+      $('#f-tipo').onchange = (e) => { filtros.tipo = e.target.value; render(); };
+      $('#f-status').onchange = (e) => { filtros.status = e.target.value; render(); };
+      $('#f-resultado').onchange = (e) => { filtros.resultado = e.target.value; render(); };
+    }
+  }
+
+  // -------- Formulários --------
+  function abrirDialogo(html, aoSalvar, aoMontar) {
+    const dlg = $('#dlg'), form = $('#dlg-form');
+    form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
+      <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button><button class="btn btn-primario" id="f-salvar">Salvar</button></div>`;
+    const ctx = aoMontar?.(form) || {};
+    const fechar = () => { ctx.foto?.parar(); dlg.close(); };
+    $('[data-fechar]', form).onclick = fechar;
+    form.onsubmit = async (e) => {
+      e.preventDefault(); $('#f-salvar').disabled = true; $('#f-erro').textContent = '';
+      try { await aoSalvar(form, ctx); fechar(); await carregar(); render(); status(); }
+      catch (err) { $('#f-erro').textContent = err.message; }
+      finally { $('#f-salvar').disabled = false; }
+    };
+    dlg.showModal();
+  }
+
+  const botaoExcluir = (f, msg, url) => {
+    $('#f-extra', f).innerHTML = '<button type="button" class="btn btn-perigo" data-del>Excluir</button>';
+    $('[data-del]', f).onclick = async () => { if (confirm(msg)) { await api('DELETE', url); $('#dlg').close(); await carregar(); render(); } };
+  };
+
+  function formTurma(t = {}) {
+    abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
+      <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
+      <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>`,
+      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
+      (f) => { if (t.id) botaoExcluir(f, 'Excluir turma? Os alunos ficarão sem turma.', `/api/turmas/${t.id}`); });
+  }
+
+  function formAluno(a = {}) {
+    const vinc = (r) => !!a.id && r.alunos.includes(a.id);
+    abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
+      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
+      <label class="l">Turma<select class="campo" name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
+      <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
+      <div class="l">Responsáveis que podem retirar
+        ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
+        <div class="lista-alunos">${[...dados.responsaveis]
+          .sort((x, y) => (vinc(y) - vinc(x)) || x.nome.localeCompare(y.nome))
+          .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
+          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(),
+          responsaveis: [...f.querySelectorAll('[name=resps]:checked')].map((i) => Number(i.value)) };
+        a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c);
+        toast(c.responsaveis.length ? `Aluno salvo · ${c.responsaveis.length} responsável(is) pode(m) retirar` : 'Aluno salvo · nenhum responsável vinculado');
+      },
+      (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
+        const busca = $('#busca-resps', f);
+        if (busca) {
+          busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+          busca.oninput = () => { const termos = busca.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            f.querySelectorAll('.lista-alunos label[data-txt]').forEach((l) => { l.hidden = !termos.every((t) => l.dataset.txt.includes(t)); }); };
+        }
+        return { foto: montarFoto($('#f-foto', f), a.foto, { largura: 400, altura: 400, maxBytes: 95 * 1024 }) }; });
+  }
+
+  /** Bloco "Dispositivos com acesso" para responsáveis e funcionários. */
+  function blocoDispositivos(p) {
+    const todos = !p.dispositivos;
+    return `<div class="l">Dispositivos com acesso
+      <div class="lista-alunos" style="max-height:none">
+        <label><input type="radio" name="acesso" value="todos" ${todos ? 'checked' : ''}> Todos os dispositivos <span class="dica">inclui os que forem cadastrados depois</span></label>
+        <label><input type="radio" name="acesso" value="selecionar" ${todos ? '' : 'checked'}> Somente os selecionados</label>
+        <div id="lista-disp" style="padding-left:24px" ${todos ? 'hidden' : ''}>
+          ${dados.dispositivos.map((d) => `<label><input type="checkbox" name="disp" value="${d.id}" ${p.dispositivos?.includes(d.id) ? 'checked' : ''}> ${esc(d.nome)} <span class="dica">${esc(d.local || d.modelo)}</span></label>`).join('')
+            || '<span class="dica">Nenhum dispositivo cadastrado.</span>'}
+        </div></div></div>`;
+  }
+  const lerDispositivosForm = (f) => f.querySelector('[name=acesso]:checked')?.value === 'selecionar'
+    ? [...f.querySelectorAll('[name=disp]:checked')].map((i) => Number(i.value)) : null;
+  const ligarDispositivosForm = (f) => f.querySelectorAll('[name=acesso]').forEach((r) => r.onchange = () => { $('#lista-disp', f).hidden = r.value !== 'selecionar' || !r.checked; });
+  const campoConsentimento = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="consentimento" ${p.consentimento_em ? 'checked' : ''}>
+    Termo de consentimento (LGPD) assinado <span class="dica">${p.consentimento_em ? 'registrado em ' + new Date(p.consentimento_em.replace(' ', 'T')).toLocaleDateString('pt-BR') : 'uso de foto e biometria facial'}</span></label>`;
+  const seloTermo = (p) => p.consentimento_em ? '' : ' <span class="selo selo-alerta" title="Termo de consentimento LGPD não registrado">Sem termo</span>';
+  const campoAtivo = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo
+    <span class="dica">Inativo continua cadastrado no leitor, mas o acesso é negado</span></label>`;
+
+  function formFunc(r = { ativo: 1, dispositivos: null }) {
+    abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
+      <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
+      <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" value="${esc(r.cargo || '')}" placeholder="Professor(a), portaria, limpeza"></label></div>
+      <datalist id="cargos"><option>Professor(a)<option>Coordenação<option>Direção<option>Secretaria<option>Portaria<option>Limpeza<option>Cozinha<option>Manutenção</datalist>
+      <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
+      <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      <div class="l">Foto do rosto <span class="dica">Enviada aos leitores</span><div id="f-foto"></div></div>
+      ${blocoDispositivos(r)}
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+          ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
+        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
+        r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
+        toast('Funcionário salvo. Enviando aos leitores.');
+      },
+      (f) => {
+        if (r.id) botaoExcluir(f, 'Excluir funcionário? Ele também será removido dos leitores.', `/api/funcionarios/${r.id}`);
+        ligarDispositivosForm(f);
+        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos ou boné. Padrão 3x4. Comprimida para até 100 KB.' }) };
+      });
+  }
+
+  function formResp(r = { alunos: [], ativo: 1, dispositivos: null }) {
+    abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} responsável</h3>
+      <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
+      <label class="l">Parentesco<input class="campo" name="parentesco" list="parentescos" value="${esc(r.parentesco || '')}" placeholder="Mãe, pai, avó, motorista"></label></div>
+      <datalist id="parentescos"><option>Mãe<option>Pai<option>Avó<option>Avô<option>Tio(a)<option>Irmão(ã)<option>Motorista<option>Babá</datalist>
+      <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
+      <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      <div class="l">Foto do rosto <span class="dica">Enviada ao leitor facial</span><div id="f-foto"></div></div>
+      <div class="l">Alunos que pode retirar
+        ${dados.alunos.length ? `<input class="campo busca-alunos" type="search" id="busca-alunos" placeholder="Pesquisar aluno ou turma" autocomplete="off">` : ''}
+        <div class="lista-alunos">${dados.alunos.length ? `<div class="marcados" id="marcados"></div>` : ''}${[...dados.alunos]
+          .sort((x, y) => (r.alunos.includes(y.id) - r.alunos.includes(x.id)) || x.nome.localeCompare(y.nome))
+          .map((a) => `<label data-txt="${esc([a.nome, a.turma].join(' ').toLowerCase())}"><input type="checkbox" name="alunos" value="${a.id}" ${r.alunos.includes(a.id) ? 'checked' : ''}>${esc(a.nome)} <span class="dica">${esc(a.turma || '')}</span></label>`).join('')
+          || '<span class="dica">Cadastre alunos primeiro.</span>'}
+          <span class="dica" id="alunos-nenhum" hidden>Nenhum aluno encontrado.</span></div></div>
+      ${blocoDispositivos(r)}
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}`,
+      async (f, ctx) => {
+        const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+          alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
+        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
+        r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
+        toast(c.alunos.length ? `Responsável salvo com ${c.alunos.length} aluno(s). Enviando ao leitor.` : 'Responsável salvo sem alunos vinculados. Enviando ao leitor.');
+      },
+      (f) => { if (r.id) botaoExcluir(f, 'Excluir responsável? Ele também será removido do leitor.', `/api/responsaveis/${r.id}`);
+        ligarDispositivosForm(f);
+        // Pesquisa na lista de alunos do vínculo (marcados aparecem primeiro)
+        const busca = $('#busca-alunos', f);
+        const contar = () => { const n = f.querySelectorAll('[name=alunos]:checked').length; const m = $('#marcados', f); if (m) m.textContent = n ? `${n} aluno(s) selecionado(s)` : 'Nenhum aluno selecionado'; };
+        if (busca) {
+          busca.oninput = () => {
+            const termos = busca.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            let vis = 0;
+            f.querySelectorAll('.lista-alunos label[data-txt]').forEach((l) => { const ok = termos.every((t) => l.dataset.txt.includes(t)); l.hidden = !ok; if (ok) vis++; });
+            $('#alunos-nenhum', f).hidden = vis > 0;
+          };
+          busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); }; // Enter não envia o formulário
+          f.querySelectorAll('[name=alunos]').forEach((c) => c.onchange = contar);
+          contar();
+        }
+        return { foto: montarFoto($('#f-foto', f), r.foto, { dica: 'Rosto de frente, fundo neutro, sem óculos ou boné. Padrão 3x4. Comprimida para até 100 KB.' }) }; });
+  }
+
+  function formUsuario(u = { ativo: 1 }) {
+    abrirDialogo(`<h3>${u.id ? 'Editar' : 'Novo'} usuário</h3>
+      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(u.nome || '')}"></label>
+      <label class="l">Login<input class="campo" name="login" required value="${esc(u.login || '')}" autocomplete="off" placeholder="ex.: maria.silva"></label></div>
+      <label class="l">E-mail <span class="dica">opcional · usado para recuperar a senha ("Esqueceu a senha?")</span>
+        <input class="campo" type="email" name="email" maxlength="120" value="${esc(u.email || '')}" autocomplete="off" placeholder="ex.: maria@escola.com.br"></label>
+      <div class="linha"><label class="l">Perfil de acesso<select class="campo" name="perfil_id" required><option value="">Selecione</option>
+        ${dadosUsuarios.perfis.map((p) => `<option value="${p.id}" ${u.perfil_id === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>
+      <label class="l">${u.id ? 'Nova senha <span class="dica">deixe em branco para manter</span>' : 'Senha'}<input class="campo" type="password" name="senha" autocomplete="new-password" ${u.id ? '' : 'required'} minlength="6"></label></div>
+      ${u.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}> Ativo <span class="dica">Usuário inativo não consegue entrar</span></label>` : ''}`,
+      async (f) => {
+        const c = { nome: f.nome.value, login: f.login.value.trim(), email: f.email.value.trim(), perfil_id: Number(f.perfil_id.value), senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
+        u.id ? await api('PUT', `/api/usuarios/${u.id}`, c) : await api('POST', '/api/usuarios', c);
+        toast('Usuário salvo');
+        if (u.id === eu.id) eu = await api('GET', '/api/eu');
+      },
+      (f) => { if (u.id && u.id !== eu.id) botaoExcluir(f, `Excluir o usuário ${u.nome}? O histórico de entregas continua com o nome dele.`, `/api/usuarios/${u.id}`); });
+  }
+
+  function formPerfil(p = { permissoes: [] }) {
+    abrirDialogo(`<h3>${p.id ? 'Editar' : 'Novo'} perfil de acesso</h3>
+      <label class="l">Nome do perfil<input class="campo" name="nome" required value="${esc(p.nome || '')}" placeholder="Ex.: Coordenação"></label>
+      <div class="l">Permissões<div class="lista-alunos" style="max-height:none">
+        ${Object.entries(permissoesDisp).map(([k, desc]) => `<label><input type="checkbox" name="perm" value="${k}" ${p.permissoes.includes(k) ? 'checked' : ''}>
+          <span><b style="font-weight: 600">${esc(ROTULO_PERM[k] || k)}</b> <span class="dica">${esc(desc)}</span></span></label>`).join('')}
+      </div></div>`,
+      async (f) => {
+        const c = { nome: f.nome.value, permissoes: [...f.querySelectorAll('[name=perm]:checked')].map((i) => i.value) };
+        p.id ? await api('PUT', `/api/perfis/${p.id}`, c) : await api('POST', '/api/perfis', c);
+        toast('Perfil salvo');
+        eu = await api('GET', '/api/eu');
+      },
+      (f) => { if (p.id) botaoExcluir(f, `Excluir o perfil ${p.nome}?`, `/api/perfis/${p.id}`); });
+  }
+
+  function formToken() {
+    abrirDialogo(`<h3>Inserir token de licença</h3>
+      <p class="muted" style="margin:0;font-size:14px">Cada token libera 1 dispositivo. Um token só pode ser usado uma vez.</p>
+      <label class="l">Token<textarea class="campo" name="token" rows="3" required placeholder="CA1-..." style="font-family:var(--fonte-mono);font-size:13px;resize:vertical"></textarea></label>`,
+      async (f) => {
+        const l = await api('POST', '/api/licencas', { token: f.token.value });
+        toast('Licença liberada');
+      });
+    $('#f-salvar').textContent = 'Inserir';
+  }
+
+  function formDispositivo(d = { porta: 80, usuario: 'admin', ativo: 1 }) {
+    const modelos = dadosDispositivos.modelos;
+    abrirDialogo(`<h3>${d.id ? 'Editar' : 'Novo'} dispositivo</h3>
+      ${d.id ? '' : `<p class="muted" style="margin:0;font-size:14px">Ao salvar, 1 licença será utilizada (${dadosDispositivos.resumo.disponiveis} disponível(is)).</p>`}
+      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(d.nome || '')}" placeholder="Ex.: Portaria principal"></label>
+      <label class="l">Local <span class="dica">opcional</span><input class="campo" name="local" value="${esc(d.local || '')}" placeholder="Ex.: Entrada da Rua A"></label></div>
+      <label class="l">Modelo <span class="dica">somente modelos homologados</span><select class="campo" name="modelo" required><option value="">Selecione o modelo</option>
+        ${modelos.map((m) => `<option ${d.modelo === m.modelo ? 'selected' : ''} value="${esc(m.modelo)}">${esc(m.modelo)}${m.validadoEmCampo ? ' (validado em campo)' : ''}</option>`).join('')}</select></label>
+      <div class="linha"><label class="l">Endereço IP<input class="campo" name="ip" required value="${esc(d.ip || '')}" placeholder="192.168.1.201" inputmode="decimal"></label>
+      <label class="l">Porta HTTP<input class="campo" name="porta" type="number" min="1" max="65535" required value="${d.porta || 80}"></label></div>
+      <div class="linha"><label class="l">Usuário do dispositivo<input class="campo" name="usuario" required value="${esc(d.usuario || '')}" autocomplete="off"></label>
+      <label class="l">Senha do dispositivo ${d.id ? '<span class="dica">deixe em branco para manter</span>' : ''}<input class="campo" name="senha" type="password" ${d.id ? '' : 'required'} autocomplete="new-password"></label></div>
+      <div class="cartao" style="padding:var(--s-md);display:flex;gap:var(--s-md);align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-secundario" id="btn-testar">${icone('sincronizar')} Testar conexão</button>
+        <span class="sub" id="teste-res">Confere usuário e senha e lê modelo, número de série e firmware.</span></div>
+      ${d.id ? `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${d.ativo ? 'checked' : ''}> Ativo <span class="dica">Desmarque para pausar (a licença continua reservada)</span></label>` : ''}`,
+      async (f) => {
+        const c = { nome: f.nome.value, local: f.local.value, modelo: f.modelo.value, ip: f.ip.value.trim(), porta: Number(f.porta.value),
+          usuario: f.usuario.value, senha: f.senha.value || undefined, ativo: f.ativo ? f.ativo.checked : true };
+        d.id ? await api('PUT', `/api/dispositivos/${d.id}`, c) : await api('POST', '/api/dispositivos', c);
+        toast(d.id ? 'Dispositivo atualizado' : 'Dispositivo cadastrado. Enviando responsáveis.');
+      },
+      (f) => {
+        if (d.id) botaoExcluir(f, `Excluir o dispositivo ${d.nome}? A licença volta a ficar disponível para outro dispositivo.`, `/api/dispositivos/${d.id}`);
+        $('#btn-testar', f).onclick = async (e) => {
+          const out = $('#teste-res', f); e.currentTarget.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
+          try {
+            const r = await api('POST', '/api/dispositivos/testar', { id: d.id, ip: f.ip.value.trim(), porta: Number(f.porta.value), usuario: f.usuario.value, senha: f.senha.value || undefined, modelo: f.modelo.value });
+            out.innerHTML = `<b style="color:var(--sucesso)">Conectado:</b> ${esc(r.modelo)} · S/N ${esc(r.serial || '—')} · ${esc(r.firmware)}`
+              + (!r.homologado ? '<br><span style="color:var(--erro)">Este modelo não está na lista de homologados.</span>'
+                : !r.confere ? `<br><span style="color:var(--alerta)">O modelo informado é diferente do equipamento (${esc(r.modelo)}).</span>` : '');
+            if (r.homologado && !f.modelo.value) f.modelo.value = modelos.find((m) => m.modelo.toLowerCase() === r.modelo.toLowerCase())?.modelo || '';
+          } catch (err) { out.innerHTML = `<span style="color:var(--erro)">Falha: ${esc(err.message)}</span>`; }
+          finally { e.currentTarget.disabled = false; }
+        };
+      });
+  }
+
+  async function escolherPasta(atual) {
+    const dlg = $('#dlg'), form = $('#dlg-form');
+    let caminho = atual || '';
+    const desenhar = async (c) => {
+      let r;
+      try { r = await api('GET', `/api/backup/pastas?caminho=${encodeURIComponent(c)}`); }
+      catch (err) { toast(err.message); if (c) return desenhar(''); return; }
+      caminho = r.caminho;
+      form.innerHTML = `<h3>Escolher pasta</h3>
+        <div class="campo" style="font-family:var(--fonte-mono);font-size:13px;min-height:auto">${esc(r.caminho || 'Unidades deste computador')}</div>
+        <div class="lista-alunos" style="max-height:340px">
+          ${r.pai !== null ? `<label data-ir="${esc(r.pai)}" style="cursor:pointer">.. <span class="dica">voltar</span></label>` : ''}
+          ${(r.atalhos || []).map((a) => `<label data-ir="${esc(a.caminho)}" style="cursor:pointer"><b style="font-weight: 600">${esc(a.nome)}</b> <span class="dica">${esc(a.caminho)}</span></label>`).join('')}
+          ${r.pastas.map((p) => `<label data-ir="${esc(p.caminho)}" style="cursor:pointer">${esc(p.nome)}</label>`).join('') || '<span class="dica">Sem subpastas.</span>'}
+        </div>
+        <label class="l">Nova subpasta <span class="dica">opcional, criada ao confirmar</span><input class="campo" name="nova" placeholder="Ex.: Backups Retirada"></label>
+        <div class="rodape"><button type="button" class="btn btn-secundario" data-fechar>Cancelar</button>
+          <button class="btn btn-primario" ${r.caminho ? '' : 'disabled'}>Usar esta pasta</button></div>`;
+      form.querySelectorAll('[data-ir]').forEach((el) => el.onclick = () => desenhar(el.dataset.ir));
+      $('[data-fechar]', form).onclick = () => dlg.close();
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const nova = form.nova.value.trim();
+        const destino = nova ? `${caminho.replace(/[\\/]$/, '')}${caminho.includes('\\') ? '\\' : '/'}${nova}` : caminho;
+        try { const v = await api('POST', '/api/backup/verificar-pasta', { pasta: destino }); $('#form-backup').pasta.value = v.caminho; dlg.close(); toast('Pasta selecionada. Clique em Salvar configuração.'); }
+        catch (err) { toast(err.message); }
+      };
+    };
+    await desenhar(caminho);
+    if (!dlg.open) dlg.showModal();
+  }
+
+  async function baixarBackup(arquivo) {
+    const r = await fetch(`/api/backup/baixar/${encodeURIComponent(arquivo)}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao baixar');
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: arquivo });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function formMinhaConta() {
+    abrirDialogo(`<h3>Minha conta</h3>
+      <div class="cartao" style="padding:var(--s-md)"><div class="nome-linha">${esc(eu.nome)}</div><div class="sub">Login ${esc(eu.login)} · Perfil ${esc(eu.perfil)}</div></div>
+      <label class="l">Senha atual<input class="campo" type="password" name="atual" required autocomplete="current-password"></label>
+      <div class="linha"><label class="l">Nova senha<input class="campo" type="password" name="nova" required minlength="6" autocomplete="new-password"></label>
+      <label class="l">Repita a nova senha<input class="campo" type="password" name="nova2" required minlength="6" autocomplete="new-password"></label></div>`,
+      async (f) => {
+        if (f.nova.value !== f.nova2.value) throw new Error('As senhas novas não conferem');
+        await api('POST', '/api/eu/senha', { atual: f.atual.value, nova: f.nova.value });
+        toast('Senha alterada');
+      });
+    $('#f-salvar').textContent = 'Alterar senha';
+  }
+
+  // -------- Ações --------
+  document.addEventListener('click', async (e) => {
+    const ex = e.target.closest('[data-exportar]');
+    if (ex) {
+      // Exporta exatamente o que está no formulário: se algo foi alterado sem clicar em Filtrar, aplica antes.
+      const ff = $('#form-filtros');
+      if (ff) {
+        const antes = JSON.stringify(filtros);
+        Object.assign(filtros, { inicio: ff.inicio.value || filtros.inicio, fim: ff.fim.value || filtros.fim, busca: ff.busca.value.trim(), dispositivo: ff.dispositivo.value,
+          turmaH: ff.turmaH.value, entreguePor: ff.entreguePor.value, horaInicio: ff.horaInicio.value, horaFim: ff.horaFim.value, esperaMin: ff.esperaMin.value });
+        if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
+      }
+      if (ex.dataset.formato === 'pdf') return gerarPdf(ex.dataset.exportar);
+      ex.disabled = true;
+      try { await baixarExcel(ex.dataset.exportar); toast('Planilha gerada'); } catch (err) { toast('Erro: ' + err.message); } finally { ex.disabled = false; }
+      return;
+    }
+    const b = e.target.closest('[data-acao], #abas button'); if (!b) return;
+    if (b.dataset.aba) { aba = b.dataset.aba; return render(); }
+    const id = Number(b.dataset.id);
+    try {
+      switch (b.dataset.acao) {
+        case 'sair': return sair();
+        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', status: '', resultado: '', tipo: '' }); return render();
+        case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
+          toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
+        case 'executar-testes': {
+          b.disabled = true; b.textContent = 'Executando testes…'; toast('Executando os testes automatizados (cerca de 30 segundos)…');
+          const r = await api('POST', '/api/diagnostico/testes');
+          toast(r.falhou ? `Testes concluídos: ${r.falhou} falha(s) de ${r.total}` : `Todos os ${r.total} testes passaram`); return render();
+        }
+        case 'backup-agora': {
+          document.querySelectorAll('[data-acao=backup-agora]').forEach((x) => { x.disabled = true; x.textContent = 'Executando…'; });
+          toast('Executando backup…');
+          const r = await api('POST', '/api/backup/agora');
+          toast(`Backup concluído: ${r.arquivo} (${Math.ceil(r.tamanho / 1024)} KB)`); return render();
+        }
+        case 'escolher-pasta': return escolherPasta($('#form-backup').pasta.value);
+        case 'verificar-pasta': { const v = await api('POST', '/api/backup/verificar-pasta', { pasta: $('#form-backup').pasta.value }); $('#pasta-res').innerHTML = `<span style="color:var(--sucesso)">Pasta OK (com permissão de escrita): ${esc(v.caminho)}</span>`; return; }
+        case 'baixar-backup': return baixarBackup(b.dataset.arquivo);
+        case 'minha-conta': return formMinhaConta();
+        case 'novo-usuario': return formUsuario();
+        case 'edit-usuario': return formUsuario(dadosUsuarios.usuarios.find((u) => u.id === id));
+        case 'novo-perfil': return formPerfil();
+        case 'edit-perfil': return formPerfil(dadosUsuarios.perfis.find((p) => p.id === id));
+        case 'nova-turma': return formTurma();
+        case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
+        case 'novo-aluno': return formAluno();
+        case 'edit-aluno': return formAluno(dados.alunos.find((a) => a.id === id));
+        case 'novo-resp': return formResp();
+        case 'edit-resp': return formResp(dados.responsaveis.find((r) => r.id === id));
+        case 'simular': await api('POST', `/api/simular/${id}`); return toast('Enviado para a fila do painel');
+        case 'sync': b.disabled = true; await api('POST', `/api/${b.dataset.rota || 'responsaveis'}/${id}/sincronizar`); toast('Enviado aos leitores conectados'); await carregar(); return render();
+        case 'alternar-ativo': {
+          const ativar = b.dataset.ativo === '1';
+          if (!ativar && !confirm('Inativar? A pessoa continua cadastrada, mas os leitores passam a negar o acesso.')) return;
+          await api('POST', `/api/${b.dataset.rota}/${id}/ativo`, { ativo: ativar });
+          toast(ativar ? 'Reativado. Atualizando os leitores.' : 'Inativado. Atualizando os leitores.'); await carregar(); return render();
+        }
+        case 'novo-func': return formFunc();
+        case 'edit-func': return formFunc(dados.funcionarios.find((r) => r.id === id));
+        case 'recuperar': {
+          const ids = id ? [id] : (await api('GET', '/api/dispositivos')).dispositivos.filter((d) => d.conectado).map((d) => d.id);
+          if (!ids.length) { toast('Nenhum dispositivo conectado'); return; }
+          let enc = 0, nov = 0;
+          for (const i of ids) { const r = await api('POST', `/api/leitor/${i}/recuperar`); enc += r.encontrados; nov += r.novos; }
+          toast(`${enc} registro(s) lido(s), ${nov} novo(s)`); return render();
+        }
+        case 'hora': { const r = await api('POST', `/api/leitor/${id}/hora`); toast(r.ajustado ? 'Relógio do dispositivo ajustado' : 'Relógio já está correto'); return render(); }
+        case 'inserir-token': return formToken();
+        case 'novo-dispositivo': return formDispositivo();
+        case 'edit-dispositivo': return formDispositivo(dadosDispositivos.dispositivos.find((d) => d.id === id));
+        case 'renovar': await api('POST', `/api/dispositivos/${id}/renovar`); toast('Licença renovada'); return render();
+        case 'remover-licenca': if (confirm('Remover esta licença? O token não poderá ser inserido de novo.')) { await api('DELETE', `/api/licencas/${b.dataset.id}`); toast('Licença removida'); } return render();
+      }
+    } catch (err) { toast('Erro: ' + err.message); await carregar().catch(() => {}); render(); }
+    finally { b.disabled = false; }
+  });
+
+  async function iniciar() {
+    eu = await api('GET', '/api/eu');
+    if (eu.trocarSenha) { $('#login').hidden = true; await exigirTrocaSenha(eu); eu = await api('GET', '/api/eu'); }
+    // Gerador de tokens não tem acesso à escola: vai para a tela de geração de tokens.
+    if (eu.permissoes.length && eu.permissoes.every((p) => p === 'licencas.tokens')) return location.replace('/licenciador');
+    if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
+    $('#login').hidden = true; $('#app').hidden = false;
+    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];
+    const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
+    if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
+    await carregar(); render(); status();
+    timers.push(setInterval(status, 5000));
+    timers.push(setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open && !document.activeElement?.matches('[data-busca]')) { await carregar().catch(() => {}); render(); } }, 10000));
+  }
+
+  fetch('/api/identidade').then((r) => r.json()).then((i) => { identidade = i; aplicarMarca(i, 'Administração'); }).catch(() => {});
+  iniciar().catch(() => mostrarLogin());
+})();

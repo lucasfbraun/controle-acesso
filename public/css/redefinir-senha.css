@@ -1,0 +1,5 @@
+/* Estilos da página redefinir-senha.html (o tema base fica em tema.css). */
+.ok-txt { color: var(--sucesso); font-size: 15px; text-align: center; margin: 0; line-height: 1.45; }
+.voltar { text-align: center; font-size: 14px; margin: 0; }
+.voltar a { color: var(--link); text-decoration: none; }
+.voltar a:hover { text-decoration: underline; }

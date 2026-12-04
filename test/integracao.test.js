@@ -288,8 +288,8 @@ test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () 
   const css = await (await fetch(B + '/identidade.css')).text();
   assert.match(css, /--primaria: #38c808/);
   assert.match(css, /--primaria-texto: #1d1d1f/, 'texto escuro legível no verde da logo');
-  assert.match(await (await fetch(B + '/tema.css')).text(), /\.btn-secundario \{[^}]*var\(--primaria\)/, 'botões secundários também verdes');
-  const tema = await (await fetch(B + '/tema.css')).text();
+  assert.match(await (await fetch(B + '/css/tema.css')).text(), /\.btn-secundario \{[^}]*var\(--primaria\)/, 'botões secundários também verdes');
+  const tema = await (await fetch(B + '/css/tema.css')).text();
   assert.match(tema, /--canvas: #0b0b0b/, 'escuro com o preto da logo');
   assert.ok(!/#0066cc|#0071e3|#0a84ff/i.test(tema), 'sem o azul antigo');
   for (const v of ['claro', 'escuro']) {
@@ -298,7 +298,7 @@ test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () 
     const buf = Buffer.from(await r.arrayBuffer());
     assert.equal(buf.toString('ascii', 1, 4), 'PNG'); assert.ok(buf.length < 60_000, 'logo leve');
   }
-  const js = await (await fetch(B + '/icones.js')).text();
+  const js = await (await fetch(B + '/js/icones.js')).text();
   assert.match(js, /lima-logo-claro\.png/); assert.match(js, /\.login-cartao/, 'logo nos cartões de login');
   for (const pag of ['/admin', '/painel.html', '/licenciador']) assert.match(await (await fetch(B + pag)).text(), /data-logo-lima/, `${pag}: logo no cabeçalho`);
   // Instalação antiga que nunca personalizou as cores (azul padrão) passa para a paleta nova; cor personalizada é mantida
@@ -677,14 +677,14 @@ test('[F48] e-mail semanal mantém a chave SMTP do Brevo ativa', async () => {
 });
 
 test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async () => {
-  const js = await (await fetch(B + '/tema.js')).text();
+  const js = await (await fetch(B + '/js/tema.js')).text();
   assert.match(js, /data-alternar-tema/);
-  const css = await (await fetch(B + '/tema.css')).text();
+  const css = await (await fetch(B + '/css/tema.css')).text();
   assert.match(css, /:root\[data-tema="escuro"\]/);
   for (const pag of ['/admin', '/painel.html', '/licenciador', '/redefinir-senha']) {
     const html = await (await fetch(B + pag)).text();
     const head = html.split('</head>')[0];
-    assert.ok(head.indexOf('/tema.js') > 0 && head.indexOf('/tema.js') < head.indexOf('/icones.js'), `${pag}: tema.js no <head>`);
+    assert.ok(head.indexOf('/js/tema.js') > 0 && head.indexOf('/js/tema.js') < head.indexOf('/js/icones.js'), `${pag}: tema.js no <head>`);
   }
 });
 
@@ -839,6 +839,92 @@ test('[F47] retirado só vale para hoje', async () => {
   const it2 = (await adm('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel.id === r2);
   assert.equal(it2.jaRetirados, 0, 'retirada de ontem não conta');
   await adm('POST', `/api/fila/${it2.id}/entregar`, {});
+});
+
+test('[F51] backup forjado não concede acesso de licenciamento', async () => {
+  // O que um backup malicioso traria: perfis visíveis com permissões de licenciamento (inclusive nomes reservados
+  // que colidem entre si), perfil oculto estranho, gerador "intruso" e usuários da escola presos a perfis ocultos.
+  const db = new DatabaseSync(join(DADOS, 'escola.db'));
+  const perfilLic = db.prepare("SELECT id FROM perfis WHERE nome = 'Licenciador' AND oculto = 1").get().id;
+  const perfilGer = db.prepare("SELECT id FROM perfis WHERE nome = 'Gerador de tokens' AND oculto = 1").get().id;
+  const ins = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, oculto) VALUES (?, ?, ?, ?, ?)');
+  const pv = Number(db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Licenciador (importado)', ?, 0)").run(JSON.stringify(['licencas.gerar', 'licencas.tokens', 'cadastros'])).lastInsertRowid);
+  db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Licenciador (importado) 2', '[\"licencas.gerar\"]', 0)").run();
+  const po = Number(db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES ('Perfil oculto estranho', '[\"licencas.gerar\"]', 1)").run().lastInsertRowid);
+  ins.run('Intruso gerador', 'intruso.gerador', hash('senha-123'), perfilGer, 1);
+  ins.run('Escola com perfil de licenciador', 'escola.licenciador', hash('senha-123'), perfilLic, 0);
+  ins.run('Escola com perfil visível de licenciamento', 'escola.visivel', hash('senha-123'), pv, 0);
+  ins.run('Escola com perfil oculto', 'escola.oculto', hash('senha-123'), po, 0);
+  db.close();
+  const b = (await lic('POST', '/api/backup/agora')).corpo;
+  const arquivo = (await lic('GET', `/api/backup/baixar/${encodeURIComponent(b.arquivo)}`)).corpo;
+  assert.equal(arquivo.subarray(0, 5).toString(), 'CABK1');
+  // Banco atual sem nada disso (a instalação "limpa" que recebe o backup)
+  const db2 = new DatabaseSync(join(DADOS, 'escola.db'));
+  db2.exec("DELETE FROM usuarios WHERE login IN ('intruso.gerador', 'escola.licenciador', 'escola.visivel', 'escola.oculto')");
+  db2.exec("DELETE FROM perfis WHERE nome IN ('Licenciador (importado)', 'Licenciador (importado) 2', 'Perfil oculto estranho')");
+  // E um perfil visível com o nome reservado, para forçar a renomeação com colisão
+  db2.close();
+
+  const imp = await lic('POST', '/api/licenciador/importar', arquivo, { 'X-Senha-Backup': b64(SENHA_BACKUP) });
+  assert.equal(imp.status, 200, 'importação concluída');
+  await reentrar();
+  const db3 = new DatabaseSync(join(DADOS, 'escola.db'));
+  const visiveis = db3.prepare('SELECT nome, permissoes FROM perfis WHERE oculto = 0').all();
+  assert.ok(visiveis.every((p) => !/licencas\./.test(p.permissoes)), 'nenhum perfil da escola com permissão de licenciamento');
+  assert.deepEqual(db3.prepare('SELECT nome FROM perfis WHERE oculto = 1 ORDER BY nome').all().map((p) => p.nome), ['Gerador de tokens', 'Licenciador'], 'só os perfis ocultos do sistema');
+  assert.equal(db3.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE oculto = 0 AND perfil_id IN (SELECT id FROM perfis WHERE oculto = 1)").get().n, 0, 'nenhum usuário da escola em perfil oculto');
+  assert.equal(db3.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE login = 'intruso.gerador'").get().n, 0, 'gerador do backup descartado');
+  db3.close();
+  const tenta = cliente();
+  for (const login of ['intruso.gerador', 'escola.licenciador', 'escola.oculto']) assert.equal((await tenta('POST', '/api/login', { login, senha: 'senha-123' })).status, 401, `${login} não entra`);
+  if ((await tenta('POST', '/api/login', { login: 'escola.visivel', senha: 'senha-123' })).status === 200) {
+    assert.equal((await tenta('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).status, 403, 'não gera tokens');
+  }
+  assert.equal((await lic('GET', '/api/eu')).corpo.permissoes.includes('licencas.gerar'), true, 'licenciador desta instalação continua');
+});
+
+test('[F51] segurança: CSP, sem script inline, URL malformada, push, login e leitor', async () => {
+  // Cabeçalhos em todas as respostas e páginas sem JavaScript inline (a CSP bloquearia)
+  const r = await fetch(B + '/admin');
+  const csp = r.headers.get('content-security-policy') || '';
+  assert.match(csp, /script-src 'self'/); assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  for (const pag of ['/admin', '/painel.html', '/licenciador', '/redefinir-senha']) {
+    const html = await (await fetch(B + pag)).text();
+    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, `${pag}: sem <script> inline`);
+    assert.doesNotMatch(html, /\son[a-z]+\s*=/i, `${pag}: sem handler on*=`);
+  }
+  for (const js of ['admin', 'painel', 'licenciador', 'redefinir-senha', 'icones', 'tema']) {
+    const corpo = await (await fetch(B + `/js/${js}.js`)).text();
+    assert.doesNotMatch(corpo, /\son(error|load|click)\s*=\s*["']/i, `js/${js}.js não gera handler inline`);
+  }
+  // Fora de public/: bloqueado
+  assert.notEqual((await fetch(B + '/..%2fconfig.json')).status, 200);
+  // URL malformada não derruba o servidor
+  assert.equal((await fetch(B + '/%E0%A4%A')).status, 400);
+  assert.equal((await fetch(B + '/api/identidade')).status, 200, 'servidor continua no ar');
+  // Push: UserID com caminho não vira nome de arquivo
+  const evento = { Events: [{ Code: 'AccessControl', Data: { UTC: 1700000000, UserID: 'a/../../INVADIU', Status: 0, ImageEncode: Buffer.from('oi').toString('base64') } }] };
+  await fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(evento) });
+  assert.ok(!existsSync(join(DADOS, 'INVADIU.jpg')) && !existsSync(join(TMP, 'INVADIU.jpg')), 'nada gravado fora da pasta de eventos');
+  assert.ok(readdirSync(join(DADOS, 'eventos')).some((f) => /^ev-1700000000-x-[0-9a-f]{6}\.jpg$/.test(f)), 'foto gravada com nome numérico');
+  // Login: limite de tentativas por login
+  const tentativa = () => anon('POST', '/api/login', { login: 'ninguem.limite', senha: 'errada' });
+  for (let i = 0; i < 8; i++) assert.equal((await tentativa()).status, 401);
+  assert.equal((await tentativa()).status, 429, 'muitas tentativas');
+  assert.equal((await lic('GET', '/api/eu')).status, 200, 'outros usuários não são afetados');
+  // "Testar" um leitor salvo apontando para outro IP exige a senha (não envia a senha guardada a terceiros)
+  const disp = (await lic('GET', '/api/dispositivos')).corpo.dispositivos?.[0];
+  if (disp) {
+    const t1 = await lic('POST', '/api/dispositivos/testar', { id: disp.id, ip: '192.0.2.99' });
+    assert.equal(t1.status, 400); assert.match(t1.corpo.erro, /senha/);
+  }
+  // Backup: pasta de rede recusada
+  const rede = await lic('POST', '/api/backup/verificar-pasta', { pasta: '\\\\servidor-qualquer\\backups' });
+  assert.equal(rede.status, 400); assert.match(rede.corpo.erro, /rede|disco/);
 });
 
 // Este teste apaga os dados da escola: deve ser o último do arquivo.

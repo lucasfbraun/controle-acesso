@@ -118,9 +118,9 @@ Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: 
 
 **Limite de imagens:** nenhuma imagem enviada pode passar de **100 KB** (fotos de alunos e responsáveis, logos e fundo). O servidor recusa arquivos maiores; o admin comprime ou reduz automaticamente antes de enviar (SVG acima de 100 KB precisa ser otimizado).
 
-O tema base segue o design da Apple (getdesign.md/apple) — fonte do sistema (SF Pro / Segoe UI), raios, botões em pílula e vidro fosco —, com transições curtas e suaves que respeitam a opção "reduzir movimento" do sistema, e fica em `public/tema.css`.
+O tema base segue o design da Apple (getdesign.md/apple) — fonte do sistema (SF Pro / Segoe UI), raios, botões em pílula e vidro fosco —, com transições curtas e suaves que respeitam a opção "reduzir movimento" do sistema, e fica em `public/css/tema.css`.
 
-**Paleta e logo Lima e Lima:** verde da logo `#38c808` em **todos os botões** (primários com texto escuro, contraste 7:1; secundários em tom suave de verde com borda verde) e nos destaques; links em verde mais fechado no claro para ficarem legíveis; botões de excluir/revogar continuam vermelhos; neutros levemente esverdeados no claro e o preto da logo `#0b0b0b` no escuro. A logo da Lima e Lima aparece no cabeçalho do painel, do admin e do licenciador e no topo das telas de login, ao lado do nome/logo da escola (que continua configurável em Identidade visual). Há duas versões em `public/img/` (texto grafite para o claro, texto branco para o escuro), geradas a partir da logo oficial (com o selo "11 anos"). Para trocar a logo: se ela vier com fundo preto (JPEG), tire o fundo com `node tools/logo-sem-fundo.js <logo.jpeg> <logo.png>` (usa o Edge, informa o verde dominante) e depois gere as versões com `npm run logo:gerar -- <logo.png>`. Instalações que nunca personalizaram as cores (azul padrão antigo) passam automaticamente para a paleta nova; cores personalizadas são mantidas. O **modo escuro** usa os mesmos tokens (`:root[data-tema="escuro"]`), controlado por `public/tema.js`; logos pensadas para fundo claro ganham uma placa clara discreta no escuro.
+**Paleta e logo Lima e Lima:** verde da logo `#38c808` em **todos os botões** (primários com texto escuro, contraste 7:1; secundários em tom suave de verde com borda verde) e nos destaques; links em verde mais fechado no claro para ficarem legíveis; botões de excluir/revogar continuam vermelhos; neutros levemente esverdeados no claro e o preto da logo `#0b0b0b` no escuro. A logo da Lima e Lima aparece no cabeçalho do painel, do admin e do licenciador e no topo das telas de login, ao lado do nome/logo da escola (que continua configurável em Identidade visual). Há duas versões em `public/img/` (texto grafite para o claro, texto branco para o escuro), geradas a partir da logo oficial (com o selo "11 anos"). Para trocar a logo: se ela vier com fundo preto (JPEG), tire o fundo com `node tools/logo-sem-fundo.js <logo.jpeg> <logo.png>` (usa o Edge, informa o verde dominante) e depois gere as versões com `npm run logo:gerar -- <logo.png>`. Instalações que nunca personalizaram as cores (azul padrão antigo) passam automaticamente para a paleta nova; cores personalizadas são mantidas. O **modo escuro** usa os mesmos tokens (`:root[data-tema="escuro"]`), controlado por `public/js/tema.js`; logos pensadas para fundo claro ganham uma placa clara discreta no escuro.
 
 ## Configuração (`config.json`)
 | Chave | Descrição |
@@ -138,16 +138,17 @@ O tema base segue o design da Apple (getdesign.md/apple) — fonte do sistema (S
 
 ## Estrutura
 ```
-src/server.js         servidor HTTP, API REST, SSE
+src/server.js         servidor HTTP, API REST, SSE, cabeçalhos de segurança (CSP)
 src/intelbras.js      cliente da API do leitor (usuários, faces, eventos, hora)
 src/digest.js         autenticação HTTP Digest
 src/eventos.js        processamento de acessos e envio ao painel
 src/sincronizacao.js  fila de sincronização e recuperação de eventos
 src/db.js             banco SQLite (data/escola.db)
-public/painel.html    tela da portaria
-public/admin.html     administração
-public/tema.css       tokens do tema (cores, tipografia, espaçamento)
-public/icones.js      ícones SVG e aplicação da marca
+src/redefinicao.js    redefinição do banco de dados (licenciador)
+public/*.html         só a estrutura das páginas (painel, admin, licenciador, redefinir-senha)
+public/css/           estilos: tema.css (tokens do tema) + um arquivo por página
+public/js/            scripts: tema.js, icones.js (ícones, marca, logo) + um arquivo por página
+public/img/           logos da Lima e Lima (claro/escuro)
 src/identidade.js     identidade visual configurável
 src/relatorios.js     consultas do histórico e exportação
 src/auth.js           usuários, perfis, permissões e sessões
@@ -164,6 +165,15 @@ src/xlsx.js           gerador de planilhas .xlsx (sem dependências)
 tools/simulador.js    simula um reconhecimento
 docs/intelbras/       documentação oficial (PDF)
 ```
+
+## Segurança do código
+- **Sem JavaScript inline:** os HTML não têm `<script>` embutido nem atributos `on...=`; todo o comportamento fica em `public/js/` e os estilos em `public/css/`. Fotos que não carregam são trocadas por um marcador por um listener central (`data-fallback`).
+- **Cabeçalhos em todas as respostas:** CSP (`script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` e `Permissions-Policy` (câmera só no próprio site). Assim, uma falha de escape não vira código executável. Mantenha o padrão: nada de `onclick=`, `<script>` inline ou recursos de outros sites.
+- **Login:** limite de tentativas (8 por login+IP e 30 por IP em 15 min), mesmo custo de tempo para login inexistente, cookie `HttpOnly`/`SameSite=Strict` (+ `Secure` no HTTPS); trocar a senha encerra as outras sessões.
+- **Receptor de eventos do leitor** (`/notification`): só aceita a própria máquina ou o IP de um dispositivo cadastrado; o nome da foto do evento é montado só com números.
+- **Leitores:** "Testar conexão" de um leitor salvo com outro IP/porta/usuário exige digitar a senha (a senha guardada nunca vai para outro endereço).
+- **Backup:** pastas só em discos locais (caminhos de rede `\\\\servidor` são recusados); nomes de arquivo do backup validados antes de restaurar; um backup importado **não traz acessos de licenciamento** — licenciador e geradores continuam os da instalação e perfis da escola ficam só com permissões da escola.
+- **Erros inesperados** respondem uma mensagem genérica (o detalhe fica no log).
 
 ## Dados e privacidade
 Fotos e banco ficam em `data/` (fora do git). Contém **dados biométricos e fotos de menores** — ver Fase 7 do cronograma (LGPD, backup).

@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **50 funcionalidades**, 46 testes.
+Total: **51 funcionalidades**, 48 testes.
 
 ## Acesso
 
@@ -97,6 +97,12 @@ Total: **50 funcionalidades**, 46 testes.
 | F39 | **Início automático e supervisor** — Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows. | iniciar-servidor.bat, atalhos, serviço do Windows | `—` | supervisor: uma cópia por instalação e reinício automático |
 | F43 | **E-mail (SMTP / Brevo)** — Configuração SMTP com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL), chave cifrada e envio de teste. | /licenciador → E-mail (SMTP) | `licencas.gerar` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |
+
+## Segurança
+
+| Código | Funcionalidade | Onde | Permissão | Testes |
+|---|---|---|---|---|
+| F51 | **CSP e endurecimento** — Sem JavaScript inline (CSS/JS em public/css e public/js); CSP script-src self e cabeçalhos de segurança; limite de tentativas de login; push só de leitores cadastrados; teste de leitor não envia senha a outro IP; backup só em disco local, nomes validados e sem acessos de licenciamento; erros internos genéricos. | Todas as páginas e a API | `—` | backup forjado não concede acesso de licenciamento<br>segurança: CSP, sem script inline, URL malformada, push, login e leitor |
 
 ## Licenciador
 

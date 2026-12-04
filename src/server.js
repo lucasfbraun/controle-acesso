@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
 import { createServer as createServerHttps } from 'node:https';
 import { readFileSync, existsSync, writeFileSync, unlinkSync, statSync } from 'node:fs';
-import { join, extname, normalize, basename } from 'node:path';
+import { join, extname, normalize, basename, sep } from 'node:path';
+import { lookup as dnsLookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { config, RAIZ, DIR_FOTOS, DIR_EVENTOS } from './config.js';
 import { db } from './db.js';
@@ -10,11 +12,11 @@ import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, to
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx, opcoesHistorico } from './relatorios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
-  trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil } from './auth.js';
+  trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
 import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
 import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
-import { PERM_LICENCIADOR, garantirLicenciador, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
+import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAcessosImportados, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador } from './licencas.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
@@ -44,7 +46,7 @@ function enviar(res, status, corpo, tipo = 'application/json; charset=utf-8') {
 function lerCorpo(req, limite = 10 * 1024 * 1024) {
   return new Promise((ok, falha) => {
     const partes = []; let tam = 0;
-    req.on('data', (c) => { tam += c.length; if (tam > limite) { falha(new Error('Corpo muito grande')); req.destroy(); } else partes.push(c); });
+    req.on('data', (c) => { tam += c.length; if (tam > limite) { falha(Object.assign(new Error('Conteúdo enviado é grande demais'), { status: 413 })); req.destroy(); } else partes.push(c); });
     req.on('end', () => ok(Buffer.concat(partes)));
     req.on('error', falha);
   });
@@ -52,7 +54,8 @@ function lerCorpo(req, limite = 10 * 1024 * 1024) {
 
 async function lerJson(req) {
   const b = await lerCorpo(req);
-  return b.length ? JSON.parse(b.toString('utf8')) : {};
+  if (!b.length) return {};
+  try { return JSON.parse(b.toString('utf8')); } catch { throw Object.assign(new Error('Dados inválidos (JSON malformado)'), { status: 400 }); }
 }
 
 
@@ -358,7 +361,8 @@ async function rotaImportar(req) {
   const senha = Buffer.from(String(req.headers['x-senha-backup'] || ''), 'base64').toString('utf8');
   const arquivo = new URL(req.url, 'http://x').searchParams.get('arquivo');
   const buf = arquivo ? readFileSync(caminhoBackup(arquivo)) : await lerCorpo(req, 1024 * 1024 * 1024);
-  const r = await importarBackup(buf, senha);
+  const ocultos = capturarAcessosOcultos();
+  const r = await importarBackup(buf, senha, { aoRestaurar: () => sanearAcessosImportados(ocultos) });
   garantirLicenciador();
   iniciarTodos();
   transmitirFila();
@@ -445,19 +449,19 @@ rota('POST', '/api/fila/:id/observacao', async (req, p) => {
 // --- Sessão
 rota('POST', '/api/login', async (req, p, res) => {
   const { login: lg, senha } = await lerJson(req);
-  const { token, maxAge } = login(lg, senha);
-  res.setHeader('Set-Cookie', cookieSessao(token, maxAge));
+  const { token, maxAge } = login(lg, senha, String(req.socket.remoteAddress || ''));
+  res.setHeader('Set-Cookie', cookieSessao(token, maxAge, !!req.socket.encrypted));
   return { ok: true };
 }, { publica: true });
 rota('POST', '/api/logout', (req, p, res) => {
   logout(req);
-  res.setHeader('Set-Cookie', cookieSessao('', 0));
+  res.setHeader('Set-Cookie', cookieSessao('', 0, !!req.socket.encrypted));
   return { ok: true };
 }, { publica: true });
 rota('GET', '/api/eu', (req) => req.usuario, { perm: null });
 rota('POST', '/api/eu/senha', async (req) => {
   const { atual, nova } = await lerJson(req);
-  trocarMinhaSenha(req.usuario.id, atual, nova);
+  trocarMinhaSenha(req.usuario.id, atual, nova, tokenDaRequisicao(req));
   return { ok: true };
 }, { perm: null });
 
@@ -495,9 +499,34 @@ function extrairJsonPush(buf, contentType = '') {
   return null;
 }
 
+// Origem permitida para eventos push: a própria máquina (simulador) ou o IP de um dispositivo cadastrado.
+const IPS_LOCAIS = new Set(['127.0.0.1', '::1']);
+const cacheDns = new Map(); // nome -> { ips, ate }
+async function ipsDoHost(host) {
+  const c = cacheDns.get(host);
+  if (c && c.ate > Date.now()) return c.ips;
+  let ips = [];
+  try { ips = (await dnsLookup(host, { all: true })).map((r) => r.address.replace(/^::ffff:/, '')); } catch {}
+  cacheDns.set(host, { ips, ate: Date.now() + 5 * 60_000 });
+  return ips;
+}
+async function origemPushPermitida(req) {
+  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (IPS_LOCAIS.has(ip)) return true;
+  const enderecos = db.prepare('SELECT ip FROM dispositivos WHERE ativo = 1').all().map((d) => String(d.ip).trim());
+  if (enderecos.includes(ip)) return true;
+  for (const host of enderecos.filter((e) => !isIP(e))) if ((await ipsDoHost(host)).includes(ip)) return true;
+  return false;
+}
+
 async function receberPush(req, res) {
+  if (!(await origemPushPermitida(req))) {
+    console.warn('[push] origem não autorizada:', req.socket.remoteAddress);
+    req.resume();
+    return enviar(res, 403, 'origem não autorizada', 'text/plain');
+  }
   try {
-    const corpo = extrairJsonPush(await lerCorpo(req, 20 * 1024 * 1024), req.headers['content-type']);
+    const corpo = extrairJsonPush(await lerCorpo(req, 5 * 1024 * 1024), req.headers['content-type']);
     for (const item of corpo?.Events || []) if (item.Code === 'AccessControl') processarAcesso(dePush(item));
   } catch (e) {
     console.warn('[push] evento inválido:', e.message);
@@ -506,11 +535,31 @@ async function receberPush(req, res) {
 }
 
 // ---------------- Servidor ----------------
-async function tratarRequisicao(req, res) {
-  const url = new URL(req.url, 'http://localhost');
-  const caminho = decodeURIComponent(url.pathname);
+// Cabeçalhos de segurança em todas as respostas. A CSP proíbe script inline e de outras origens:
+// todo JavaScript está em /js/*.js (nenhum handler on*= nem <script> no HTML), então uma falha de
+// escape não vira código executável. style-src aceita 'unsafe-inline' por causa dos atributos style=.
+process.on('unhandledRejection', (e) => console.error('[erro não tratado]', e?.stack || e));
 
+export const CABECALHOS_SEGURANCA = {
+  'Content-Security-Policy': [
+    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+    "media-src 'self' blob:", "connect-src 'self'", "font-src 'self'", "object-src 'none'", "base-uri 'self'",
+    "form-action 'self'", "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
+};
+
+async function tratarRequisicao(req, res) {
+  for (const [k, v] of Object.entries(CABECALHOS_SEGURANCA)) res.setHeader(k, v);
+  let caminho = req.url;
   try {
+    const url = new URL(req.url, 'http://localhost');
+    try { caminho = decodeURIComponent(url.pathname); } catch { return enviar(res, 400, { erro: 'endereço inválido' }); }
+    if (caminho.includes('\0')) return enviar(res, 400, { erro: 'endereço inválido' });
+
     if (req.method === 'POST' && caminho === config.leitor.caminhoPush) return receberPush(req, res);
 
     if (caminho.startsWith('/api/')) {
@@ -555,11 +604,12 @@ async function tratarRequisicao(req, res) {
     if (caminho === '/licenciador') return servirArquivo(res, join(PUBLIC, 'licenciador.html'));
     if (caminho === '/redefinir-senha') return servirArquivo(res, join(PUBLIC, 'redefinir-senha.html'));
     const alvo = normalize(join(PUBLIC, caminho));
-    if (!alvo.startsWith(PUBLIC)) return enviar(res, 403, { erro: 'proibido' });
+    if (alvo !== PUBLIC && !alvo.startsWith(PUBLIC + sep)) return enviar(res, 403, { erro: 'proibido' }); // só dentro de public/ (não "public-x")
     return servirArquivo(res, alvo);
   } catch (e) {
-    console.error('[http]', req.method, caminho, e.message);
-    if (!res.headersSent) enviar(res, e.status || 500, { erro: e.message });
+    console.error('[http]', req.method, caminho, e.status ? e.message : (e.stack || e.message));
+    // Erros previstos (com status) têm mensagem para o usuário; os inesperados não expõem detalhes internos.
+    if (!res.headersSent) enviar(res, e.status || 500, { erro: e.status ? e.message : 'Erro interno do servidor. Tente novamente.' });
   }
 }
 

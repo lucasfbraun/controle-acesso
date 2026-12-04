@@ -168,6 +168,13 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Leitores: as pessoas são removidas dos leitores conectados em segundo plano; IDs de pessoas não são reaproveitados e a leitura de eventos continua "de agora" (não reimporta acessos antigos do aparelho)
 - [x] Teste F50 (bloqueios, frase/senha erradas, apagamento, admin inicial, licenças e identidade mantidas, IDs novos) — 46/46
 
+### Entregue em 04/12 (rodada 26) — qualidade e segurança do código
+- [x] **Frontend sem código embutido:** CSS e JS saíram dos HTML para `public/css/` e `public/js/` (o admin.html caiu de 122 KB para ~2,5 KB); compartilhados em `css/tema.css`, `js/tema.js`, `js/icones.js`; handlers `onerror=` inline trocados por listener central; janela de impressão sem script inline; favicon com a logo
+- [x] **CSP e cabeçalhos de segurança** em todas as respostas (script-src 'self', frame-ancestors 'none', nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy); varredura no navegador sem nenhuma violação de CSP nem erro de JS (todas as páginas e abas do admin, formulários abertos)
+- [x] **Auditoria do backend por agente** e correções: receptor push restrito a leitores cadastrados/loopback e nome de foto só numérico (antes permitia gravar arquivo em qualquer pasta sem login); URL malformada não derruba mais o servidor; erro inesperado não derruba nem expõe detalhes; backup forjado não concede acesso de licenciamento; limite de tentativas de login e hash fictício fixo; troca de senha encerra outras sessões; cookie Secure no HTTPS; teste de leitor com outro IP exige a senha; pastas de backup só locais; nomes de arquivo do backup validados; caminho estático restrito a public/ (com separador)
+- [x] **Revisão independente por um segundo agente** e correções: importação e saneamento do backup numa única transação (nomes reservados renomeados sem colisão, perfis ocultos estranhos removidos, login do licenciador não pode ser tomado por usuário do backup); push de leitor cadastrado por nome de máquina (DNS com cache); mensagens úteis mantidas (leitor com usuário/senha inválidos, envio grande demais, JSON malformado); byte nulo na URL → 400; nome de foto de evento sem colisão; link "voltar" sem javascript:; impressão espera a janela carregar; PDFs pessoais na raiz ignorados pelo git
+- [x] Testes F51 (CSP, páginas sem script inline, URL malformada, push malicioso, limite de login, teste de leitor, pasta de rede, backup forjado com colisão de nomes) — 48/48
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -282,6 +289,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 04/12/2026 (26) | Qualidade e segurança: CSS/JS fora dos HTML, CSP e cabeçalhos, correções da auditoria (push, backup, login, leitor) (F51); instalador regenerado. |
 | 04/12/2026 (25) | Redefinir banco de dados no licenciador (F50); instalador regenerado. |
 | 29/11/2026 (24) | Logo oficial (11 anos) e verde #38c808; vídeo institucional; instalador regenerado. |
 | 29/11/2026 (23) | Paleta e logo Lima e Lima no painel, admin, licenciador e logins (F49); instalador regenerado. |

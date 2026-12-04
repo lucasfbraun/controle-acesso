@@ -75,6 +75,8 @@ export function garantirLicenciador() {
   db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(PERMISSOES_LICENCIADOR(), perfil.id);
   const gerador = perfilGerador();
   const configurado = LICENCIADOR && SEGREDO;
+  db.exec('DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE oculto = 0 AND perfil_id IN (SELECT id FROM perfis WHERE oculto = 1))');
+  db.exec('DELETE FROM usuarios WHERE oculto = 0 AND perfil_id IN (SELECT id FROM perfis WHERE oculto = 1)');
 
   // Só o login configurado agora pode existir como licenciador: qualquer outro usuário oculto
   // (login antigo, ou vindo de um backup de outra instalação) é removido, junto com suas sessões.
@@ -112,6 +114,54 @@ function perfilGerador() {
   return p;
 }
 garantirLicenciador();
+
+// ---------------- Importação de backup: acessos de licenciamento não vêm do arquivo ----------------
+// Um .cabk pode ser montado por qualquer pessoa (a chave vai no próprio arquivo), então nada nele pode
+// conceder poderes de licenciamento: os acessos ocultos (licenciador e geradores) continuam os desta
+// instalação, perfis da escola ficam só com permissões da escola e usuários visíveis presos a perfis
+// ocultos são removidos.
+export function capturarAcessosOcultos() {
+  return db.prepare('SELECT u.*, p.nome AS perfil_nome FROM usuarios u JOIN perfis p ON p.id = u.perfil_id WHERE u.oculto = 1').all().map((u) => ({ ...u }));
+}
+
+// Roda dentro da transação da importação (não abre a sua): se algo falhar, a importação inteira é desfeita.
+export function sanearAcessosImportados(antes) {
+  const permitidas = new Set(Object.keys(PERMISSOES));
+  const reservados = new Set(['licenciador', PERFIL_GERADOR.toLowerCase()]);
+  const nomeLivre = (base) => { let n = base, i = 2; while (db.prepare('SELECT 1 FROM perfis WHERE nome = ?').get(n)) n = `${base} ${i++}`; return n; };
+  const loginLivre = (base) => { let n = base, i = 2; while (db.prepare('SELECT 1 FROM usuarios WHERE login = ?').get(n)) n = `${base}-${i++}`; return n; };
+  // Perfis ocultos do backup: só os dois de sistema ficam (as permissões deles são redefinidas por garantirLicenciador)
+  db.prepare('DELETE FROM perfis WHERE oculto = 1 AND nome NOT IN (?, ?) AND id NOT IN (SELECT perfil_id FROM usuarios WHERE oculto = 0)').run('Licenciador', PERFIL_GERADOR);
+  db.prepare("UPDATE perfis SET permissoes = '[]' WHERE oculto = 1").run();
+  for (const p of db.prepare('SELECT id, nome, permissoes FROM perfis WHERE oculto = 0').all()) {
+    let lista = [];
+    try { lista = JSON.parse(p.permissoes); } catch {}
+    const limpa = (Array.isArray(lista) ? lista : []).filter((x) => permitidas.has(x));
+    const nome = reservados.has(String(p.nome).toLowerCase()) ? nomeLivre(`${p.nome} (importado)`) : p.nome;
+    db.prepare('UPDATE perfis SET permissoes = ?, nome = ? WHERE id = ?').run(JSON.stringify(limpa), nome, p.id);
+  }
+  const ocultos = 'SELECT id FROM perfis WHERE oculto = 1';
+  db.exec(`DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE oculto = 1 OR perfil_id IN (${ocultos}))`);
+  db.exec(`DELETE FROM usuarios WHERE oculto = 1 OR perfil_id IN (${ocultos})`);
+  db.exec(`DELETE FROM perfis WHERE oculto = 1 AND nome NOT IN ('Licenciador', '${PERFIL_GERADOR.replace(/'/g, "''")}')`);
+  // Logins desta instalação (licenciador/geradores) e o configurado não podem ser tomados por usuários do backup
+  const protegidos = new Set([...antes.map((u) => u.login.toLowerCase()), ...(LICENCIADOR?.login ? [LICENCIADOR.login.toLowerCase()] : [])]);
+  for (const v of db.prepare('SELECT id, login FROM usuarios WHERE oculto = 0').all()) {
+    if (protegidos.has(String(v.login).toLowerCase())) {
+      const novo = loginLivre(`${v.login}-importado`);
+      db.prepare('UPDATE usuarios SET login = ? WHERE id = ?').run(novo, v.id);
+      console.warn(`[backup] usuário da escola "${v.login}" do backup renomeado para "${novo}" (login reservado ao licenciamento).`);
+    }
+  }
+  for (const u of antes) {
+    let perfil = db.prepare('SELECT id FROM perfis WHERE nome = ? AND oculto = 1').get(u.perfil_nome);
+    if (!perfil) perfil = { id: Number(db.prepare("INSERT INTO perfis (nome, permissoes, oculto) VALUES (?, '[]', 1)").run(u.perfil_nome).lastInsertRowid) };
+    const idLivre = !db.prepare('SELECT 1 FROM usuarios WHERE id = ?').get(u.id);
+    db.prepare(`INSERT INTO usuarios (${idLivre ? 'id, ' : ''}nome, login, senha_hash, perfil_id, ativo, oculto, trocar_senha, email, criado_em, ultimo_acesso)
+                VALUES (${idLivre ? '?, ' : ''}?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`)
+      .run(...(idLivre ? [u.id] : []), u.nome, u.login, u.senha_hash, perfil.id, u.ativo, u.trocar_senha ?? 0, u.email ?? null, u.criado_em, u.ultimo_acesso ?? null);
+  }
+}
 
 // ---------------- Geradores de tokens (cadastrados pelo licenciador) ----------------
 export function listarGeradores() {

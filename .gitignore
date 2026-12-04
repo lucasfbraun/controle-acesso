@@ -5,3 +5,5 @@ config.json
 .env
 dist/
 instalador/cache/
+# documentos pessoais soltos na raiz (os PDFs da Intelbras ficam em docs/)
+/*.pdf

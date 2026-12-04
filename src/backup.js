@@ -59,10 +59,19 @@ export function situacaoPasta(caminho) {
 }
 
 /** Garante que a pasta existe (cria se preciso) e tem permissão de escrita. */
+/** Só pastas em discos locais: caminhos de rede (\\\\servidor\\pasta) são recusados. Unidades mapeadas (Z:) não são detectáveis aqui. */
+function exigirPastaLocal(p) {
+  const s = String(p || '').trim();
+  if (/^[\\/]{2}/.test(s)) throw erro('Use uma pasta em um disco desta máquina (caminhos de rede \\\\servidor não são aceitos)');
+  const abs = resolve(s);
+  if (platform() === 'win32' && !/^[A-Za-z]:\\/.test(abs)) throw erro('Use uma pasta em um disco desta máquina');
+  return abs;
+}
+
 export function verificarPasta(caminho) {
   const p = String(caminho || '').trim();
   if (!p) throw erro('Informe a pasta de destino');
-  const abs = resolve(p);
+  const abs = exigirPastaLocal(p);
   try { mkdirSync(abs, { recursive: true }); accessSync(abs, constants.W_OK); }
   catch (e) { throw erro(`Não foi possível usar a pasta "${abs}": ${e.code === 'EACCES' || e.code === 'EPERM' ? 'sem permissão de escrita' : e.message}`); }
   return { caminho: abs, ok: true };
@@ -79,7 +88,7 @@ export function listarPastas(caminho) {
       { nome: 'Documentos', caminho: join(homedir(), 'Documents') },
     ] };
   }
-  const abs = resolve(caminho);
+  const abs = exigirPastaLocal(caminho);
   let itens;
   try { itens = readdirSync(abs, { withFileTypes: true }); } catch (e) { throw erro(`Não foi possível abrir "${abs}"`); }
   const pastas = itens.filter((i) => { try { return i.isDirectory() && !i.name.startsWith('$') && !i.name.startsWith('.'); } catch { return false; } })
@@ -233,8 +242,14 @@ const UNIR = new Set(['licencas_revogadas']);
  * Substitui o banco e os arquivos atuais pelo conteúdo do backup.
  * Antes, gera um backup de segurança do estado atual.
  */
-export async function importarBackup(buf, senha) {
+export async function importarBackup(buf, senha, { aoRestaurar } = {}) {
   const { cabecalho, arquivos } = abrirBackup(buf, senha); // valida senha antes de mexer em qualquer coisa
+  for (const nome of arquivos.keys()) {
+    const pref = ['fotos/', 'marca/', 'eventos/'].find((x) => nome.startsWith(x));
+    if (!pref) continue;
+    const arq = nome.slice(pref.length);
+    if (!arq || arq === '.' || arq === '..' || basename(arq) !== arq) throw erro('Backup inválido: nome de arquivo inesperado');
+  }
   let seguranca = null;
   try { seguranca = await fazerBackup({ motivo: 'antes-de-importar' }); } catch (e) { console.warn('[backup] não foi possível gerar backup de segurança:', e.message); }
 
@@ -269,6 +284,7 @@ export async function importarBackup(buf, senha) {
         db.exec('INSERT INTO main.sqlite_sequence (name, seq) SELECT name, seq FROM bk.sqlite_sequence');
       }
       db.exec('DELETE FROM main.sessoes'); // todos precisam entrar de novo (ids de usuário podem ter mudado)
+      aoRestaurar?.(); // saneamento dentro da mesma transação: se falhar, nada da importação é gravado
       db.exec('COMMIT');
       cabecalho.resumo = resumo;
     } catch (e) {

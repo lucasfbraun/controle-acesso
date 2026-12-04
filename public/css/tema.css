@@ -79,7 +79,7 @@
 }
 
 :root { color-scheme: light; }
-/* ---------------- Modo escuro (definido por /tema.js em <html data-tema="escuro">) ---------------- */
+/* ---------------- Modo escuro (definido por /js/tema.js em <html data-tema="escuro">) ---------------- */
 :root[data-tema="escuro"] {
   color-scheme: dark;
   --canvas: #0b0b0b;

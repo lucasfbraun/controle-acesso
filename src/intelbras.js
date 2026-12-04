@@ -76,8 +76,8 @@ export class LeitorIntelbras {
     }
     const r = await digestFetch(this.base + caminho, opts);
     const texto = await r.text();
-    if (r.status === 401) throw new Error('Usuário/senha do leitor inválidos');
-    if (!r.ok) throw new Error(`HTTP ${r.status} em ${caminho.split('?')[0]}: ${texto.trim().slice(0, 200)}`);
+    if (r.status === 401) throw Object.assign(new Error('Usuário/senha do leitor inválidos'), { status: 502 });
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} em ${caminho.split('?')[0]}: ${texto.trim().slice(0, 200)}`), { status: 502 });
     return texto;
   }
 
