@@ -60,7 +60,7 @@ function montarApp() {
   for (const arq of ['package.json', 'config.example.json', 'README.md', 'iniciar-servidor.bat', 'parar-servidor.bat', 'instalar-atalhos.bat', 'instalar.bat']) {
     copyFileSync(join(RAIZ, arq), join(app, arq));
   }
-  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && f !== 'BLINDAGEM.md')) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
+  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && !['BLINDAGEM.md', 'GUIA-INSTALACAO.md'].includes(f))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
   const zip = join(STAGE, 'app.zip');
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${join(app, '*')}' -DestinationPath '${zip}' -CompressionLevel Optimal -Force`], { stdio: 'inherit' });
   rmSync(app, { recursive: true, force: true });

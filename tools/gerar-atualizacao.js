@@ -24,7 +24,7 @@ export function arquivosDoPrograma(raiz = RAIZ, { buildInfo } = {}) {
   const pasta = (p) => { for (const f of readdirSync(join(raiz, p))) { const abs = join(raiz, p, f); if (statSync(abs).isDirectory()) pasta(join(p, f)); else add(abs, join(p, f)); } };
   for (const p of ['src', 'public', 'tools']) pasta(p);
   for (const f of ['package.json', 'config.example.json', 'README.md']) add(join(raiz, f), f);
-  for (const f of readdirSync(join(raiz, 'docs')).filter((x) => x.endsWith('.md') && x !== 'BLINDAGEM.md')) add(join(raiz, 'docs', f), `docs/${f}`);
+  for (const f of readdirSync(join(raiz, 'docs')).filter((x) => x.endsWith('.md') && !['BLINDAGEM.md', 'GUIA-INSTALACAO.md'].includes(x))) add(join(raiz, 'docs', f), `docs/${f}`);
   const lf = (abs) => Buffer.from(readFileSync(abs, 'utf8').replace(/\r\n/g, '\n'));
   for (const s of readdirSync(join(raiz, 'instalador', 'linux')).filter((x) => x.endsWith('.sh'))) m.set(`linux/${s}`, lf(join(raiz, 'instalador', 'linux', s)));
   m.set('linux/sipre.png', readFileSync(join(raiz, 'public', 'img', 'sipre-logo-claro.png')));

@@ -60,7 +60,7 @@ function montar(node) {
   mkdirSync(join(app, 'docs'), { recursive: true });
   for (const pasta of ['src', 'public', 'tools']) cpSync(join(RAIZ, pasta), join(app, pasta), { recursive: true });
   for (const arq of ['package.json', 'config.example.json', 'README.md']) copyFileSync(join(RAIZ, arq), join(app, arq));
-  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && f !== 'BLINDAGEM.md')) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
+  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && !['BLINDAGEM.md', 'GUIA-INSTALACAO.md'].includes(f))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
   mkdirSync(join(app, 'linux'));
   for (const s of readdirSync(LINUX).filter((x) => x.endsWith('.sh'))) copiarLF(join(LINUX, s), join(app, 'linux', s));
   // Versão instalada: atualizações só são aceitas se forem mais novas que este build
