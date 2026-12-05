@@ -200,6 +200,9 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [ ] Atualizar o firmware do leitor (atual 2025-06-18) para liberar foto duplicada, distância máxima etc.
 - [x] Item "Redefinir dispositivo" da rodada 27 atendido pelo reset de fábrica
 
+### Entregue em 05/12 (rodada 30 — branch sipre)
+- [x] **Marca SIPRE** (Sistema Integrado de Proteção e Retirada Escolar) no lugar da Lima e Lima: logo nos cabeçalhos do painel, admin e licenciador, nos cartões de login e no favicon (versões claro/escuro em `public/img/sipre-logo-*.png`, geradas por `npm run logo:gerar`); textos, classes e documentação renomeados. Só na branch `sipre`; a `main` continua com Lima e Lima
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -314,6 +317,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (30) | Branch sipre: marca SIPRE no lugar da Lima e Lima (logo, textos e docs); instalador regenerado. |
 | 05/12/2026 (29) | Reset de fábrica (2 versões), saúde do leitor, câmera ao vivo, reenviar todos (F54); correção dos códigos de recusa de foto; catálogo da nova documentação Intelbras; instalador regenerado. |
 | 05/12/2026 (28) | Atraso do responsável em relação ao horário de saída da turma (F53): horários por período/turma, selo no painel, histórico e relatório de atrasos; instalador regenerado. |
 | 05/12/2026 (27) | Ações do dispositivo: atualizar hora e reiniciar (F52); instalador regenerado. |

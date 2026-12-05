@@ -3,7 +3,7 @@
  * fundo cinza-claro, cartões brancos com borda fina e raio de 18 px, sem sombras,
  * tipografia do sistema (SF Pro / Segoe UI) com tracking negativo, um único azul de ação,
  * botões em pílula, barras de vidro fosco e movimento curto e suave.
- * Paleta Lima e Lima: verde da logo (#38c808) em todos os botões e destaques (texto escuro por cima, contraste 7:1),
+ * Paleta SIPRE: verde da logo (#38c808) em todos os botões e destaques (texto escuro por cima, contraste 7:1),
  * links em verde mais fechado no claro (legível sobre fundo claro), neutros levemente esverdeados e,
  * no escuro, o preto da logo (#0b0b0b).
  * As cores de marca (--primaria, --destaque) vêm de /identidade.css (configuráveis no admin).
@@ -128,14 +128,14 @@
 }
 /* Logos pensadas para fundo claro ficam legíveis no escuro sobre uma placa clara discreta */
 [data-tema="escuro"] .marca img, [data-tema="escuro"] .login-logo img { background: rgba(255, 255, 255, 0.92); border-radius: 10px; padding: 4px 8px; }
-/* Logo Lima e Lima: versão com texto grafite no claro e texto branco no escuro */
-.logo-lima { display: flex; align-items: center; flex: none; }
-.logo-lima img { height: 52px; width: auto; display: block; }
-.logo-lima .ll-escuro, [data-tema="escuro"] .logo-lima .ll-claro { display: none; }
-[data-tema="escuro"] .logo-lima .ll-escuro { display: block; }
-.logo-lima + .marca { padding-left: var(--s-md); border-left: 1px solid var(--hairline); }
-.login-cartao .logo-lima { justify-content: center; margin-bottom: calc(var(--s-xs) * -1); }
-.login-cartao .logo-lima img { height: 132px; }
+/* Logo SIPRE: versão com texto grafite no claro e texto branco no escuro */
+.logo-sipre { display: flex; align-items: center; flex: none; }
+.logo-sipre img { height: 52px; width: auto; display: block; }
+.logo-sipre .ll-escuro, [data-tema="escuro"] .logo-sipre .ll-claro { display: none; }
+[data-tema="escuro"] .logo-sipre .ll-escuro { display: block; }
+.logo-sipre + .marca { padding-left: var(--s-md); border-left: 1px solid var(--hairline); }
+.login-cartao .logo-sipre { justify-content: center; margin-bottom: calc(var(--s-xs) * -1); }
+.login-cartao .logo-sipre img { height: 132px; }
 .btn-tema { color: var(--ink-muted); }
 .btn-tema:hover:not(:disabled) { color: var(--ink); }
 

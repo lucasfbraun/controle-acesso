@@ -44,7 +44,7 @@ window.exigirTrocaSenha = (eu) => new Promise((resolver) => {
     <button class="btn btn-primario">Salvar e continuar</button>
   </form>`;
   document.body.appendChild(tela);
-  window.aplicarLogoLima?.(tela);
+  window.aplicarLogoSipre?.(tela);
   const logo = document.querySelector('[data-login-logo]:not(#troca-obrigatoria [data-login-logo])');
   if (logo) tela.querySelector('[data-login-logo]').innerHTML = logo.innerHTML;
   const f = tela.querySelector('form');
@@ -83,16 +83,16 @@ window.aplicarMarca = (ident, sufixoTitulo) => {
   if (css) css.href = '/identidade.css?v=' + Date.now();
 };
 
-// Logo Lima e Lima: preenche [data-logo-lima] e o topo de cada cartão de login.
-window.logoLimaHtml = () => '<img class="ll-claro" src="/img/lima-logo-claro.png" alt="Lima e Lima · Instalação e Manutenção"><img class="ll-escuro" src="/img/lima-logo-escuro.png" alt="Lima e Lima · Instalação e Manutenção">';
-window.aplicarLogoLima = (raiz = document) => {
-  raiz.querySelectorAll('[data-logo-lima]').forEach((el) => { if (!el.firstChild) { el.classList.add('logo-lima'); el.innerHTML = logoLimaHtml(); } });
+// Logo SIPRE: preenche [data-logo-sipre] e o topo de cada cartão de login.
+window.logoSipreHtml = () => '<img class="ll-claro" src="/img/sipre-logo-claro.png" alt="SIPRE · Sistema Integrado de Proteção e Retirada Escolar"><img class="ll-escuro" src="/img/sipre-logo-escuro.png" alt="SIPRE · Sistema Integrado de Proteção e Retirada Escolar">';
+window.aplicarLogoSipre = (raiz = document) => {
+  raiz.querySelectorAll('[data-logo-sipre]').forEach((el) => { if (!el.firstChild) { el.classList.add('logo-sipre'); el.innerHTML = logoSipreHtml(); } });
   raiz.querySelectorAll('.login-cartao').forEach((f) => {
-    if (f.querySelector(':scope > .logo-lima')) return;
-    const d = document.createElement('div'); d.className = 'logo-lima'; d.innerHTML = logoLimaHtml(); f.prepend(d);
+    if (f.querySelector(':scope > .logo-sipre')) return;
+    const d = document.createElement('div'); d.className = 'logo-sipre'; d.innerHTML = logoSipreHtml(); f.prepend(d);
   });
 };
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => aplicarLogoLima()); else aplicarLogoLima();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => aplicarLogoSipre()); else aplicarLogoSipre();
 
 // Foto que não carrega (arquivo apagado ou corrompido): troca por um marcador, sem handler inline (CSP).
 //   data-fallback="iniciais" → <div class="foto ph">INICIAIS</div>   ·   data-fallback="mini" → <span class="mini"></span>

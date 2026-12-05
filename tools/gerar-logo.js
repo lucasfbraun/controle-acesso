@@ -1,8 +1,8 @@
-// Gera as versões da logo Lima e Lima usadas no sistema (Node puro, sem dependências):
-//   public/img/lima-logo-escuro.png  → original (texto branco), para fundo escuro
-//   public/img/lima-logo-claro.png   → texto branco trocado por grafite (#1d1d1f), para fundo claro
+// Gera as versões da logo SIPRE usadas no sistema (Node puro, sem dependências):
+//   public/img/sipre-logo-escuro.png  → original (texto branco), para fundo escuro
+//   public/img/sipre-logo-claro.png   → texto branco trocado por grafite (#1d1d1f), para fundo claro
 // Reduz a imagem (fator inteiro) e recorta as margens transparentes.
-// Uso: node tools/gerar-logo-lima.js <logo-original.png> [largura-max=900]
+// Uso: node tools/gerar-logo.js <logo-original.png> [largura-max=900]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inflateSync, deflateSync, crc32 } from 'node:zlib';
 import { join, dirname } from 'node:path';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [origem, maxArg] = process.argv.slice(2);
-if (!origem) { console.error('Uso: node tools/gerar-logo-lima.js <logo.png> [largura-max]'); process.exit(1); }
+if (!origem) { console.error('Uso: node tools/gerar-logo.js <logo.png> [largura-max]'); process.exit(1); }
 
 function lerPng(buf) {
   let o = 8, w, h, tipo, prof, idat = [];
@@ -77,7 +77,7 @@ for (let i = 0; i < img.px.length; i += 4) {
   for (let c = 0; c < 3; c++) img.px[i + c] = Math.min(255, Math.round(img.px[i + c] / 8) * 8);
   const a = img.px[i + 3]; img.px[i + 3] = a < 8 ? 0 : a > 247 ? 255 : Math.round(a / 16) * 16;
 }
-gravarPng(join(RAIZ, 'public', 'img', 'lima-logo-escuro.png'), img);
+gravarPng(join(RAIZ, 'public', 'img', 'sipre-logo-escuro.png'), img);
 
 // Fundo claro: pixels brancos/cinza-claros (sem saturação) viram grafite, mantendo o alfa
 const claro = { ...img, px: Buffer.from(img.px) };
@@ -85,5 +85,5 @@ for (let i = 0; i < claro.px.length; i += 4) {
   const r = claro.px[i], g = claro.px[i + 1], b = claro.px[i + 2];
   if (Math.min(r, g, b) > 170 && Math.max(r, g, b) - Math.min(r, g, b) < 40) { claro.px[i] = 0x1d; claro.px[i + 1] = 0x1d; claro.px[i + 2] = 0x1f; }
 }
-gravarPng(join(RAIZ, 'public', 'img', 'lima-logo-claro.png'), claro);
-console.log(`Logos geradas: ${img.w}×${img.h} px → public/img/lima-logo-claro.png e lima-logo-escuro.png`);
+gravarPng(join(RAIZ, 'public', 'img', 'sipre-logo-claro.png'), claro);
+console.log(`Logos geradas: ${img.w}×${img.h} px → public/img/sipre-logo-claro.png e sipre-logo-escuro.png`);

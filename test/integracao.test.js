@@ -282,7 +282,7 @@ test('[F32] busca avançada no histórico', async () => {
   assert.equal(x.status, 200, 'exportação com filtros novos');
 });
 
-test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () => {
+test('[F49] paleta e logo SIPRE no painel, admin e licenciador', async () => {
   const i = (await anon('GET', '/api/identidade')).corpo;
   assert.equal(i.corPrimaria, '#38c808', 'botões no verde da logo');
   assert.equal(i.corDestaque, '#38c808', 'destaque = verde da logo');
@@ -294,14 +294,14 @@ test('[F49] paleta e logo Lima e Lima no painel, admin e licenciador', async () 
   assert.match(tema, /--canvas: #0b0b0b/, 'escuro com o preto da logo');
   assert.ok(!/#0066cc|#0071e3|#0a84ff/i.test(tema), 'sem o azul antigo');
   for (const v of ['claro', 'escuro']) {
-    const r = await fetch(B + `/img/lima-logo-${v}.png`);
+    const r = await fetch(B + `/img/sipre-logo-${v}.png`);
     assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /image\/png/);
     const buf = Buffer.from(await r.arrayBuffer());
     assert.equal(buf.toString('ascii', 1, 4), 'PNG'); assert.ok(buf.length < 60_000, 'logo leve');
   }
   const js = await (await fetch(B + '/js/icones.js')).text();
-  assert.match(js, /lima-logo-claro\.png/); assert.match(js, /\.login-cartao/, 'logo nos cartões de login');
-  for (const pag of ['/admin', '/painel.html', '/licenciador']) assert.match(await (await fetch(B + pag)).text(), /data-logo-lima/, `${pag}: logo no cabeçalho`);
+  assert.match(js, /sipre-logo-claro\.png/); assert.match(js, /\.login-cartao/, 'logo nos cartões de login');
+  for (const pag of ['/admin', '/painel.html', '/licenciador']) assert.match(await (await fetch(B + pag)).text(), /data-logo-sipre/, `${pag}: logo no cabeçalho`);
   // Instalação antiga que nunca personalizou as cores (azul padrão) passa para a paleta nova; cor personalizada é mantida
   const arq = join(DADOS, 'identidade.json');
   writeFileSync(arq, JSON.stringify({ nomeEscola: 'Antiga', corPrimaria: '#0066cc', corDestaque: '#0071e3', loginCorFundo: '#f5f5f7' }));

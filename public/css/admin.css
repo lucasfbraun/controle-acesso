@@ -11,7 +11,7 @@ nav button { white-space: nowrap; flex: none; }
 nav { order: 3; width: 100%; }
 #status { margin-left: auto; }
 .topo .marca img { height: 34px; }
-.topo .logo-lima img { height: 48px; }
+.topo .logo-sipre img { height: 56px; }
 .topo .marca .nome-escola { font-size: 19px; }
 /* Controle segmentado: o indicador branco desliza até a aba ativa */
 nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: var(--segmento); padding: 3px; border-radius: var(--r-md); }

@@ -4,7 +4,7 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 
 header { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--s-lg); padding: var(--s-sm) var(--s-xl); border-bottom: 1px solid var(--vidro-borda); flex-wrap: wrap; }
 header .marca img { height: 48px; }
-header .logo-lima img { height: 62px; }
+header .logo-sipre img { height: 70px; }
 header .marca .nome-escola { font-size: 22px; }
 .titulo { display: flex; align-items: center; gap: var(--s-sm); padding-left: var(--s-lg); border-left: 1px solid var(--hairline); }
 .titulo h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
@@ -61,7 +61,7 @@ header .marca .nome-escola { font-size: 22px; }
 .criancas.lista.muitos { max-height: 284px; overflow-y: auto; scrollbar-width: thin; } /* 9+ alunos: rola dentro do card */
 .turma { align-self: flex-start; background: var(--primaria); color: var(--primaria-texto); border-radius: var(--r-pill); padding: 3px 12px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 /* Aluno já retirado hoje por outro responsável (ou pelo mesmo): card em outra cor + aviso */
-/* Aluno já retirado hoje — paleta Lima e Lima (preto/grafite + verde da logo):
+/* Aluno já retirado hoje — paleta SIPRE (preto/grafite + verde da logo):
    todos retirados = card invertido (preto no claro, claro no escuro) com faixa verde; parcial = borda grafite e faixa preta */
 .item.ja-retirado { border: 2px solid var(--primaria); color-scheme: dark;
   --canvas: #0b0b0b; --surface-1: #161816; --surface-2: #252824; --surface-3: #1d201c; --hairline: #333731; --hairline-soft: #222521;
