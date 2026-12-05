@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **51 funcionalidades**, 48 testes.
+Total: **52 funcionalidades**, 49 testes.
 
 ## Acesso
 
@@ -42,6 +42,7 @@ Total: **51 funcionalidades**, 48 testes.
 | F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio |
 | F41 | **Revogação de licenças** — O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita. | /licenciador → Revogar licenças | `licencas.gerar` | escola não vê vencimento; licenciador revoga e desfaz |
 | F45 | **Geradores de tokens** — O licenciador cria acessos que só geram tokens de dispositivo (veem só os próprios tokens); não revogam, não importam, não configuram e-mail e não entram na escola. Ativar, inativar, nova senha e excluir. | /licenciador → Geradores de tokens | `licencas.gerar` | gerador de tokens: só gera tokens, nada mais |
+| F52 | **Ações do dispositivo: atualizar hora e reiniciar** — Menu Ações por leitor conectado: atualizar hora (informa a diferença), buscar acessos e reiniciar (magicBox.cgi?action=reboot, com confirmação e situação "Reiniciando…" até o leitor voltar). | Admin → Dispositivos → Ações | `leitor` | operações do dispositivo: atualizar hora e reiniciar (leitor simulado) |
 
 ## Painel
 

@@ -175,6 +175,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Revisão independente por um segundo agente** e correções: importação e saneamento do backup numa única transação (nomes reservados renomeados sem colisão, perfis ocultos estranhos removidos, login do licenciador não pode ser tomado por usuário do backup); push de leitor cadastrado por nome de máquina (DNS com cache); mensagens úteis mantidas (leitor com usuário/senha inválidos, envio grande demais, JSON malformado); byte nulo na URL → 400; nome de foto de evento sem colisão; link "voltar" sem javascript:; impressão espera a janela carregar; PDFs pessoais na raiz ignorados pelo git
 - [x] Testes F51 (CSP, páginas sem script inline, URL malformada, push malicioso, limite de login, teste de leitor, pasta de rede, backup forjado com colisão de nomes) — 48/48
 
+### Entregue em 05/12 (rodada 27)
+- [x] **Ações do dispositivo** em Admin → Dispositivos: menu "Ações" por leitor conectado com **Atualizar hora** (mostra quanto o relógio estava diferente), **Buscar acessos** e **Reiniciar dispositivo** (comando oficial `magicBox.cgi?action=reboot`, confirmação, situação "Reiniciando…" até o leitor voltar; permissão "Leitor")
+- [x] Teste F52 com leitor simulado (conexão, hora enviada ao aparelho, reboot recebido, situação, permissões) — 49/49; menu validado nos temas claro e escuro, sem erros de JS/CSP
+- [ ] **Redefinir dispositivo:** aguardando definição (reset de fábrica do aparelho × limpar e reenviar os cadastros) e a página oficial "Reset de Fábrica" (portal Intelbras exige login)
+- [ ] Em campo: reiniciar o leitor real (192.168.1.201) e conferir a volta automática
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -289,6 +295,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (27) | Ações do dispositivo: atualizar hora e reiniciar (F52); instalador regenerado. |
 | 04/12/2026 (26) | Qualidade e segurança: CSS/JS fora dos HTML, CSP e cabeçalhos, correções da auditoria (push, backup, login, leitor) (F51); instalador regenerado. |
 | 04/12/2026 (25) | Redefinir banco de dados no licenciador (F50); instalador regenerado. |
 | 29/11/2026 (24) | Logo oficial (11 anos) e verde #38c808; vídeo institucional; instalador regenerado. |

@@ -82,7 +82,7 @@ function publico(d) {
     erro: c?.erro ?? null,
     ultimoContato: c?.ultimoContato ?? null,
     hora: c?.hora ?? null,
-    situacao: !d.ativo ? 'pausado' : !licencaValida(lic) ? 'licenca_vencida' : c?.conectado ? 'conectado' : 'desconectado',
+    situacao: !d.ativo ? 'pausado' : !licencaValida(lic) ? 'licenca_vencida' : c?.reiniciandoAte > Date.now() ? 'reiniciando' : c?.conectado ? 'conectado' : 'desconectado',
   };
 }
 
@@ -116,6 +116,8 @@ function iniciar(d) {
 
   const marcar = async (ok, msg) => {
     c.erro = ok ? null : msg;
+    if (!ok && c.reiniciandoAte) c.aguardandoVolta = true;
+    if (ok && c.aguardandoVolta) { c.reiniciandoAte = 0; c.aguardandoVolta = false; ouvintes.status(); }
     if (ok === c.conectado) return;
     c.conectado = ok;
     console.log(`[dispositivo ${d.nome}] ${ok ? 'conectado' : 'desconectado: ' + msg}`);
@@ -279,7 +281,14 @@ export async function sincronizarAgora(rid) {
 export async function acaoDispositivo(id, acao) {
   const c = conexoes.get(Number(id));
   if (!c || !c.leitor) throw erro(c?.erro || 'Dispositivo pausado, sem licença válida ou não encontrado');
-  if (acao === 'hora') return c.leitor.sincronizarHora(0);
+  if (acao === 'hora') { const h = await c.leitor.sincronizarHora(0); c.hora = h; return { ...h, agora: new Date().toISOString() }; }
+  if (acao === 'reiniciar') {
+    await c.leitor.reiniciar();
+    c.reiniciandoAte = Date.now() + 4 * 60_000; // situação "reiniciando" até voltar (ou 4 min)
+    console.log(`[dispositivo ${id}] reinicialização solicitada`);
+    ouvintes.status();
+    return { ok: true };
+  }
   if (acao === 'recuperar') return (await recuperarEventos(c.leitor, Number(id))) ?? { encontrados: 0, novos: 0, ocupado: true };
   throw erro('Ação desconhecida');
 }

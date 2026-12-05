@@ -104,6 +104,13 @@ export class LeitorIntelbras {
     return (await this.req(`global.cgi?action=setCurrentTime&time=${t}`)).trim();
   }
 
+  /** Reinicia o dispositivo (fica fora do ar por 1–2 minutos). */
+  async reiniciar() {
+    const t = (await this.req('magicBox.cgi?action=reboot')).trim();
+    if (!/^OK/i.test(t)) throw Object.assign(new Error(`O dispositivo não confirmou a reinicialização: ${t.slice(0, 120)}`), { status: 502 });
+    return { ok: true };
+  }
+
   /** Acerta o relógio do leitor se estiver com diferença maior que `toleranciaSeg`. */
   async sincronizarHora(toleranciaSeg = 30) {
     const atual = await this.obterHora();

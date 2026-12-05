@@ -5,6 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import http from 'node:http';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -841,10 +842,54 @@ test('[F47] retirado só vale para hoje', async () => {
   await adm('POST', `/api/fila/${it2.id}/entregar`, {});
 });
 
+test('[F52] operações do dispositivo: atualizar hora e reiniciar (leitor simulado)', async () => {
+  // Leitor falso em 127.0.0.1: responde às chamadas CGI e registra o que recebeu
+  const chamadas = [];
+  let horaLeitor = '2020-01-01 00:00:00';
+  const falso = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), a = u.searchParams.get('action') || '';
+    chamadas.push(`${u.pathname.split('/').pop()}?${a}`);
+    let corpo = 'OK';
+    if (u.pathname.endsWith('magicBox.cgi')) corpo = a === 'getDeviceType' ? 'type=SS 3531 MF Lite' : a === 'getSoftwareVersion' ? 'version=2.0' : a === 'getSerialNo' ? 'sn=TESTE1' : 'OK';
+    if (u.pathname.endsWith('global.cgi') && a === 'getCurrentTime') corpo = `result=${horaLeitor}`;
+    if (u.pathname.endsWith('global.cgi') && a === 'setCurrentTime') horaLeitor = u.searchParams.get('time');
+    if (u.pathname.endsWith('recordFinder.cgi')) corpo = 'found=0';
+    req.resume(); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(corpo); });
+  });
+  await new Promise((ok) => falso.listen(0, '127.0.0.1', ok));
+  let dispId;
+  try {
+    const tk = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).corpo;
+    await lic('POST', '/api/licencas', { token: tk[0].token });
+    dispId = (await lic('POST', '/api/dispositivos', { nome: 'Leitor simulado', modelo: 'SS 3531 MF Lite', ip: '127.0.0.1', porta: falso.address().port, usuario: 'admin', senha: 'x' })).corpo.id;
+    const situacao = async () => (await lic('GET', '/api/dispositivos')).corpo.dispositivos.find((d) => d.id === dispId)?.situacao;
+    for (let i = 0; i < 40 && await situacao() !== 'conectado'; i++) await new Promise((ok) => setTimeout(ok, 250));
+    assert.equal(await situacao(), 'conectado');
+
+    // Atualizar hora: força o acerto e informa a diferença
+    horaLeitor = '2020-01-01 00:00:00';
+    const h = await lic('POST', `/api/leitor/${dispId}/hora`);
+    assert.equal(h.status, 200); assert.equal(h.corpo.ajustado, true); assert.ok(h.corpo.diferencaSeg > 3600);
+    assert.ok(chamadas.some((c) => c === 'global.cgi?setCurrentTime'), 'enviou a hora ao dispositivo');
+    assert.equal(horaLeitor.slice(0, 10), new Date().toLocaleDateString('sv-SE'), 'relógio do leitor com a data de hoje');
+
+    // Reiniciar: chama magicBox.cgi?action=reboot e mostra "reiniciando"
+    assert.equal((await port('POST', `/api/leitor/${dispId}/reiniciar`)).status, 403, 'portaria não reinicia');
+    const r = await lic('POST', `/api/leitor/${dispId}/reiniciar`);
+    assert.equal(r.status, 200);
+    assert.ok(chamadas.includes('magicBox.cgi?reboot'), 'enviou o comando de reinicialização');
+    assert.equal(await situacao(), 'reiniciando');
+    assert.equal((await lic('POST', `/api/leitor/${dispId}/desligar`)).status, 400, 'ação desconhecida');
+  } finally {
+    if (dispId) await lic('DELETE', `/api/dispositivos/${dispId}`);
+    falso.close();
+  }
+});
+
 test('[F51] backup forjado não concede acesso de licenciamento', async () => {
   // O que um backup malicioso traria: perfis visíveis com permissões de licenciamento (inclusive nomes reservados
   // que colidem entre si), perfil oculto estranho, gerador "intruso" e usuários da escola presos a perfis ocultos.
-  const db = new DatabaseSync(join(DADOS, 'escola.db'));
+  const db = new DatabaseSync(join(DADOS, 'escola.db')); db.exec('PRAGMA busy_timeout = 10000'); 
   const perfilLic = db.prepare("SELECT id FROM perfis WHERE nome = 'Licenciador' AND oculto = 1").get().id;
   const perfilGer = db.prepare("SELECT id FROM perfis WHERE nome = 'Gerador de tokens' AND oculto = 1").get().id;
   const ins = db.prepare('INSERT INTO usuarios (nome, login, senha_hash, perfil_id, oculto) VALUES (?, ?, ?, ?, ?)');
@@ -860,7 +905,7 @@ test('[F51] backup forjado não concede acesso de licenciamento', async () => {
   const arquivo = (await lic('GET', `/api/backup/baixar/${encodeURIComponent(b.arquivo)}`)).corpo;
   assert.equal(arquivo.subarray(0, 5).toString(), 'CABK1');
   // Banco atual sem nada disso (a instalação "limpa" que recebe o backup)
-  const db2 = new DatabaseSync(join(DADOS, 'escola.db'));
+  const db2 = new DatabaseSync(join(DADOS, 'escola.db')); db2.exec('PRAGMA busy_timeout = 10000'); 
   db2.exec("DELETE FROM usuarios WHERE login IN ('intruso.gerador', 'escola.licenciador', 'escola.visivel', 'escola.oculto')");
   db2.exec("DELETE FROM perfis WHERE nome IN ('Licenciador (importado)', 'Licenciador (importado) 2', 'Perfil oculto estranho')");
   // E um perfil visível com o nome reservado, para forçar a renomeação com colisão
@@ -869,7 +914,7 @@ test('[F51] backup forjado não concede acesso de licenciamento', async () => {
   const imp = await lic('POST', '/api/licenciador/importar', arquivo, { 'X-Senha-Backup': b64(SENHA_BACKUP) });
   assert.equal(imp.status, 200, 'importação concluída');
   await reentrar();
-  const db3 = new DatabaseSync(join(DADOS, 'escola.db'));
+  const db3 = new DatabaseSync(join(DADOS, 'escola.db')); db3.exec('PRAGMA busy_timeout = 10000'); 
   const visiveis = db3.prepare('SELECT nome, permissoes FROM perfis WHERE oculto = 0').all();
   assert.ok(visiveis.every((p) => !/licencas\./.test(p.permissoes)), 'nenhum perfil da escola com permissão de licenciamento');
   assert.deepEqual(db3.prepare('SELECT nome FROM perfis WHERE oculto = 1 ORDER BY nome').all().map((p) => p.nome), ['Gerador de tokens', 'Licenciador'], 'só os perfis ocultos do sistema');

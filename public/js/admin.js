@@ -426,7 +426,7 @@
       ]);
       dadosDispositivos = { dispositivos, modelos, resumo: res };
       const SIT = { conectado: '<span class="selo selo-ok">Conectado</span>', desconectado: '<span class="selo selo-erro">Desconectado</span>',
-        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>' };
+        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>', reiniciando: '<span class="selo selo-alerta">Reiniciando…</span>' };
       const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', inativa: '<span class="selo selo-erro">Inativa</span>',
         vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
       // O admin não mostra vencimentos nem datas das licenças (nem para o licenciador): só se a licença está ativa.
@@ -451,8 +451,12 @@
           <td class="esconde-m sub">${d.ultimoContato ? new Date(d.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</td>
           <td class="acoes">
             ${d.situacao === 'licenca_vencida' && gerencia ? `<button class="btn btn-primario" data-acao="renovar" data-id="${d.id}" ${res.disponiveis ? '' : 'disabled title="Insira um token novo"'}>Renovar licença</button>` : ''}
-            ${pode('leitor') && d.conectado ? `<button class="btn btn-secundario btn-icone" data-acao="hora" data-id="${d.id}" title="Acertar relógio" aria-label="Acertar relógio">${icone('relogio')}</button>
-              <button class="btn btn-secundario btn-icone" data-acao="recuperar" data-id="${d.id}" title="Buscar acessos no dispositivo" aria-label="Recuperar eventos">${icone('sincronizar')}</button>` : ''}
+            ${pode('leitor') && d.conectado && d.situacao !== 'reiniciando' ? `<details class="menu-acoes"><summary class="btn btn-secundario">Ações</summary>
+              <div class="menu-acoes-lista">
+                <button type="button" data-acao="hora" data-id="${d.id}">${icone('relogio')} Atualizar hora</button>
+                <button type="button" data-acao="recuperar" data-id="${d.id}">${icone('sincronizar')} Buscar acessos</button>
+                <button type="button" class="perigo" data-acao="reiniciar-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('energia')} Reiniciar dispositivo</button>
+              </div></details>` : ''}
             ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
           || vazio(6, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}
         <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum dispositivo encontrado.</td></tr>
@@ -1183,7 +1187,18 @@
           for (const i of ids) { const r = await api('POST', `/api/leitor/${i}/recuperar`); enc += r.encontrados; nov += r.novos; }
           toast(`${enc} registro(s) lido(s), ${nov} novo(s)`); return render();
         }
-        case 'hora': { const r = await api('POST', `/api/leitor/${id}/hora`); toast(r.ajustado ? 'Relógio do dispositivo ajustado' : 'Relógio já está correto'); return render(); }
+        case 'hora': {
+          const r = await api('POST', `/api/leitor/${id}/hora`);
+          const dif = r.diferencaSeg ?? 0;
+          toast(r.ajustado ? `Hora atualizada (o relógio estava ${dif >= 60 ? Math.round(dif / 60) + ' min' : dif + ' s'} diferente)` : 'Hora do dispositivo já estava correta');
+          return render();
+        }
+        case 'reiniciar-disp': {
+          if (!confirm(`Reiniciar o dispositivo "${b.dataset.nome}"?\n\nEle fica fora do ar por cerca de 1 a 2 minutos: nesse período o reconhecimento facial não funciona. Ao voltar, a hora é acertada e os cadastros pendentes são enviados.`)) return;
+          await api('POST', `/api/leitor/${id}/reiniciar`);
+          toast('Reinicialização enviada. O dispositivo volta em 1 a 2 minutos.');
+          return render();
+        }
         case 'inserir-token': return formToken();
         case 'novo-dispositivo': return formDispositivo();
         case 'edit-dispositivo': return formDispositivo(dadosDispositivos.dispositivos.find((d) => d.id === id));
@@ -1211,4 +1226,38 @@
 
   fetch('/api/identidade').then((r) => r.json()).then((i) => { identidade = i; aplicarMarca(i, 'Administração'); }).catch(() => {});
   iniciar().catch(() => mostrarLogin());
+})();
+
+// Menu "Ações" dos dispositivos. Aberto, a lista vai para o <body> em posição fixa (dentro da tabela ela seria
+// cortada pela borda arredondada); fecha ao clicar fora, ao escolher uma ação, ao rolar ou se a tabela for redesenhada.
+(() => {
+  let aberto = null; // { d, lista }
+  const fechar = () => {
+    if (!aberto) return;
+    const { d, lista } = aberto; aberto = null;
+    if (d.isConnected) { d.appendChild(lista); d.open = false; } else lista.remove();
+  };
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.classList.contains('menu-acoes')) return;
+    if (!d.open) { if (aberto?.d === d) fechar(); return; }
+    fechar();
+    const lista = d.querySelector('.menu-acoes-lista');
+    if (!lista) return;
+    aberto = { d, lista };
+    document.body.appendChild(lista);
+    const r = d.querySelector('summary').getBoundingClientRect();
+    lista.style.top = `${Math.round(r.bottom + 6)}px`;
+    lista.style.right = `${Math.round(document.documentElement.clientWidth - r.right)}px`;
+    const alto = lista.getBoundingClientRect();
+    if (alto.bottom > innerHeight - 8) lista.style.top = `${Math.round(r.top - alto.height - 6)}px`; // sem espaço embaixo: abre para cima
+  }, true);
+  // Depois do tratamento da ação (registrado antes), fecha o menu; clique fora também fecha
+  document.addEventListener('click', (e) => {
+    if (!aberto) return;
+    if (e.target.closest('.menu-acoes-lista button') || !e.target.closest('details.menu-acoes, .menu-acoes-lista')) setTimeout(fechar, 0);
+  });
+  addEventListener('scroll', fechar, { passive: true, capture: true });
+  addEventListener('resize', fechar);
+  setInterval(() => { if (aberto && !aberto.d.isConnected) fechar(); }, 500); // tabela redesenhada com o menu aberto
 })();

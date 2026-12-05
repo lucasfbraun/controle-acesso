@@ -50,6 +50,10 @@ Aba **Diagnóstico** (permissão Diagnóstico; o licenciador tem acesso):
 - Excluir um dispositivo devolve a licença; licença vencida ou revogada desativa o leitor até ser renovada com outro token.
 - Só aparecem os **modelos homologados** pela documentação Intelbras: SS 3531 MF Lite (validado em campo), SS 3541 MF Lite, SS 3532 MF, SS 3532 MF W, SS 3542 MF W, SS 5531 MF W, SS 5531 MF EX, SS 5541 MF W, SS 5532 MF W, SS 5542 MF W.
 - Vários leitores funcionam juntos; o nome do leitor aparece no painel e nos relatórios.
+- **Ações do dispositivo** (menu **Ações** de cada leitor conectado; permissão "Leitor"):
+  - **Atualizar hora:** acerta o relógio do leitor com o do servidor e informa quanto ele estava diferente (o sistema também confere sozinho ao conectar e a cada 6 horas).
+  - **Buscar acessos:** traz os acessos guardados no leitor que ainda não chegaram ao sistema.
+  - **Reiniciar dispositivo:** comando oficial `magicBox.cgi?action=reboot`; pede confirmação, a situação fica "Reiniciando…" e o leitor volta em 1 a 2 minutos (ao voltar, a hora é acertada e os cadastros pendentes são enviados). Nesse período o reconhecimento facial não funciona.
 
 **Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Tem acesso a tudo (todas as permissões do admin) e gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave. No licenciador também ficam:
 - **Revogar licenças:** por token completo ou id, com motivo; o dispositivo para na hora, o token não pode ser reinserido e a revogação não é desfeita ao importar um backup antigo (botão Desfazer). Vale na instalação onde foi feita.
@@ -99,7 +103,7 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Confirmar entrega | Botão Entregue, observação e desfazer |
 | Cadastros | Responsáveis, alunos e turmas |
 | Histórico | Histórico e exportações |
-| Leitor | Ações dos leitores (relógio, buscar eventos) |
+| Leitor | Ações dos leitores (atualizar hora, buscar acessos, reiniciar) |
 | Dispositivos | Cadastrar dispositivos e inserir tokens de licença |
 | Backup | Configurar e executar backups |
 | Identidade | Identidade visual |
