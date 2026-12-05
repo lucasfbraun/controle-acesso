@@ -94,6 +94,15 @@ db.exec(`
   if (!cols.includes('consentimento_em')) db.exec('ALTER TABLE responsaveis ADD COLUMN consentimento_em TEXT');
 }
 
+// Migração: horário de saída próprio da turma (vazio = padrão do período) e atraso gravado na chegada.
+{
+  const t = db.prepare('PRAGMA table_info(turmas)').all().map((c) => c.name);
+  if (!t.includes('horario_saida')) db.exec('ALTER TABLE turmas ADD COLUMN horario_saida TEXT');
+  const f = db.prepare('PRAGMA table_info(fila_retirada)').all().map((c) => c.name);
+  if (!f.includes('atraso_min')) db.exec('ALTER TABLE fila_retirada ADD COLUMN atraso_min INTEGER'); // null = sem horário; 0 = no horário
+  if (!f.includes('saida_prevista')) db.exec('ALTER TABLE fila_retirada ADD COLUMN saida_prevista TEXT');
+}
+
 export function getEstado(chave, padrao = null) {
   const r = db.prepare('SELECT valor FROM estado WHERE chave = ?').get(chave);
   return r ? r.valor : padrao;

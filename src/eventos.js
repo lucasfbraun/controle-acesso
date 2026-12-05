@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
+import { calcularAtraso } from './horarios.js';
 
 // ---------------- Hub SSE ----------------
 const clientes = new Set();
@@ -46,7 +47,7 @@ export function montarRetirada(responsavelId) {
 // A fila é do dia: itens "aguardando" de hoje + entregues de hoje (para desfazer).
 export function listarFila() {
   const itens = db.prepare(`
-    SELECT f.id, f.responsavel_id, f.chegada, f.status, f.entregue_em, f.observacao, f.entregue_por_nome, d.nome AS dispositivo
+    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.status, f.entregue_em, f.observacao, f.entregue_por_nome, d.nome AS dispositivo
       FROM fila_retirada f
  LEFT JOIN eventos e ON e.id = f.evento_id
  LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
@@ -87,7 +88,9 @@ export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
   if (ja) return { id: ja.id, novo: false };
   const pad = (n) => String(n).padStart(2, '0');
   const chegada = `${quando.getFullYear()}-${pad(quando.getMonth() + 1)}-${pad(quando.getDate())} ${pad(quando.getHours())}:${pad(quando.getMinutes())}:${pad(quando.getSeconds())}`;
-  const r = db.prepare('INSERT INTO fila_retirada (responsavel_id, evento_id, chegada) VALUES (?, ?, ?)').run(responsavelId, eventoId, chegada);
+  const a = calcularAtraso(responsavelId, chegada);
+  const r = db.prepare('INSERT INTO fila_retirada (responsavel_id, evento_id, chegada, atraso_min, saida_prevista) VALUES (?, ?, ?, ?, ?)')
+    .run(responsavelId, eventoId, chegada, a?.atraso_min ?? null, a?.saida_prevista ?? null);
   return { id: Number(r.lastInsertRowid), novo: true };
 }
 

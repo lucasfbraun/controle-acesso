@@ -63,6 +63,7 @@ export async function redefinirBanco({ senha, confirmacao, removerDispositivos =
     db.exec('DELETE FROM responsaveis');
     db.exec('DELETE FROM alunos');
     db.exec('DELETE FROM turmas');
+    db.exec("DELETE FROM estado WHERE chave = 'horarios_saida'"); // horários de saída voltam ao padrão
     db.exec('DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE oculto = 0)');
     db.exec('DELETE FROM usuarios WHERE oculto = 0');
     db.exec('DELETE FROM perfis WHERE oculto = 0');

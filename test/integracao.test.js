@@ -842,6 +842,67 @@ test('[F47] retirado só vale para hoje', async () => {
   await adm('POST', `/api/fila/${it2.id}/entregar`, {});
 });
 
+test('[F53] atraso do responsável em relação ao horário de saída da turma', async () => {
+  // Horários por período: validação e permissão
+  assert.equal((await adm('PUT', '/api/horarios', { manha: '25:00' })).status, 400, 'hora inválida');
+  assert.equal((await adm('PUT', '/api/horarios', { toleranciaMin: 500 })).status, 400, 'tolerância fora do limite');
+  assert.equal((await port('GET', '/api/horarios')).status, 403, 'portaria não vê os horários');
+  const h = (await adm('PUT', '/api/horarios', { manha: '7:30', tarde: '17:30', integral: '18:00', toleranciaMin: 10 })).corpo;
+  assert.equal(h.manha, '07:30', 'normaliza HH:MM');
+  assert.equal((await adm('GET', '/api/horarios')).corpo.toleranciaMin, 10);
+
+  // Turma com horário próprio: sobrepõe o do período
+  const agora = new Date();
+  const minDia = agora.getHours() * 60 + agora.getMinutes();
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  assert.equal((await adm('POST', '/api/turmas', { nome: 'Inválida', periodo: 'Manhã', horario_saida: '7h' })).status, 400);
+  const podeAtrasar = minDia >= 41 && minDia <= 23 * 60 + 50; // evita virada da meia-noite
+  const turmaAtraso = (await adm('POST', '/api/turmas', { nome: 'Turma Atraso', periodo: 'Manhã', horario_saida: podeAtrasar ? hhmm(minDia - 40) : '00:00' })).corpo.id;
+  const turmaFolga = (await adm('POST', '/api/turmas', { nome: 'Turma Folga', periodo: 'Manhã', horario_saida: '23:59' })).corpo.id;
+  const turmas = (await adm('GET', '/api/turmas')).corpo;
+  assert.equal(turmas.find((x) => x.id === turmaFolga).saida, '23:59', 'saída efetiva = horário próprio');
+  const turmaTarde = (await adm('POST', '/api/turmas', { nome: 'Turma Tarde', periodo: 'Tarde' })).corpo.id;
+  assert.equal((await adm('GET', '/api/turmas')).corpo.find((x) => x.id === turmaTarde).saida, '17:30', 'sem horário próprio = padrão do período');
+
+  const alunoA = (await adm('POST', '/api/alunos', { nome: 'Lia Atraso', turma_id: turmaAtraso })).corpo.id;
+  const alunoB = (await adm('POST', '/api/alunos', { nome: 'Rui Folga', turma_id: turmaFolga })).corpo.id;
+  const respA = (await adm('POST', '/api/responsaveis', { nome: 'Pai Atrasado', parentesco: 'Pai', foto: FOTO, alunos: [alunoA], consentimento: true })).corpo.id;
+  const respB = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Pontual', parentesco: 'Mãe', foto: FOTO, alunos: [alunoB], consentimento: true })).corpo.id;
+  await adm('POST', `/api/simular/${respA}`);
+  await adm('POST', `/api/simular/${respB}`);
+
+  // Painel: o atraso fica gravado na chegada
+  const fila = (await port('GET', '/api/fila')).corpo.aguardando;
+  const itemA = fila.find((f) => f.responsavel_id === respA), itemB = fila.find((f) => f.responsavel_id === respB);
+  assert.equal(itemB.atraso_min, 0, 'chegou antes da saída: no horário');
+  assert.equal(itemB.saida_prevista, '23:59');
+  if (podeAtrasar) {
+    assert.ok(itemA.atraso_min >= 40 && itemA.atraso_min <= 42, `atraso de ~40 min (veio ${itemA.atraso_min})`);
+    // Histórico: filtro "só atrasados" e relatório de atrasos
+    const so = (await adm('GET', '/api/retiradas?atrasados=1')).corpo;
+    assert.ok(so.length >= 1 && so.every((f) => f.atraso_min > 0), 'filtro só atrasados');
+    assert.ok(!so.some((f) => f.id === itemB.id));
+    const atr = (await adm('GET', '/api/atrasos')).corpo;
+    assert.ok(atr.resumo.atrasadas >= 1 && atr.resumo.avaliadas >= 2);
+    const linha = atr.responsaveis.find((x) => x.responsavel === 'Pai Atrasado');
+    assert.equal(linha.vezes, 1); assert.ok(linha.alunos.includes('Lia Atraso'));
+    assert.ok(atr.alunos.some((x) => x.aluno === 'Lia Atraso'));
+    assert.ok(!atr.responsaveis.some((x) => x.responsavel === 'Mãe Pontual'), 'pontual fora do ranking');
+    assert.equal((await port('GET', '/api/atrasos')).status, 403, 'portaria não vê o relatório');
+    const xlsx = await adm('GET', '/api/relatorio/atrasos.xlsx');
+    assert.equal(xlsx.status, 200); assert.ok(xlsx.corpo.length > 500);
+  }
+
+  // Mudar o horário depois não altera o que já foi gravado
+  await adm('PUT', `/api/turmas/${turmaFolga}`, { nome: 'Turma Folga', periodo: 'Manhã', horario_saida: '' });
+  assert.equal((await adm('GET', '/api/turmas')).corpo.find((x) => x.id === turmaFolga).saida, '07:30', 'vazio volta ao período');
+  assert.equal((await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.id === itemB.id).atraso_min, 0, 'histórico preservado');
+
+  // Limpa para não afetar os demais testes
+  for (const f of [itemA, itemB]) await port('POST', `/api/fila/${f.id}/entregar`, {});
+  for (const r of [respA, respB]) await adm('DELETE', `/api/responsaveis/${r}`);
+});
+
 test('[F52] operações do dispositivo: atualizar hora e reiniciar (leitor simulado)', async () => {
   // Leitor falso em 127.0.0.1: responde às chamadas CGI e registra o que recebeu
   const chamadas = [];

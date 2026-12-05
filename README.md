@@ -27,7 +27,7 @@ npm start
 
 ## Fluxo de uso
 0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
-1. **Turmas** → cadastre as salas
+1. **Turmas** → cadastre as salas e confira os **Horários de saída** (Manhã, Tarde, Integral e tolerância; uma turma pode ter horário próprio em Editar)
 2. **Alunos** → nome, turma e foto
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status) e a mensagem confirma quantos alunos ficaram vinculados.
@@ -36,6 +36,10 @@ npm start
    Um aluno pode ter **vários responsáveis**. Se ele já foi entregue **hoje** e outro responsável (ou o mesmo) passa no leitor, o card aparece **invertido** na paleta Lima e Lima (preto no tema claro, claro no escuro, borda e faixa no verde da logo) com "já foi retirado(a) hoje por *Nome (parentesco)* às *HH:MM*" e o botão vira **Ciente**; se só parte dos alunos já saiu, o card ganha borda grafite e faixa preta de aviso, e esses alunos ficam riscados com o selo "Retirado" e o atendente entrega só os demais. No dia seguinte o aviso não vale mais; desfazer a entrega remove o aviso na hora
 5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
 6. **Histórico** no admin: retiradas e acessos por período (de/até, Hoje, 7 dias, Este mês), com busca, resumo e exportação para **Excel** (.xlsx) e **PDF** (relatório pronto para "Salvar como PDF")
+7. **Responsável atrasado:** se o responsável passa no leitor depois do horário de saída da turma da criança + a tolerância, o card do painel mostra o selo **"Atrasado N min"**. O atraso fica gravado na retirada (mudar os horários depois não altera o histórico) e aparece:
+   - no **Histórico** → coluna **Atraso** (+N min / No horário), cartão de resumo "Atrasos" e filtro **Só responsáveis atrasados** (Mais filtros), também no Excel e no PDF;
+   - na seção **Atrasos de responsáveis** do Histórico → retiradas com horário, quantas com atraso, percentual e atraso médio; ranking por responsável (atrasos de N retiradas, médio, maior, último) e por aluno (dias com atraso), com exportação Excel/PDF.
+   Com alunos de turmas diferentes, vale o maior atraso (a criança que esperou mais). Turma sem período nem horário próprio não entra na conta. Padrão: Manhã 12:00, Tarde 17:30, Integral 18:00, tolerância 10 min.
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
@@ -154,7 +158,8 @@ public/css/           estilos: tema.css (tokens do tema) + um arquivo por págin
 public/js/            scripts: tema.js, icones.js (ícones, marca, logo) + um arquivo por página
 public/img/           logos da Lima e Lima (claro/escuro)
 src/identidade.js     identidade visual configurável
-src/relatorios.js     consultas do histórico e exportação
+src/relatorios.js     consultas do histórico, relatório de atrasos e exportação
+src/horarios.js       horários de saída (período/turma) e cálculo do atraso do responsável
 src/auth.js           usuários, perfis, permissões e sessões
 src/licencas.js       tokens de licença e acesso do licenciador
 src/backup.js         backup criptografado, agendamento e importação

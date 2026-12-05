@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **52 funcionalidades**, 49 testes.
+Total: **53 funcionalidades**, 50 testes.
 
 ## Acesso
 
@@ -61,6 +61,7 @@ Total: **52 funcionalidades**, 49 testes.
 | F21 | **Histórico de retiradas e acessos** — Filtros por período, busca, situação, resultado, leitor e tipo de pessoa. | Admin → Histórico | `historico` | histórico com filtros e exportação |
 | F32 | **Busca avançada no histórico** — Sem acentos/maiúsculas, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e quem entregou; filtros de turma, entregue por, horário e espera. | Admin → Histórico | `historico` | busca avançada no histórico<br>busca: curingas, aspas soltas, limites e validação de filtros |
 | F22 | **Exportação Excel e PDF** — Planilha .xlsx nativa (testada) e relatório PDF gerado no navegador (validação manual), respeitando os filtros. | Admin → Histórico | `historico` | histórico com filtros e exportação<br>xlsx: estrutura válida, acentos e escape de XML |
+| F53 | **Atraso do responsável em relação ao horário de saída** — Horário de saída por período (Manhã/Tarde/Integral) com exceção por turma e tolerância; o atraso é gravado na chegada, aparece como selo no painel, coluna e filtro no histórico (Excel/PDF) e no relatório de atrasos por responsável e por aluno. | Admin → Turmas (horários) · Painel · Admin → Histórico | `cadastros` | atraso do responsável em relação ao horário de saída da turma |
 
 ## Identidade
 

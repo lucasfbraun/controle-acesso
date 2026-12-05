@@ -107,9 +107,17 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .mais-filtros summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-muted); }
 .mais-filtros-campos { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; margin-top: var(--s-sm); }
 .mais-filtros-campos .l { min-width: 150px; }
+.check-atraso { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 500; cursor: pointer; }
+.check-atraso input { width: 18px; height: 18px; accent-color: var(--primaria); }
+/* Horários de saída (aba Turmas) e relatório de atrasos (Histórico) */
+.horarios-saida { display: grid; gap: var(--s-md); margin-bottom: var(--s-lg); }
+.horarios-campos { display: flex; flex-wrap: wrap; gap: var(--s-md); align-items: flex-end; }
+.horarios-campos .l { min-width: 130px; flex: 0 1 150px; }
+.atrasos-grade { display: grid; grid-template-columns: 3fr 2fr; gap: var(--s-md); align-items: start; }
+@media (max-width: 960px) { .atrasos-grade { grid-template-columns: 1fr; } }
 .atalhos { display: grid; gap: 6px; } .atalhos > div { display: flex; gap: var(--s-xxs); }
 .atalhos .btn { min-height: 44px; padding: 10px 12px; font-size: 14px; }
-.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-sm); margin-bottom: var(--s-md); }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-sm); margin-bottom: var(--s-md); }
 .resumo .cartao { padding: var(--s-md); }
 .resumo .num { font-family: var(--fonte-display); font-size: 34px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .resumo .cartao { transition: border-color var(--t-rapido) var(--ease), transform var(--t-rapido) var(--ease); }

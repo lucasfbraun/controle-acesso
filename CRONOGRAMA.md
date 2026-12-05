@@ -181,6 +181,14 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [ ] **Redefinir dispositivo:** aguardando definição (reset de fábrica do aparelho × limpar e reenviar os cadastros) e a página oficial "Reset de Fábrica" (portal Intelbras exige login)
 - [ ] Em campo: reiniciar o leitor real (192.168.1.201) e conferir a volta automática
 
+### Entregue em 05/12 (rodada 28)
+- [x] **Responsável atrasado:** horários de saída por período (Manhã/Tarde/Integral) em Admin → Turmas, com horário próprio por turma e tolerância (padrão 10 min)
+- [x] Atraso gravado na chegada (`fila_retirada.atraso_min` / `saida_prevista`); com alunos de turmas diferentes vale o maior atraso; mudar horários não altera o histórico
+- [x] Painel: selo "Atrasado N min" no card (temas claro e escuro)
+- [x] Histórico: coluna Atraso, cartão "Atrasos", filtro "Só responsáveis atrasados" (também no Excel/PDF) e seção **Atrasos de responsáveis** (resumo, ranking por responsável e por aluno, exportação Excel/PDF)
+- [x] Teste F53 (validação, permissões, horário próprio × período, cálculo, filtro, relatório, histórico preservado) — 50/50; telas sem erros de JS/CSP
+- [ ] Em campo: conferir com a escola os horários reais de saída de cada período
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -295,6 +303,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (28) | Atraso do responsável em relação ao horário de saída da turma (F53): horários por período/turma, selo no painel, histórico e relatório de atrasos; instalador regenerado. |
 | 05/12/2026 (27) | Ações do dispositivo: atualizar hora e reiniciar (F52); instalador regenerado. |
 | 04/12/2026 (26) | Qualidade e segurança: CSS/JS fora dos HTML, CSP e cabeçalhos, correções da auditoria (push, backup, login, leitor) (F51); instalador regenerado. |
 | 04/12/2026 (25) | Redefinir banco de dados no licenciador (F50); instalador regenerado. |

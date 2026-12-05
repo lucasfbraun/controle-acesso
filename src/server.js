@@ -10,7 +10,8 @@ import { db } from './db.js';
 import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
-import { lerFiltros, consultarRetiradas, consultarAcessos, exportarXlsx, opcoesHistorico } from './relatorios.js';
+import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, exportarXlsx, opcoesHistorico } from './relatorios.js';
+import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora } from './horarios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
 import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
@@ -116,23 +117,30 @@ const naoAutenticado = (res) => enviar(res, 401, { erro: 'Faça login para conti
 const semPermissao = (res, perm) => enviar(res, 403, { erro: `Seu perfil não tem a permissão: ${PERMISSOES[perm] || perm}`, codigo: 'permissao' });
 
 // --- Turmas
-rota('GET', '/api/turmas', () => db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos
-                                             FROM turmas t ORDER BY t.nome`).all());
+rota('GET', '/api/turmas', () => {
+  const h = obterHorarios();
+  return db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos
+                       FROM turmas t ORDER BY t.nome`).all().map((t) => ({ ...t, saida: saidaDaTurma(t, h) }));
+});
 rota('POST', '/api/turmas', async (req) => {
-  const { nome, periodo } = await lerJson(req);
+  const { nome, periodo, horario_saida } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  const r = db.prepare('INSERT INTO turmas (nome, periodo) VALUES (?, ?)').run(nome.trim(), periodo || null);
+  const r = db.prepare('INSERT INTO turmas (nome, periodo, horario_saida) VALUES (?, ?, ?)').run(nome.trim(), periodo || null, lerHora(horario_saida, 'Horário de saída'));
   return { id: Number(r.lastInsertRowid) };
 });
 rota('PUT', '/api/turmas/:id', async (req, p) => {
-  const { nome, periodo } = await lerJson(req);
+  const { nome, periodo, horario_saida } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
-  db.prepare('UPDATE turmas SET nome = ?, periodo = ? WHERE id = ?').run(nome, periodo || null, p.id);
+  db.prepare('UPDATE turmas SET nome = ?, periodo = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), periodo || null, lerHora(horario_saida, 'Horário de saída'), p.id);
   transmitirFila(); // painéis abertos mostram a turma nova na hora
   return { ok: true };
 });
 rota('DELETE', '/api/turmas/:id', (req, p) => { db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); transmitirFila(); return { ok: true }; });
+
+// --- Horários de saída (atraso do responsável)
+rota('GET', '/api/horarios', () => obterHorarios(), { perm: 'cadastros|historico' });
+rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), { perm: 'cadastros' });
 
 // --- Alunos
 rota('GET', '/api/alunos', () => db.prepare(`SELECT a.*, t.nome AS turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
@@ -283,6 +291,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
 
 // --- Eventos / status
 rota('GET', '/api/eventos', (req) => consultarAcessos(lerFiltros(req.url)));
+rota('GET', '/api/atrasos', (req) => consultarAtrasos(lerFiltros(req.url)), { perm: 'historico' });
 rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
   const tipo = p.tipo.replace(/\.xlsx$/, '');
   const { nome, buffer } = exportarXlsx(tipo, lerFiltros(req.url), obterIdentidade().nomeEscola, textoPolitica());

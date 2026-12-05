@@ -8,8 +8,8 @@
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#38c808', corDestaque: '#38c808', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
-  let historicoAtual = { ret: [], ev: [] };
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
   let verificacaoAtual = null;
   let dadosUsuarios = { usuarios: [], perfis: [] };
@@ -20,7 +20,7 @@
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
     turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
-  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}`;
+  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}${filtros.atrasados ? '&atrasados=1' : ''}`;
 
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
   function filtrarTabela(id) {
@@ -38,10 +38,40 @@
     if (sem) sem.hidden = visiveis > 0 || !tab.querySelector('tr[data-txt]');
   }
 
+  // -------- Relatório de atrasos (Histórico) --------
+  function blocoAtrasos(a) {
+    const r = a.resumo;
+    const fmt = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '');
+    return `<div class="secao" id="secao-atrasos">
+      <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Atrasos de responsáveis</h3>
+        <button class="btn btn-secundario" data-exportar="atrasos" data-formato="xlsx">${icone('planilha')} Excel</button>
+        <button class="btn btn-secundario" data-exportar="atrasos" data-formato="pdf">${icone('documento')} PDF</button></div>
+      <p class="dica" style="margin:0 0 var(--s-sm)">Atraso = chegada depois do horário de saída da turma mais a tolerância (configure em Turmas → Horários de saída). Considera o período e os filtros acima.</p>
+      <div class="resumo">
+        <div class="cartao"><div class="t-eyebrow">Retiradas com horário</div><div class="num">${r.avaliadas}</div></div>
+        <div class="cartao"><div class="t-eyebrow">Com atraso</div><div class="num">${r.atrasadas}</div></div>
+        <div class="cartao"><div class="t-eyebrow">Percentual</div><div class="num">${r.percentual}%</div></div>
+        <div class="cartao"><div class="t-eyebrow">Atraso médio</div><div class="num">${r.mediaMin == null ? '—' : r.mediaMin + ' min'}</div></div>
+      </div>
+      <div class="atrasos-grade">
+        <table class="tabela"><tr><th>Responsável</th><th>Atrasos</th><th class="esconde-m">Médio</th><th class="esconde-m">Maior</th><th>Último</th></tr>
+        ${a.responsaveis.slice(0, 50).map((x) => `<tr><td><span class="nome-linha">${esc(x.responsavel)}</span> <span class="sub">${esc(x.parentesco || '')}</span><div class="sub">${esc(x.alunos || '')}</div></td>
+          <td><span class="selo selo-alerta">${x.vezes} de ${x.retiradas}</span></td><td class="esconde-m">${x.media} min</td><td class="esconde-m">${x.maior} min</td><td>${esc(fmt(x.ultima))}</td></tr>`).join('') || vazio(5, 'Nenhum atraso no período.')}
+        </table>
+        <table class="tabela"><tr><th>Aluno</th><th>Dias com atraso</th><th class="esconde-m">Médio</th><th class="esconde-m">Maior</th></tr>
+        ${a.alunos.slice(0, 50).map((x) => `<tr><td><span class="nome-linha">${esc(x.aluno)}</span><div class="sub">${esc(x.turma || 'Sem turma')}</div></td>
+          <td>${x.vezes}</td><td class="esconde-m">${x.media} min</td><td class="esconde-m">${x.maior} min</td></tr>`).join('') || vazio(4, 'Nenhum aluno esperou além do horário.')}
+        </table>
+      </div>
+    </div>`;
+  }
+
   // -------- Exportação --------
   async function baixarExcel(tipo) {
-    const extra = tipo === 'retiradas' ? `&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}` : `&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
-    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${queryHistorico()}${extra}`, { credentials: 'same-origin' });
+    const qs = tipo === 'retiradas' ? queryRetiradas()
+      : tipo === 'atrasos' ? `${queryHistorico()}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}`
+      : `${queryHistorico()}&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
+    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${qs}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
     const url = URL.createObjectURL(await r.blob());
@@ -61,10 +91,18 @@
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
-      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div></div>`;
-      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Observação'];
+      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div><div><span>Atrasos</span><b>${ret.filter((f) => f.atraso_min > 0).length}</b></div></div>`;
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Atraso', 'Observação'];
       linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
-        f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`, f.observacao || '']);
+        f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`,
+        f.atraso_min > 0 ? `${f.atraso_min} min (saída ${f.saida_prevista})` : '', f.observacao || '']);
+    } else if (tipo === 'atrasos') {
+      const a = historicoAtual.atr || { resumo: {}, responsaveis: [] };
+      titulo = 'Relatório de atrasos de responsáveis';
+      resumo = `<div class="resumo"><div><span>Retiradas com horário</span><b>${a.resumo.avaliadas ?? 0}</b></div><div><span>Com atraso</span><b>${a.resumo.atrasadas ?? 0}</b></div>
+        <div><span>Percentual</span><b>${a.resumo.percentual ?? 0}%</b></div><div><span>Atraso médio</span><b>${a.resumo.mediaMin == null ? '—' : a.resumo.mediaMin + ' min'}</b></div></div>`;
+      cab = ['Responsável', 'Alunos (turma)', 'Atrasos', 'Retiradas', 'Atraso médio', 'Maior atraso', 'Último atraso'];
+      linhas = a.responsaveis.map((x) => [`${x.responsavel}${x.parentesco ? ' (' + x.parentesco + ')' : ''}`, x.alunos || '—', x.vezes, x.retiradas, `${x.media} min`, `${x.maior} min`, fmtD(x.ultima)]);
     } else {
       titulo = 'Relatório de acessos no leitor facial';
       cab = ['Data', 'Hora', 'Pessoa', 'Tipo', 'Resultado', 'Leitor'];
@@ -76,9 +114,9 @@
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
-      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.atrasados && 'só atrasados', tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
-      @page { size: A4 ${tipo === 'retiradas' ? 'landscape' : 'portrait'}; margin: 14mm; }
+      @page { size: A4 ${tipo === 'acessos' ? 'portrait' : 'landscape'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
       header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #d3cec6; padding-bottom: 10px; margin-bottom: 14px; }
       header img { height: 34px; } header strong { font-size: 16px; font-weight: 600; }
@@ -314,14 +352,28 @@
         <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhum aluno encontrado.</td></tr>
         </table>`;
     },
-    turmas() {
-      return `<div class="barra"><h2>Turmas</h2>
+    async turmas() {
+      const h = await api('GET', '/api/horarios');
+      return `<form class="cartao secao horarios-saida" id="form-horarios">
+          <div><h3 class="t-card-title" style="margin:0">Horários de saída</h3>
+            <p class="dica" style="margin:4px 0 0">Servem para saber se o responsável chegou atrasado. Cada turma segue o horário do seu período, a não ser que tenha um horário próprio (em Editar).</p></div>
+          <div class="horarios-campos">
+            <label class="l">Manhã<input class="campo" type="time" name="manha" value="${esc(h.manha || '')}"></label>
+            <label class="l">Tarde<input class="campo" type="time" name="tarde" value="${esc(h.tarde || '')}"></label>
+            <label class="l">Integral<input class="campo" type="time" name="integral" value="${esc(h.integral || '')}"></label>
+            <label class="l">Tolerância (min)<input class="campo" type="number" min="0" max="120" name="toleranciaMin" value="${esc(h.toleranciaMin)}"></label>
+            <button class="btn btn-primario">Salvar horários</button>
+          </div>
+          <div class="erro-txt" id="horarios-erro"></div>
+        </form>
+        <div class="barra"><h2>Turmas</h2>
           <input class="campo" type="search" data-busca="tab-turmas" placeholder="Buscar turma ou período" value="${esc(filtros.turmas)}">
           <button class="btn btn-primario" data-acao="nova-turma">Nova turma</button></div>
-        <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Alunos</th><th></th></tr>
-        ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td><td>${t.total_alunos}</td>
-          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(4, 'Nenhuma turma cadastrada.')}
-        <tr class="sem-resultado" hidden><td colspan="4" class="vazio-td">Nenhuma turma encontrada.</td></tr>
+        <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Saída</th><th>Alunos</th><th></th></tr>
+        ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td>
+          <td>${t.horario_saida ? `${esc(t.horario_saida)} <span class="sub">próprio</span>` : t.saida ? `${esc(t.saida)} <span class="sub">do período</span>` : '<span class="sub">—</span>'}</td><td>${t.total_alunos}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
+        <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhuma turma encontrada.</td></tr>
         </table>`;
     },
     async eventos() {
@@ -330,10 +382,12 @@
         api('GET', `/api/retiradas?${queryRetiradas()}`),
         api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=5000`),
       ]);
-      const opcoes = await api('GET', '/api/historico/opcoes');
+      const [opcoes, atr] = await Promise.all([api('GET', '/api/historico/opcoes'),
+        api('GET', `/api/atrasos?${qs}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}`).catch(() => null)]);
       const leitores = opcoes.leitores;
       retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
-      historicoAtual = { ret, ev };
+      historicoAtual = { ret, ev, atr };
+      const atrasadas = ret.filter((f) => f.atraso_min > 0).length;
       const entregues = ret.filter((f) => f.status === 'entregue');
       const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
       const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
@@ -353,7 +407,7 @@
             ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno, turma, documento, quem entregou, observação…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
-          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin ? 'open' : ''}>
+          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin || filtros.atrasados ? 'open' : ''}>
             <summary>Mais filtros</summary>
             <div class="mais-filtros-campos">
               <label class="l">Turma<select class="campo" name="turmaH"><option value="">Todas</option>
@@ -364,6 +418,7 @@
               <label class="l">Horário de<input class="campo" type="time" name="horaInicio" value="${esc(filtros.horaInicio)}"></label>
               <label class="l">até<input class="campo" type="time" name="horaFim" value="${esc(filtros.horaFim)}"></label>
               <label class="l">Espera mínima (min)<input class="campo" type="number" min="0" name="esperaMin" value="${esc(filtros.esperaMin)}" placeholder="0"></label>
+              <label class="check-atraso"><input type="checkbox" name="atrasados" ${filtros.atrasados ? 'checked' : ''}> Só responsáveis atrasados</label>
               <button type="button" class="btn btn-terciario" data-acao="limpar-filtros">Limpar filtros</button>
             </div>
             <p class="dica" style="margin:var(--s-xs) 0 0">Busca: acentos e maiúsculas são ignorados; várias palavras precisam aparecer (em qualquer campo); use aspas para frase exata, ex.: <code>"maria souza"</code>.
@@ -383,8 +438,9 @@
             <div class="cartao"><div class="t-eyebrow">Entregues</div><div class="num">${entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Atrasos</div><div class="num">${atrasadas}</div></div>
           </div>
-          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Observação</th></tr>
+          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Atraso</th><th>Observação</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
             <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
             <td>${esc(f.alunos || '—')}</td>
@@ -392,9 +448,11 @@
             <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
             <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
             <td class="esconde-m">${f.espera_min ?? ''} min</td>
-            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 9 : 8, 'Nenhuma retirada no período.')}
+            <td>${f.atraso_min > 0 ? `<span class="selo selo-alerta" title="Saída prevista às ${esc(f.saida_prevista)}">+${f.atraso_min} min</span>` : f.atraso_min === 0 ? '<span class="sub">No horário</span>' : '<span class="sub">—</span>'}</td>
+            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 10 : 9, 'Nenhuma retirada no período.')}
           </table>
         </div>
+        ${atr ? blocoAtrasos(atr) : ''}
 
         <div class="secao">
           <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Acessos no leitor</h3>
@@ -787,6 +845,14 @@
         toast(`Prazos salvos. Limpeza executada: ${r.ultimoResultado.eventos + r.ultimoResultado.retiradas} registro(s) eliminado(s).`); render(); }
       catch (err) { $('#retencao-erro').textContent = err.message; }
     };
+    const fh = $('#form-horarios');
+    if (fh) fh.onsubmit = async (e) => {
+      e.preventDefault(); $('#horarios-erro').textContent = '';
+      try {
+        await api('PUT', '/api/horarios', { manha: fh.manha.value, tarde: fh.tarde.value, integral: fh.integral.value, toleranciaMin: Number(fh.toleranciaMin.value || 0) });
+        toast('Horários de saída salvos'); await carregar(); render();
+      } catch (err) { $('#horarios-erro').textContent = err.message; }
+    };
     const fb = $('#form-backup');
     if (fb) {
       const mostrar = () => fb.querySelectorAll('[data-mostrar]').forEach((el) => { el.hidden = !el.dataset.mostrar.split(' ').includes(fb.periodicidade.value); });
@@ -815,9 +881,9 @@
     // Histórico: período, atalhos, situação/resultado
     const ff = $('#form-filtros');
     if (ff) {
-      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; };
+      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; filtros.atrasados = ff.atrasados.checked; };
       ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render(); };
-      for (const n of ['turmaH', 'entreguePor']) ff[n].onchange = () => ff.requestSubmit();
+      for (const n of ['turmaH', 'entreguePor', 'atrasados']) ff[n].onchange = () => ff.requestSubmit();
       ff.dispositivo.onchange = () => ff.requestSubmit();
       ff.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
         const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
@@ -858,8 +924,10 @@
   function formTurma(t = {}) {
     abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
       <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
-      <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>`,
-      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
+      <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
+      <label class="l">Horário de saída próprio (opcional)<input class="campo" type="time" name="horario_saida" value="${esc(t.horario_saida || '')}" style="max-width:180px"></label>
+      <p class="dica" style="margin:-4px 0 0">Deixe vazio para usar o horário do período (Turmas → Horários de saída). Serve para identificar responsáveis atrasados.</p>`,
+      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value, horario_saida: f.horario_saida.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
       (f) => { if (t.id) botaoExcluir(f, 'Excluir turma? Os alunos ficarão sem turma.', `/api/turmas/${t.id}`); });
   }
 
@@ -1142,7 +1210,7 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
-        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', status: '', resultado: '', tipo: '' }); return render();
+        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, status: '', resultado: '', tipo: '' }); return render();
         case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
           toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
         case 'executar-testes': {

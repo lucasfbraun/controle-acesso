@@ -87,7 +87,7 @@
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span><span class="espera"></span></div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${f.atraso_min > 0 ? `<span class="selo-atraso" title="Saída da turma às ${esc(f.saida_prevista)}">${icone('relogio')} Atrasado ${f.atraso_min} min</span>` : ''}<span class="espera"></span></div>
         <div class="alunos">${blocoAlunos(f)}</div>
         <div class="acoes">
           <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">

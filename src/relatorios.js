@@ -41,6 +41,7 @@ export function lerFiltros(url) {
     horaInicio: hora('horaInicio'),
     horaFim: hora('horaFim'),
     esperaMin: Math.max(0, Number(q.get('esperaMin')) || 0),
+    atrasados: q.get('atrasados') === '1',
     busca: (q.get('busca') || '').trim(),
     limite: Math.min(limite, 20000),
   };
@@ -82,7 +83,7 @@ function filtroHorario(expr, ini, fim, cond, args) {
 const ALUNOS_DE = (col) => `(SELECT group_concat(a.nome || ' ' || COALESCE(t.nome, ''), ' ') FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id
   LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ${col})`;
 
-export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, turma, entreguePor, horaInicio, horaFim, esperaMin, limite = 5000 }) {
+export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, turma, entreguePor, horaInicio, horaFim, esperaMin, atrasados, limite = 5000 }) {
   const cond = ['date(f.chegada) BETWEEN ? AND ?'];
   const args = [inicio, fim];
   if (status === 'aguardando' || status === 'entregue') { cond.push('f.status = ?'); args.push(status); }
@@ -92,9 +93,10 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   else if (entreguePor) { cond.push('f.entregue_por_nome = ? COLLATE NOCASE'); args.push(entreguePor); }
   filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
   if (esperaMin) { cond.push("(julianday(COALESCE(f.entregue_em, datetime('now','localtime'))) - julianday(f.chegada)) * 1440 >= ?"); args.push(esperaMin); }
+  if (atrasados) cond.push('f.atraso_min > 0');
   condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id')], cond, args);
   return db.prepare(`
-    SELECT f.id, f.chegada, f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
+    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
            d.nome AS dispositivo,
            (SELECT group_concat(a.nome || CASE WHEN t.nome IS NOT NULL THEN ' (' || t.nome || ')' ELSE '' END, ', ')
               FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id LEFT JOIN turmas t ON t.id = a.turma_id
@@ -143,6 +145,7 @@ function descreverFiltros(f) {
   if (f.entreguePor) partes.push(f.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${f.entreguePor}`);
   if (f.horaInicio || f.horaFim) partes.push(`horário ${f.horaInicio || '00:00'}–${f.horaFim || '23:59'}`);
   if (f.esperaMin) partes.push(`espera ≥ ${f.esperaMin} min`);
+  if (f.atrasados) partes.push('só atrasados');
   if (f.resultado) partes.push(f.resultado === 'liberado' ? 'liberados' : 'negados');
   if (f.status) partes.push(f.status === 'entregue' ? 'entregues' : 'aguardando');
   if (f.busca) partes.push(`busca "${f.busca}"`);
@@ -156,7 +159,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
     const linhas = consultarRetiradas(filtros).map((f) => [
       fmtData(f.chegada), f.chegada.slice(11, 16), f.responsavel, f.parentesco || '', f.alunos || '', f.dispositivo || '',
       f.status === 'entregue' ? 'Entregue' : 'Aguardando', f.entregue_em ? f.entregue_em.slice(11, 16) : '', f.entregue_por_nome || '',
-      f.espera_min ?? '', f.observacao || '',
+      f.espera_min ?? '', f.saida_prevista || '', f.atraso_min > 0 ? f.atraso_min : '', f.observacao || '',
     ]);
     return {
       nome: `retiradas_${filtros.inicio}_${filtros.fim}.xlsx`,
@@ -165,7 +168,8 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
         nomeAba: 'Retiradas',
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Chegada', largura: 10 }, { titulo: 'Responsável', largura: 30 },
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Leitor', largura: 22 }, { titulo: 'Situação', largura: 13 },
-          { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
+          { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 },
+          { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Atraso (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
         linhas,
         rodape,
       }),
@@ -190,7 +194,68 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
       }),
     };
   }
+  if (tipo === 'atrasos') {
+    const a = consultarAtrasos(filtros);
+    const linhas = a.responsaveis.map((x) => [x.responsavel, x.parentesco || '', x.alunos || '', x.vezes, x.retiradas, x.media, x.maior, fmtData(x.ultima)]);
+    return {
+      nome: `atrasos_${filtros.inicio}_${filtros.fim}.xlsx`,
+      buffer: gerarXlsx({
+        titulo: `${cab}Atrasos de responsáveis — ${periodo(filtros)}${descreverFiltros({ ...filtros, atrasados: false })}`,
+        nomeAba: 'Atrasos',
+        colunas: [{ titulo: 'Responsável', largura: 30 }, { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 },
+          { titulo: 'Atrasos', largura: 10 }, { titulo: 'Retiradas', largura: 11 }, { titulo: 'Atraso médio (min)', largura: 18 },
+          { titulo: 'Maior atraso (min)', largura: 18 }, { titulo: 'Último atraso', largura: 14 }],
+        linhas,
+        rodape: [`Atraso = chegada após o horário de saída da turma + tolerância. ${a.resumo.atrasadas} de ${a.resumo.avaliadas} retiradas com horário definido (${a.resumo.percentual}%).`, ...rodape],
+      }),
+    };
+  }
   throw Object.assign(new Error('Relatório desconhecido'), { status: 404 });
+}
+
+/**
+ * Relatório de atrasos: quem chega depois do horário de saída (responsáveis e alunos que mais esperam).
+ * Usa os mesmos filtros do histórico (período, turma, leitor, busca).
+ */
+export function consultarAtrasos(filtros) {
+  const base = { ...filtros, status: '', atrasados: false, esperaMin: 0, entreguePor: filtros.entreguePor || '', limite: 20000 };
+  const todas = consultarRetiradas(base).filter((f) => f.atraso_min != null);
+  const atrasadas = todas.filter((f) => f.atraso_min > 0);
+  const ids = atrasadas.map((f) => f.id);
+  const porResp = new Map(), porAluno = new Map();
+  if (ids.length) {
+    const linhas = db.prepare(`SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, r.nome, r.parentesco
+        FROM fila_retirada f JOIN responsaveis r ON r.id = f.responsavel_id WHERE f.id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+    const alunosDe = db.prepare(`SELECT a.id, a.nome, t.nome AS turma FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id
+        LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ? ORDER BY a.nome`);
+    const cacheAlunos = new Map();
+    for (const l of linhas) {
+      if (!cacheAlunos.has(l.responsavel_id)) cacheAlunos.set(l.responsavel_id, alunosDe.all(l.responsavel_id));
+      const alunos = cacheAlunos.get(l.responsavel_id);
+      const r = porResp.get(l.responsavel_id) || { responsavel_id: l.responsavel_id, responsavel: l.nome, parentesco: l.parentesco,
+        alunos: alunos.map((a) => a.nome + (a.turma ? ` (${a.turma})` : '')).join(', '), vezes: 0, soma: 0, maior: 0, ultima: '' };
+      r.vezes++; r.soma += l.atraso_min; r.maior = Math.max(r.maior, l.atraso_min); if (l.chegada > r.ultima) r.ultima = l.chegada;
+      porResp.set(l.responsavel_id, r);
+      for (const a of alunos) {
+        const x = porAluno.get(a.id) || { aluno: a.nome, turma: a.turma || '', vezes: 0, soma: 0, maior: 0, dias: new Set() };
+        const dia = l.chegada.slice(0, 10);
+        if (!x.dias.has(dia)) { x.dias.add(dia); x.vezes++; x.soma += l.atraso_min; x.maior = Math.max(x.maior, l.atraso_min); }
+        porAluno.set(a.id, x);
+      }
+    }
+  }
+  const retiradasDe = new Map();
+  for (const f of todas) retiradasDe.set(f.responsavel_id, (retiradasDe.get(f.responsavel_id) || 0) + 1);
+  const ordenar = (a, b) => b.vezes - a.vezes || b.soma - a.soma;
+  const responsaveis = [...porResp.values()].sort(ordenar).map(({ soma, ...r }) => ({ ...r, media: Math.round(soma / r.vezes),
+    retiradas: retiradasDe.get(r.responsavel_id) || r.vezes }));
+  const alunos = [...porAluno.values()].sort(ordenar).map(({ soma, dias, ...a }) => ({ ...a, media: Math.round(soma / a.vezes) }));
+  const somaTotal = atrasadas.reduce((s, f) => s + f.atraso_min, 0);
+  return {
+    resumo: { avaliadas: todas.length, atrasadas: atrasadas.length, percentual: todas.length ? Math.round((atrasadas.length / todas.length) * 100) : 0,
+      mediaMin: atrasadas.length ? Math.round(somaTotal / atrasadas.length) : null },
+    responsaveis, alunos,
+  };
 }
 
 /** Opções para os filtros do Histórico (turmas, quem já confirmou entregas, leitores). */
