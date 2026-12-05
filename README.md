@@ -14,6 +14,8 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 
 **Instalação na escola:** gere o instalador com `npm run instalador:gerar` e leve o único arquivo `dist\RetiradaEscolar-Instalador-<versão>.exe` para a máquina nova (inclui o Node.js; funciona sem internet). Para o .exe já levar o licenciador e as chaves de backup, rode antes `npm run instalador:configurar -- <login> <senha> <chave> <senhaBackup>` (dados só no seu `config.json`; guarde esse .exe como uma senha). O instalador é regenerado a cada alteração do sistema. Alternativa: dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
 
+**Instalação no Ubuntu (Linux):** `npm run instalador:linux` gera `dist/SIPRE-Linux-<versão>.tar.gz` (offline, com Node.js). Na máquina: `tar -xzf SIPRE-Linux-<versão>.tar.gz && sudo bash SIPRE-<versão>/instalar.sh` — serviço systemd que sobe ao ligar, atalhos de Administração e Painel na Área de Trabalho e painel abrindo sozinho em tela cheia. Guia: [docs/INSTALACAO-LINUX.md](docs/INSTALACAO-LINUX.md).
+
 ## Como rodar
 ```bash
 copy config.example.json config.json   # ajuste a senha inicial do admin
@@ -171,7 +173,9 @@ src/retencao.js       política de retenção (LGPD)
 src/cripto.js         cifra de dados sensíveis no banco
 tools/supervisor.js   reinicia o servidor se cair (usado pelo serviço)
 tools/servico.js      instala o serviço do Windows
-docs/INSTALACAO.md    guia de instalação
+docs/INSTALACAO.md    guia de instalação (Windows)
+docs/INSTALACAO-LINUX.md  guia de instalação no Ubuntu
+instalador/linux/     instalar.sh, abrir-painel.sh, abrir-admin.sh, desinstalar.sh
 src/dispositivos.js   cadastro e conexões dos leitores (modelos homologados)
 public/licenciador.html  geração de tokens (fornecedor)
 src/xlsx.js           gerador de planilhas .xlsx (sem dependências)

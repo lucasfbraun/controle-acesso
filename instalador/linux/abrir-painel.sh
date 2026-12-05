@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Abre o Painel de Retirada em tela cheia (modo quiosque), num perfil de navegador só dele.
+# Usado pelo atalho da Área de Trabalho e pela inicialização automática da sessão.
+# Para sair do painel: Alt+F4.
+DESTINO=/opt/sipre
+URL="${SIPRE_URL:-http://localhost:3000/painel.html}"
+NODE="$DESTINO/node/bin/node"
+
+# Tela sempre ligada, sem bloqueio nem suspensão e sem balões por cima do painel (GNOME; ignora se não houver).
+if command -v gsettings >/dev/null; then
+  gsettings set org.gnome.desktop.session idle-delay 0 2>/dev/null
+  gsettings set org.gnome.desktop.screensaver lock-enabled false 2>/dev/null
+  gsettings set org.gnome.desktop.screensaver idle-activation-enabled false 2>/dev/null
+  gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' 2>/dev/null
+  gsettings set org.gnome.settings-daemon.plugins.power idle-dim false 2>/dev/null
+  gsettings set org.gnome.desktop.notifications show-banners false 2>/dev/null
+  gsettings set com.ubuntu.update-notifier regular-auto-launch-interval 0 2>/dev/null
+fi
+# Atalhos da Área de Trabalho confiáveis (o Ubuntu exige isso para abrir com dois cliques)
+MESA="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+for f in "$MESA"/sipre-admin.desktop "$MESA"/sipre-painel.desktop; do
+  [ -f "$f" ] && gio set "$f" metadata::trusted true 2>/dev/null
+done
+
+# Espera o servidor responder (até 3 minutos: no boot ele pode subir depois da sessão)
+for _ in $(seq 1 90); do
+  "$NODE" -e "fetch('$URL').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null && break
+  sleep 2
+done
+
+FIREFOX="$(command -v firefox || true)"
+if [ -n "$FIREFOX" ]; then
+  # Firefox Snap só enxerga perfis dentro de ~/snap/firefox/common
+  if [ -d "$HOME/snap/firefox" ] || readlink -f "$FIREFOX" | grep -q snap; then
+    PERFIL="$HOME/snap/firefox/common/sipre-painel"
+  else
+    PERFIL="$HOME/.local/share/sipre/painel-firefox"
+  fi
+  pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0   # já aberto
+  mkdir -p "$PERFIL"
+  # Preferências do perfil do painel: som liberado (bip de chegada), sem "restaurar sessão" após queda
+  # de energia, sem telas de boas-vindas, avisos ou traduções por cima da fila.
+  cat > "$PERFIL/user.js" <<'EOF'
+user_pref("media.autoplay.default", 0);
+user_pref("media.autoplay.blocking_policy", 0);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("browser.sessionstore.max_resumed_crashes", 0);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("startup.homepage_welcome_url.additional", "");
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.translations.automaticallyPopup", false);
+user_pref("browser.translations.enable", false);
+user_pref("full-screen-api.warning.timeout", 0);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("signon.rememberSignons", false);
+user_pref("extensions.pocket.enabled", false);
+EOF
+  exec "$FIREFOX" --new-instance --profile "$PERFIL" --kiosk "$URL"
+fi
+
+for b in chromium chromium-browser google-chrome google-chrome-stable; do
+  if command -v "$b" >/dev/null; then
+    PERFIL="$HOME/.local/share/sipre/painel-$b"
+    [ -d "$HOME/snap/chromium" ] && [ "$b" != google-chrome ] && [ "$b" != google-chrome-stable ] && PERFIL="$HOME/snap/chromium/common/sipre-painel"
+    pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0
+    mkdir -p "$PERFIL"
+    exec "$b" --user-data-dir="$PERFIL" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble \
+      --disable-translate --autoplay-policy=no-user-gesture-required --password-store=basic "$URL"
+  fi
+done
+
+xdg-open "$URL"

@@ -18,7 +18,13 @@ const fmtData = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR') : '—');
 const espacoLivre = (caminho) => { try { const s = statfsSync(caminho); return s.bavail * s.bsize; } catch { return null; } };
 const gb = (b) => (b / 1024 ** 3).toFixed(1) + ' GB';
 
+/** Linux: estado do serviço systemd "sipre" (instalador/linux/instalar.sh). */
+function servicoLinux() {
+  return new Promise((ok) => execFile('systemctl', ['is-active', 'sipre'], { timeout: 5000, encoding: 'utf8' }, (e, saida) => ok(String(saida || '').trim() || null)));
+}
+
 function servicoWindows() {
+  if (platform() === 'linux') return servicoLinux();
   if (platform() !== 'win32') return Promise.resolve(null);
   return new Promise((ok) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
@@ -102,10 +108,11 @@ export async function verificarSistema() {
   const svc = await servicoWindows();
   const supervisor = existsSync(join(DIR_DADOS, 'supervisor.pid'));
   if (svc !== null) {
-    const okSvc = svc === 'Ready' || svc === 'Running';
+    const okSvc = svc === 'Ready' || svc === 'Running' || svc === 'active';
     add('F39', 'Início automático', okSvc || supervisor ? 'ok' : 'alerta',
-      okSvc ? `Serviço do Windows: ${svc}` : supervisor ? `Supervisor em execução (atalho/inicialização)${svc !== 'ausente' ? ` · serviço: ${svc}` : ''}`
-        : svc === 'ausente' ? 'Sem serviço e sem supervisor: use instalar-atalhos.bat ou npm run servico:instalar' : `Serviço do Windows em estado ${svc}`);
+      okSvc ? (svc === 'active' ? 'Serviço systemd "sipre": ativo' : `Serviço do Windows: ${svc}`) : supervisor ? `Supervisor em execução (atalho/inicialização)${svc !== 'ausente' ? ` · serviço: ${svc}` : ''}`
+        : svc === 'ausente' ? 'Sem serviço e sem supervisor: use instalar-atalhos.bat ou npm run servico:instalar'
+          : platform() === 'linux' ? `Serviço systemd "sipre" em estado ${svc} (instale com instalar.sh do pacote Linux)` : `Serviço do Windows em estado ${svc}`);
   }
 
   const resumo = { ok: itens.filter((i) => i.status === 'ok').length, alerta: itens.filter((i) => i.status === 'alerta').length, erro: itens.filter((i) => i.status === 'erro').length };

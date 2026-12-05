@@ -203,6 +203,12 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 ### Entregue em 05/12 (rodada 30 — branch sipre)
 - [x] **Marca SIPRE** (Sistema Integrado de Proteção e Retirada Escolar) no lugar da Lima e Lima: logo nos cabeçalhos do painel, admin e licenciador, nos cartões de login e no favicon (versões claro/escuro em `public/img/sipre-logo-*.png`, geradas por `npm run logo:gerar`); textos, classes e documentação renomeados. Só na branch `sipre`; a `main` continua com Lima e Lima
 
+### Entregue em 05/12 (rodada 31 — branch sipre)
+- [x] **Instalação no Ubuntu** (`npm run instalador:linux` → `dist/SIPRE-Linux-<versão>.tar.gz`, offline, Node.js 22 embutido com SHA-256 conferido): `sudo bash instalar.sh` instala em `/opt/sipre`, cria o usuário de sistema `sipre` e o serviço systemd `sipre` (sobe ao ligar, reinicia se cair, sem privilégios, `ProtectSystem/ProtectHome`), atalhos **SIPRE - Administração** e **SIPRE - Painel de Retirada** (Área de Trabalho e menu), painel em tela cheia (Firefox quiosque, perfil próprio, som liberado, sem restaurar sessão) ao entrar, login automático opcional (GDM), tela sem apagar/bloquear, suspensão desativada, fuso conferido, ufw, pasta `/srv/sipre-backup`; reinstalar atualiza mantendo `data/` e `config.json`; `desinstalar.sh`. Guia em `docs/INSTALACAO-LINUX.md`
+- [x] Diagnóstico reconhece o serviço systemd; atalho de backup `/srv/sipre-backup` no seletor de pastas
+- [x] Validado num Ubuntu 22.04 com systemd (WSL): instalação, serviço como `sipre`, permissões (usuário da tela sem acesso a dados/config), reinício após `kill -9`, backup em `/srv/sipre-backup` e cópia pelo usuário da tela, atualização mantendo senha/dados, login automático no `custom.conf`, desinstalação; teste F55 — 52/52
+- [ ] Na máquina da escola: conferir com interface gráfica (atalhos, painel em quiosque após reboot, som pela saída HDMI, BIOS religando após queda de energia)
+
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
 - Painel filtrado por turma (TV em cada sala)
@@ -317,6 +323,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (31) | Branch sipre: instalação no Ubuntu (pacote offline, serviço systemd, atalhos, painel automático em quiosque, login automático) (F55); validado no Ubuntu 22.04/WSL. |
 | 05/12/2026 (30) | Branch sipre: marca SIPRE no lugar da Lima e Lima (logo, textos e docs); instalador regenerado. |
 | 05/12/2026 (29) | Reset de fábrica (2 versões), saúde do leitor, câmera ao vivo, reenviar todos (F54); correção dos códigos de recusa de foto; catálogo da nova documentação Intelbras; instalador regenerado. |
 | 05/12/2026 (28) | Atraso do responsável em relação ao horário de saída da turma (F53): horários por período/turma, selo no painel, histórico e relatório de atrasos; instalador regenerado. |

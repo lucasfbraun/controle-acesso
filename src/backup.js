@@ -86,6 +86,7 @@ export function listarPastas(caminho) {
     return { caminho: '', pai: null, pastas: raizes.map((r) => ({ nome: r, caminho: r })), atalhos: [
       { nome: 'Pasta de dados do sistema', caminho: join(DIR_DADOS, 'backups') },
       { nome: 'Documentos', caminho: join(homedir(), 'Documents') },
+      ...(platform() === 'linux' && existsSync('/srv/sipre-backup') ? [{ nome: 'Backup SIPRE (/srv/sipre-backup)', caminho: '/srv/sipre-backup' }] : []),
     ] };
   }
   const abs = exigirPastaLocal(caminho);

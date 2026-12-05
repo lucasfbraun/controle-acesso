@@ -10,4 +10,4 @@
 - Leitores são cadastrados no admin (Dispositivos) e exigem token de licença; o acesso de licenciador fica em `/licenciador`.
 - **Segredos de licenciamento (chave HMAC, hash da senha do licenciador) ficam só em `config.json` → `licenca`. Nunca colocar no código nem commitar.**
 - Ao testar com o leitor real em banco temporário, inicie os IDs de pessoas em 90000 (o ID 1 já existe no leitor) e use 192.0.2.x para dispositivo inexistente.
-- **Após QUALQUER alteração, regenerar o instalador** (`npm run instalador:gerar` → `dist/RetiradaEscolar-Instalador-<versão>.exe`) antes de concluir a tarefa. O .exe não vai para o git (dist/ ignorado); o licenciador/backup embutidos vêm de `config.json` → `instalador`.
+- **Após QUALQUER alteração, regenerar o instalador** (`npm run instalador:gerar` → `dist/RetiradaEscolar-Instalador-<versão>.exe`) antes de concluir a tarefa. Na branch `sipre`, gerar também o pacote Ubuntu (`npm run instalador:linux` → `dist/SIPRE-Linux-<versão>.tar.gz`). O .exe não vai para o git (dist/ ignorado); o licenciador/backup embutidos vêm de `config.json` → `instalador`.

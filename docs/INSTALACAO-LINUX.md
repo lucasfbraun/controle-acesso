@@ -1,0 +1,107 @@
+# SIPRE — Instalação no Ubuntu
+
+Para quem vai preparar o computador Ubuntu que fica na escola. Leva cerca de 20 minutos e **não precisa de internet** na escola.
+
+## 1. O que é preciso
+
+| Item | Detalhe |
+|---|---|
+| Computador | Ubuntu Desktop **22.04 ou 24.04**, 64 bits (x86_64), cabo de rede (evite Wi-Fi) |
+| Usuário do Ubuntu | Um usuário comum que fica logado na tela da escola (ex.: `portaria`). Quem instala precisa de `sudo` |
+| Pacote | `SIPRE-Linux-<versão>.tar.gz` (gerado com `npm run instalador:linux`) — já traz o Node.js |
+| Leitor facial | Na mesma rede, com IP fixo |
+| Token de licença | Um por leitor, fornecido pelo licenciador |
+
+> Se o pacote foi gerado com licenciador embutido (`npm run instalador:configurar`), ele contém a **chave de licenciamento**: trate como senha, apague o pacote do pendrive e da máquina depois de instalar.
+
+## 2. Antes de instalar
+
+1. **BIOS / UEFI:** ative *Restore on AC Power Loss* → **Power On** (às vezes chamado *AC Back* ou *After Power Failure*). Assim a máquina liga sozinha quando a energia volta.
+2. **IP fixo:** reserve um IP para o computador no roteador (DHCP reservado) ou em Configurações → Rede → (engrenagem) → IPv4 → Manual.
+3. **Atualizações:** se houver internet na preparação, rode `sudo apt update && sudo apt upgrade` e reinicie.
+
+## 3. Instalar
+
+Copie o `.tar.gz` para a pasta pessoal (pendrive ou rede), abra o **Terminal** (Ctrl+Alt+T) **logado com o usuário da tela** e rode:
+
+```bash
+tar -xzf SIPRE-Linux-1.0.0.tar.gz
+sudo bash SIPRE-1.0.0/instalar.sh
+```
+
+O instalador pergunta:
+
+| Pergunta | Recomendado |
+|---|---|
+| Usuário que fica logado na tela | Enter (o usuário atual) |
+| Login automático | **S** — sem isso, depois de uma queda de energia alguém precisa digitar a senha do Ubuntu para o painel voltar |
+| Fuso horário | Enter se estiver certo (ex.: `America/Sao_Paulo`). Horários de saída e atrasos dependem dele |
+| Senha inicial do admin | Mínimo 6 caracteres; a troca é exigida no 1º acesso |
+| Licenciamento e senha de backup | Só se não vierem embutidos no pacote |
+
+Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 6).
+
+## 4. O que o instalador faz
+
+| Item | Detalhe |
+|---|---|
+| Programa | `/opt/sipre` (código só-leitura, do root) com Node.js 22 próprio em `/opt/sipre/node` |
+| Dados | `/opt/sipre/data` e `/opt/sipre/config.json`, acessíveis **só** pelo usuário de sistema `sipre` |
+| Serviço | `sipre.service` (systemd): sobe ao ligar, mesmo antes de alguém logar; reinicia em 3 s se cair; sem privilégios, sem acesso às pastas pessoais |
+| Atalhos | **SIPRE - Administração** e **SIPRE - Painel de Retirada** na Área de Trabalho e no menu de aplicativos (dá para fixar na barra lateral) |
+| Painel automático | Ao entrar no usuário da tela, o painel abre em **tela cheia** (Firefox em modo quiosque, perfil separado, com som liberado e sem "restaurar sessão"). Espera o servidor subir |
+| Tela | Sem bloqueio de tela, sem desligar o monitor, sem suspender, sem balões de notificação por cima do painel |
+| Máquina | Suspensão/hibernação desativadas; relógio sincronizado (NTP); portas 3000/3443 liberadas se o `ufw` estiver ativo |
+| Backup | Pasta `/srv/sipre-backup` (o serviço grava; o usuário da tela pode abrir e copiar para pendrive — os arquivos são criptografados) |
+
+## 5. Primeiro acesso
+
+1. Dois cliques em **SIPRE - Administração** → entre com `admin` e a senha da instalação → crie a senha nova.
+2. **Dispositivos** → *Inserir token* → *Novo dispositivo* (IP, usuário e senha do leitor) → *Testar conexão* → *Salvar*.
+3. **Identidade visual**, **Usuários** (um por pessoa, perfil Portaria/Secretaria), **Turmas → Alunos → Responsáveis**.
+4. **Backup**: ative o automático com a pasta **`/srv/sipre-backup`** e clique em *Executar agora*. Copie periodicamente essa pasta para um pendrive/HD externo (os backups só abrem com a senha de backup).
+5. No **painel** (tela cheia), entre com um usuário de perfil **Portaria**. O login fica lembrado (renovado a cada uso) e o som é liberado automaticamente.
+
+## 6. Conferência final (depois de `sudo reboot`)
+
+- [ ] A máquina entra sozinha no usuário da tela e o **painel abre em tela cheia**, já logado
+- [ ] Os dois atalhos estão na Área de Trabalho e abrem com dois cliques
+- [ ] `systemctl status sipre` mostra **active (running)**
+- [ ] Admin → Diagnóstico → "Início automático": **Serviço systemd "sipre": ativo**
+- [ ] Admin → Dispositivos mostra o leitor **Conectado** e, ao passar o rosto, o responsável entra na fila com som
+- [ ] Desligar da tomada e religar: tudo volta sozinho (BIOS configurada)
+- [ ] Backup automático gravando em `/srv/sipre-backup`
+- [ ] Senha de backup e licenciamento guardados fora da máquina; pacote `.tar.gz` apagado da máquina e do pendrive
+
+## 7. Uso no dia a dia
+
+| Situação | O que fazer |
+|---|---|
+| Sair do painel em tela cheia | **Alt+F4** (para voltar: atalho *SIPRE - Painel de Retirada*) |
+| Abrir a administração com o painel aberto | Tecla **Super** (Windows) → *SIPRE - Administração*, ou Alt+F4 no painel |
+| Ver se o serviço está rodando | `systemctl status sipre` |
+| Ver os logs | `journalctl -u sipre -f` (últimas linhas: `journalctl -u sipre -n 100`) |
+| Reiniciar o serviço | `sudo systemctl restart sipre` |
+| Acessar de outro computador | `http://<ip-da-maquina>:3000/admin` |
+
+## 8. Atualizar para uma versão nova
+
+Gere o pacote novo, leve para a máquina e rode de novo `sudo bash SIPRE-<versão>/instalar.sh`. O serviço é parado, o programa trocado e **`data/` e `config.json` são mantidos** (cadastros, fotos, histórico, licenças, configurações). Faça um backup (*Executar agora*) antes.
+
+## 9. Desinstalar
+
+```bash
+sudo bash /opt/sipre/linux/desinstalar.sh          # remove programa, serviço e atalhos; mantém os dados
+sudo bash /opt/sipre/linux/desinstalar.sh --tudo   # apaga também os dados (pede confirmação)
+```
+
+## 10. Problemas comuns
+
+| Sintoma | Causa provável / solução |
+|---|---|
+| Painel não abriu após ligar | Login automático desativado (Configurações → Usuários → Login automático) ou o Firefox foi removido. Abra pelo atalho |
+| Atalho abre como texto / "não confiável" | Botão direito no atalho → **Permitir iniciar** (o painel faz isso sozinho no próximo login) |
+| Painel sem som | Clique em *Ativar som* uma vez; confira o volume e a saída de áudio (HDMI) do Ubuntu |
+| "Sem comunicação com o leitor" | Cabo/IP do leitor; a máquina e o leitor precisam estar na mesma rede |
+| Serviço parando | `journalctl -u sipre -n 100` mostra o erro (ex.: porta 3000 ocupada, `config.json` inválido) |
+| Horários de atraso errados | Fuso: `timedatectl` e, se preciso, `sudo timedatectl set-timezone America/Sao_Paulo` + `sudo systemctl restart sipre` |

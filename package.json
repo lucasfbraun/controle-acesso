@@ -24,6 +24,7 @@
     "supervisor": "node tools/supervisor.js",
     "mapa:gerar": "node tools/gerar-mapa.js",
     "instalador:gerar": "node tools/gerar-instalador.js",
+    "instalador:linux": "node tools/gerar-instalador-linux.js",
     "instalador:configurar": "node tools/configurar-instalador.js"
   }
 }
