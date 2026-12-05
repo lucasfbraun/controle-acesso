@@ -16,7 +16,7 @@ Para quem vai preparar o computador Ubuntu que fica na escola. Leva cerca de 20 
 
 ## 2. Antes de instalar
 
-1. **BIOS / UEFI:** ative *Restore on AC Power Loss* → **Power On** (às vezes chamado *AC Back* ou *After Power Failure*). Assim a máquina liga sozinha quando a energia volta.
+1. **Ao ligar o PC** (botão), o SIPRE sobe sozinho e o painel abre no Firefox — não é preciso configurar nada na BIOS para isso. *Opcional:* se quiser que a máquina ligue sozinha quando a energia voltar, ative na BIOS *Restore on AC Power Loss* → **Power On** (ou *State After G3 = S0 State*).
 2. **IP fixo:** reserve um IP para o computador no roteador (DHCP reservado) ou em Configurações → Rede → (engrenagem) → IPv4 → Manual.
 3. **Atualizações:** se houver internet na preparação, rode `sudo apt update && sudo apt upgrade` e reinicie.
 
@@ -34,7 +34,7 @@ O instalador pergunta:
 | Pergunta | Recomendado |
 |---|---|
 | Usuário que fica logado na tela | Enter (o usuário atual) |
-| Login automático | **S** — sem isso, depois de uma queda de energia alguém precisa digitar a senha do Ubuntu para o painel voltar |
+| Login automático | **S** — é o que faz o painel abrir sozinho ao ligar o PC; sem ele, alguém precisa digitar a senha do Ubuntu toda vez |
 | Tirar o sudo do usuário da tela | **S**, se você já criou uma conta administradora sua (veja [BLINDAGEM](BLINDAGEM.md)). Só é oferecido se existir outra conta administradora |
 | Fuso horário | Enter se estiver certo (ex.: `America/Sao_Paulo`). Horários de saída e atrasos dependem dele |
 | Senha inicial do admin | Mínimo 6 caracteres; a troca é exigida no 1º acesso |
@@ -71,7 +71,7 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 - [ ] `systemctl status sipre` mostra **active (running)**
 - [ ] Admin → Diagnóstico → "Início automático": **Serviço systemd "sipre": ativo**
 - [ ] Admin → Dispositivos mostra o leitor **Conectado** e, ao passar o rosto, o responsável entra na fila com som
-- [ ] Desligar da tomada e religar: tudo volta sozinho (BIOS configurada)
+- [ ] Desligar o PC e ligar pelo botão: serviço no ar e painel aberto no Firefox, sem digitar nada
 - [ ] Backup automático gravando em `/srv/sipre-backup`
 - [ ] Senha de backup e licenciamento guardados fora da máquina; pacote `.tar.gz` apagado da máquina e do pendrive
 

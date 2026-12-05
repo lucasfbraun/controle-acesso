@@ -207,7 +207,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Instalação no Ubuntu** (`npm run instalador:linux` → `dist/SIPRE-Linux-<versão>.tar.gz`, offline, Node.js 22 embutido com SHA-256 conferido): `sudo bash instalar.sh` instala em `/opt/sipre`, cria o usuário de sistema `sipre` e o serviço systemd `sipre` (sobe ao ligar, reinicia se cair, sem privilégios, `ProtectSystem/ProtectHome`), atalhos **SIPRE - Administração** e **SIPRE - Painel de Retirada** (Área de Trabalho e menu), painel em tela cheia (Firefox quiosque, perfil próprio, som liberado, sem restaurar sessão) ao entrar, login automático opcional (GDM), tela sem apagar/bloquear, suspensão desativada, fuso conferido, ufw, pasta `/srv/sipre-backup`; reinstalar atualiza mantendo `data/` e `config.json`; `desinstalar.sh`. Guia em `docs/INSTALACAO-LINUX.md`
 - [x] Diagnóstico reconhece o serviço systemd; atalho de backup `/srv/sipre-backup` no seletor de pastas
 - [x] Validado num Ubuntu 22.04 com systemd (WSL): instalação, serviço como `sipre`, permissões (usuário da tela sem acesso a dados/config), reinício após `kill -9`, backup em `/srv/sipre-backup` e cópia pelo usuário da tela, atualização mantendo senha/dados, login automático no `custom.conf`, desinstalação; teste F55 — 52/52
-- [ ] Na máquina da escola: conferir com interface gráfica (atalhos, painel em quiosque após reboot, som pela saída HDMI, BIOS religando após queda de energia)
+- [ ] Na máquina da escola: conferir com interface gráfica (atalhos, painel em quiosque após reboot, som pela saída HDMI; ligar pelo botão abre o painel sozinho)
 
 ### Entregue em 05/12 (rodada 32 — branch sipre): blindagem
 - [x] **Licença com chave pública (Ed25519)**: a escola recebe só a chave pública (confere, não gera); a privada fica só no `config.json` do fornecedor. Tokens **CA2** opcionalmente presos ao **código da instalação** (machine-id; clonar máquina/banco invalida) e à **série do leitor** (troca automática pela licença da série certa; "Renovar"). `npm run licenca:token` gera offline; `/licenciador` da escola mostra o código e não gera; CA1 (HMAC) só onde ainda houver segredo. Instaladores embutem só a chave pública (`tools/embutido.js`)
@@ -216,7 +216,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Guia `docs/BLINDAGEM.md` (chaves, emissão, atualizações, BIOS, GRUB com senha, LUKS/TPM, Tailscale, INPI/contrato) — fora dos pacotes
 - [x] Validado no Ubuntu 22.04 (WSL): tela sem acesso ao código; token de outra instalação recusado e desta aceito; escola não gera token; atualização aplicada; reenvio recusado; pacote alterado recusado; pacote quebrado revertido sozinho. Testes F56/F57 — 58/58
 - [x] Par de chaves Ed25519 criado no config.json do fornecedor (cópia de segurança obrigatória)
-- [ ] Na máquina da escola: conta administradora própria, sudo removido da escola, senha de BIOS/GRUB, religar após queda de energia; registro INPI e contrato de licença
+- [ ] Na máquina da escola: conta administradora própria, sudo removido da escola, senha de BIOS/GRUB; registro INPI e contrato de licença
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
@@ -332,6 +332,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (33) | Branch sipre: "ligar sozinho após queda de energia" passa a opcional na documentação (o requisito é: ligou o PC → serviço no ar e painel aberto no Firefox); instaladores regenerados. |
 | 05/12/2026 (32) | Branch sipre: licença Ed25519 presa à instalação/leitor (F56), atualização por pacote assinado com volta automática (F57), instalador endurecido, guia de blindagem; validado no Ubuntu/WSL; instaladores regenerados. |
 | 05/12/2026 (31) | Branch sipre: instalação no Ubuntu (pacote offline, serviço systemd, atalhos, painel automático em quiosque, login automático) (F55); validado no Ubuntu 22.04/WSL. |
 | 05/12/2026 (30) | Branch sipre: marca SIPRE no lugar da Lima e Lima (logo, textos e docs); instalador regenerado. |

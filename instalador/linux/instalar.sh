@@ -73,7 +73,7 @@ AUTOLOGIN="n"
 if [ -n "$USUARIO_TELA" ]; then
   if [ -n "${SIPRE_AUTOLOGIN:-}" ]; then AUTOLOGIN="$SIPRE_AUTOLOGIN"; else
     echo
-    echo " Login automático: ao ligar (inclusive depois de queda de energia), o Ubuntu entra direto"
+    echo " Login automático: ao ligar o PC, o Ubuntu entra direto"
     echo " no usuário \"$USUARIO_TELA\" e o painel de retirada abre sozinho. Sem ele, alguém precisa"
     echo " digitar a senha do Ubuntu toda vez que a máquina ligar."
     perguntar "Ativar login automático do usuário \"$USUARIO_TELA\"? [S/n]" "s"; AUTOLOGIN="$RESP"

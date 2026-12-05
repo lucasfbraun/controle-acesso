@@ -75,7 +75,7 @@ Por acesso remoto (seção 5) você pode mandar o `.sipre` e aplicar pelo navega
 1. **Conta administradora sua:** `sudo adduser suporte && sudo usermod -aG sudo suporte` (senha forte, não entregue). Rode o instalador de novo e responda **S** para tirar o sudo do usuário da escola.
 2. **BIOS/UEFI** (tecla `Del` ou `F2` ao ligar; menus de BIOS AMI "Aptio", comuns em mini PCs):
    - **Senha de administrador/supervisor** da BIOS (Security → Administrator Password).
-   - **Religar após queda de energia:** Chipset → PCH-IO Configuration → **State After G3 = S0 State** (em outras placas: *Restore on AC Power Loss = Power On* / *AC Back = Always On*).
+   - *(Opcional)* **Ligar sozinho quando a energia volta:** Chipset → PCH-IO Configuration → **State After G3 = S0 State** (ou *Restore on AC Power Loss = Power On*). Não é necessário para o painel abrir ao ligar pelo botão.
    - **Boot:** só o disco interno; desative boot por USB/rede (Boot → Boot Option Priorities, *USB Boot* = Disabled) e o menu de boot (F7/F11) se houver opção.
    - **Secure Boot** ligado (o Ubuntu é assinado).
 3. **GRUB com senha** (impede entrar em "modo de recuperação" como root pelo menu de inicialização):
@@ -116,7 +116,8 @@ sudo tailscale up --ssh                                # autorize no seu painel 
 - [ ] `config.json` da sua máquina com cópia segura (chave privada)
 - [ ] Instalador gerado **depois** de `npm run licenca:configurar -- --chaves`; na escola, Diagnóstico mostra "Chave pública Ed25519 (só confere tokens)"
 - [ ] Usuário da escola sem sudo; conta administradora sua com senha forte
-- [ ] BIOS com senha, boot só pelo disco, religar após queda de energia
+- [ ] BIOS com senha e boot só pelo disco
+- [ ] Ligar pelo botão: serviço no ar e painel aberto no Firefox sozinho
 - [ ] GRUB com senha (a máquina ainda liga sozinha)
 - [ ] Tokens amarrados ao código da instalação (e à série do leitor)
 - [ ] Teste de atualização: `npm run atualizacao:gerar` → enviar no Diagnóstico → "Aplicada"
