@@ -5,6 +5,16 @@
 URL="${SIPRE_URL:-http://localhost:3000/painel.html}"
 PORTA="${SIPRE_PORTA:-3000}"
 
+# Uma abertura por vez: a inicialização automática espera o servidor e o Firefox (snap) demora no 1º início;
+# um clique no atalho nesse meio tempo abria um segundo Firefox no mesmo perfil ("already running, but is not
+# responding"). A trava fica com o navegador enquanto ele estiver aberto: novos cliques não fazem nada.
+TRAVA="${XDG_RUNTIME_DIR:-/tmp}/sipre-painel-$(id -u).lock"
+exec 9>"$TRAVA"
+if ! flock -n 9; then
+  command -v notify-send >/dev/null && notify-send -t 4000 "SIPRE" "O painel de retirada já está abrindo ou aberto." 2>/dev/null
+  exit 0
+fi
+
 # Tela sempre ligada, sem bloqueio nem suspensão e sem balões por cima do painel (GNOME; ignora se não houver).
 if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.session idle-delay 0 2>/dev/null
@@ -35,8 +45,10 @@ if [ -n "$FIREFOX" ]; then
   else
     PERFIL="$HOME/.local/share/sipre/painel-firefox"
   fi
-  pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0   # já aberto
+  pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0   # já aberto (ex.: aberto antes desta versão)
   mkdir -p "$PERFIL"
+  # Sem Firefox usando o perfil: trava antiga (desligamento abrupto, queda de energia) é removida
+  rm -f "$PERFIL/lock" "$PERFIL/.parentlock"
   # Preferências do perfil do painel: som liberado (bip de chegada), sem "restaurar sessão" após queda
   # de energia, sem telas de boas-vindas, avisos ou traduções por cima da fila.
   cat > "$PERFIL/user.js" <<'EOF'
@@ -67,6 +79,7 @@ for b in chromium chromium-browser google-chrome google-chrome-stable; do
     [ -d "$HOME/snap/chromium" ] && [ "$b" != google-chrome ] && [ "$b" != google-chrome-stable ] && PERFIL="$HOME/snap/chromium/common/sipre-painel"
     pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0
     mkdir -p "$PERFIL"
+    rm -f "$PERFIL/SingletonLock" "$PERFIL/SingletonSocket" "$PERFIL/SingletonCookie"
     exec "$b" --user-data-dir="$PERFIL" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble \
       --disable-translate --autoplay-policy=no-user-gesture-required --password-store=basic "$URL"
   fi

@@ -43,6 +43,8 @@ test('[F55] instalador Linux: serviço systemd, atalhos, painel automático e pe
   assert.match(painel, /resume_from_crash", false/, 'sem "restaurar sessão" após queda de energia');
   assert.match(painel, /idle-delay 0/, 'tela não apaga');
   assert.ok(!/\/opt\/sipre/.test(painel), 'o painel não depende de ler /opt/sipre');
+  assert.match(painel, /flock -n 9/, 'uma abertura por vez (autostart + clique não abrem dois Firefox)');
+  assert.match(painel, /rm -f "\$PERFIL\/lock" "\$PERFIL\/\.parentlock"/, 'trava antiga do perfil removida');
 
   // Scripts com LF: o .gitattributes e o gerador garantem (CRLF quebra o bash)
   assert.match(ler('.gitattributes'), /\*\.sh text eol=lf/);
