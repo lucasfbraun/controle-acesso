@@ -617,7 +617,7 @@
         </table></div>`;
     },
     async diagnostico() {
-      const d = await api('GET', '/api/diagnostico');
+      const [d, at] = await Promise.all([api('GET', '/api/diagnostico'), api('GET', '/api/atualizacao').catch(() => null)]);
       const u = d.ultimo;
       const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
       const SEL = { ok: '<span class="selo selo-ok">OK</span>', alerta: '<span class="selo selo-alerta">Atenção</span>', erro: '<span class="selo selo-erro">Problema</span>',
@@ -631,6 +631,7 @@
           <button class="btn btn-primario" data-acao="executar-testes" ${d.emExecucao ? 'disabled' : ''}>${d.emExecucao ? 'Testes em execução…' : 'Executar testes'}</button></div>
         <p class="dica" style="margin:-4px 0 var(--s-md)"><b>Verificar sistema</b> confere o ambiente em uso (banco, leitores, licenças, backup, senhas, LGPD, serviço) sem alterar nada.
           <b>Executar testes</b> roda a bateria automatizada em um servidor isolado, com dados temporários — não mexe nos dados reais nem nos leitores.</p>
+        ${at ? blocoAtualizacao(at) : ''}
         <div class="resumo">
           <div class="cartao"><div class="t-eyebrow">Funcionalidades mapeadas</div><div class="num">${d.funcionalidades.length}</div><div class="sub">${cobertas} cobertas por testes</div></div>
           <div class="cartao"><div class="t-eyebrow">Últimos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? `${u.passou}/${u.total}` : '—'}</div>
@@ -921,6 +922,41 @@
     dlg.showModal();
   }
 
+  // ---------- Atualização do sistema (pacote .sipre assinado pelo fornecedor) ----------
+  const SIT_ATUALIZACAO = { pendente: ['selo-alerta', 'Aplicando…'], aplicada: ['selo-ok', 'Aplicada'], revertida: ['selo-erro', 'Revertida'], recusada: ['selo-erro', 'Recusada'] };
+  function blocoAtualizacao(at) {
+    const fmt = (s) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+    const u = at.ultima, s = u && SIT_ATUALIZACAO[at.pendente ? 'pendente' : u.situacao];
+    return `<div class="secao cartao bloco-atualizacao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Versão e atualização</h3>
+        <label class="btn btn-secundario${at.pendente ? ' desabilitado' : ''}">${icone('upload')} Atualizar sistema<input type="file" id="arq-atualizacao" accept=".sipre" hidden ${at.pendente ? 'disabled' : ''}></label></div>
+      <p style="margin:0">Versão instalada <b>${esc(at.versao || '—')}</b>${at.build ? ` <span class="sub">· build ${esc(fmt(at.build))}</span>` : ' <span class="sub">· desenvolvimento</span>'}</p>
+      ${u ? `<p style="margin:var(--s-xs) 0 0">Última atualização: <span class="selo ${s[0]}">${s[1]}</span> ${esc(u.versao || '')} ${u.build ? '· build ' + esc(fmt(u.build)) : ''} <span class="sub">${esc(fmt(u.em || u.recebidoEm))}</span>${u.erro ? `<br><span class="sub">${esc(u.erro)}</span>` : ''}</p>` : ''}
+      <p class="dica" style="margin:var(--s-xs) 0 0">Só são aceitos pacotes <code>.sipre</code> <b>assinados pelo fornecedor</b> e mais novos que o instalado. Cadastros, fotos, histórico e configurações são mantidos;
+        se o sistema não voltar depois da troca, a versão anterior é restaurada sozinha.${at.automatica ? '' : ' <b>Nesta instalação a aplicação automática não está disponível</b> (só no Linux, instalado pelo instalar.sh).'}</p></div>`;
+  }
+  async function enviarAtualizacao(input) {
+    const arq = input.files[0]; input.value = '';
+    if (!arq || !confirm(`Aplicar a atualização "${arq.name}"?\n\nO sistema fica fora do ar por cerca de 1 minuto (o painel reconecta sozinho).`)) return;
+    const r = await fetch('/api/atualizacao', { method: 'POST', body: arq, credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.erro || 'Falha ao enviar a atualização'); return; }
+    toast(`Pacote ${j.versao} conferido. Aplicando…`);
+    await render();
+    for (let i = 0; i < 100; i++) { // até ~5 min; o servidor reinicia no meio (falhas de rede são esperadas)
+      await new Promise((ok) => setTimeout(ok, 3000));
+      try {
+        const e = await (await fetch('/api/atualizacao', { credentials: 'same-origin' })).json();
+        if (!e.pendente && e.ultima && e.ultima.situacao !== 'pendente') {
+          if (e.ultima.situacao === 'aplicada') { toast(`Atualização ${e.ultima.versao} aplicada`); setTimeout(() => location.reload(), 1200); }
+          else { toast(`Atualização ${e.ultima.situacao}: ${e.ultima.erro || ''}`); render(); }
+          return;
+        }
+      } catch {}
+    }
+    toast('A atualização está demorando. Confira em Diagnóstico daqui a pouco.');
+  }
+  document.addEventListener('change', (e) => { if (e.target.id === 'arq-atualizacao') enviarAtualizacao(e.target); });
+
   /** Janela só de leitura (sem Salvar). aoFechar: chamado quando a janela fecha. */
   function abrirInfo(html, aoFechar) {
     const dlg = $('#dlg'), form = $('#dlg-form');
@@ -1170,15 +1206,19 @@
       (f) => { if (p.id) botaoExcluir(f, `Excluir o perfil ${p.nome}?`, `/api/perfis/${p.id}`); });
   }
 
-  function formToken() {
+  async function formToken() {
+    const { instalacao } = await api('GET', '/api/licencas');
     abrirDialogo(`<h3>Inserir token de licença</h3>
       <p class="muted" style="margin:0;font-size:14px">Cada token libera 1 dispositivo. Um token só pode ser usado uma vez.</p>
-      <label class="l">Token<textarea class="campo" name="token" rows="3" required placeholder="CA1-..." style="font-family:var(--fonte-mono);font-size:13px;resize:vertical"></textarea></label>`,
+      <div class="codigo-instalacao"><span>Código desta instalação <span class="dica">informe ao fornecedor ao pedir tokens</span></span>
+        <code>${esc(instalacao || '—')}</code><button type="button" class="btn btn-terciario" id="copiar-instalacao">Copiar</button></div>
+      <label class="l">Token<textarea class="campo" name="token" rows="3" required placeholder="CA2-..." style="font-family:var(--fonte-mono);font-size:13px;resize:vertical"></textarea></label>`,
       async (f) => {
         const l = await api('POST', '/api/licencas', { token: f.token.value });
         toast('Licença liberada');
       });
     $('#f-salvar').textContent = 'Inserir';
+    $('#copiar-instalacao').onclick = async () => { try { await navigator.clipboard.writeText(instalacao); toast('Código copiado'); } catch { toast(instalacao); } };
   }
 
   function formDispositivo(d = { porta: 80, usuario: 'admin', ativo: 1 }) {

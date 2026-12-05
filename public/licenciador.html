@@ -39,10 +39,15 @@
           <div class="atalhos"><button type="button" class="btn btn-terciario" data-meses="6">+6 meses</button>
             <button type="button" class="btn btn-terciario" data-meses="12">+1 ano</button>
             <button type="button" class="btn btn-terciario" data-meses="24">+2 anos</button></div></label>
+        <label class="largo">Código da instalação <span class="dica" style="font-weight:400;color:var(--ink-muted)">opcional — o token só vale naquela máquina</span>
+          <input class="campo" name="instalacao" maxlength="19" autocomplete="off" placeholder="Ex.: 1A2B-3C4D-5E6F-7A8B" style="font-family:var(--fonte-mono)"></label>
+        <label>Série do leitor <span class="dica" style="font-weight:400;color:var(--ink-muted)">opcional — só aquele leitor</span>
+          <input class="campo" name="serie" maxlength="40" autocomplete="off" placeholder="Ex.: OBZ0009400521" style="font-family:var(--fonte-mono)"></label>
         <div class="acoes-form"><span class="erro-txt" id="gerar-erro"></span><button class="btn btn-primario">Gerar</button></div>
       </form>
       <div id="gerados"></div>
-      <p class="aviso">Cada token libera 1 dispositivo até o vencimento e só pode ser inserido uma vez. Envie ao cliente para inserir em Admin → Dispositivos → Inserir token.</p>
+      <p class="aviso">Cada token libera 1 dispositivo até o vencimento e só pode ser inserido uma vez. Envie ao cliente para inserir em Admin → Dispositivos → Inserir token.
+        O <b>código da instalação</b> aparece para a escola nessa mesma janela; com ele (e a série do leitor), o token não serve em outra máquina nem em outro leitor.</p>
     </section>
 
     <section class="cartao" data-so-licenciador hidden>
@@ -64,7 +69,7 @@
         para a fila na hora, e o token não pode mais ser inserido. A revogação é mantida nos backups e não é desfeita ao importar um backup antigo.
         Para revogar na escola, faça isso no licenciador da instalação dela.</p>
       <form class="revogar" id="form-revogar">
-        <label>Token completo ou id<input class="campo" name="alvo" required placeholder="CA1-... ou id de 12 caracteres" style="font-family:var(--fonte-mono)"></label>
+        <label>Token completo ou id<input class="campo" name="alvo" required placeholder="CA2-... ou id de 12 caracteres" style="font-family:var(--fonte-mono)"></label>
         <label>Motivo <span style="font-weight:400;color:var(--ink-muted)">opcional</span><input class="campo" name="motivo" maxlength="120" placeholder="Ex.: contrato encerrado"></label>
         <button class="btn btn-perigo">Revogar</button>
         <span class="erro-txt" id="revogar-erro" style="grid-column:1/-1"></span>

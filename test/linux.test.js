@@ -17,8 +17,17 @@ test('[F55] instalador Linux: serviço systemd, atalhos, painel automático e pe
   }
   assert.match(inst, /UMask=0027/, 'backups legíveis pelo grupo (cópia para pendrive), dados protegidos pela pasta 700');
   assert.match(inst, /chmod 700 "\$DESTINO\/data"; chmod 600 "\$DESTINO\/config\.json"/, 'dados e config só do serviço');
+  // Blindagem: código legível só pelo serviço; usuário da tela fora do grupo do serviço; backup em grupo próprio só leitura
+  assert.match(inst, /chown -R root:"\$CONTA" "\$DESTINO"/); assert.match(inst, /-type d -exec chmod 750/); assert.match(inst, /-type f -exec chmod 640/);
+  assert.match(inst, /gpasswd -d "\$USUARIO_TELA" "\$CONTA"/); assert.match(inst, /chmod 2750 "\$BACKUP"/);
+  assert.ok(!/usermod -aG "\$CONTA" "\$USUARIO_TELA"/.test(inst), 'usuário da tela nunca entra no grupo do serviço');
+  assert.match(inst, /\/usr\/local\/lib\/sipre/, 'atalhos fora do /opt/sipre');
+  assert.match(inst, /gpasswd -d "\$USUARIO_TELA" sudo/); assert.match(inst, /não existe outra conta administradora/, 'nunca tira o último administrador');
+  // Atualizações: aplicador root com a chave pública em /etc (fora do alcance do serviço)
+  assert.match(inst, /\/etc\/sipre\/chave-publica/); assert.match(inst, /PathExists=\$DESTINO\/data\/atualizacao\/pendente\.sipre/);
+  assert.match(inst, /aplicar-atualizacao\.js/);
   // Atualização mantém dados: só as pastas de programa são apagadas
-  assert.match(inst, /for d in src public tools docs linux node; do rm -rf/);
+  assert.match(inst, /for d in src public tools docs linux node \.nova \.anterior; do rm -rf/);
   assert.ok(!/rm -rf[^\n]*\/data/.test(inst), 'nunca apaga data/');
   // Tela: dois atalhos, autostart do painel e login automático opcional
   assert.match(inst, /SIPRE - Administração/); assert.match(inst, /SIPRE - Painel de Retirada/);
@@ -33,6 +42,7 @@ test('[F55] instalador Linux: serviço systemd, atalhos, painel automático e pe
   assert.match(painel, /media\.autoplay\.default", 0/, 'som liberado');
   assert.match(painel, /resume_from_crash", false/, 'sem "restaurar sessão" após queda de energia');
   assert.match(painel, /idle-delay 0/, 'tela não apaga');
+  assert.ok(!/\/opt\/sipre/.test(painel), 'o painel não depende de ler /opt/sipre');
 
   // Scripts com LF: o .gitattributes e o gerador garantem (CRLF quebra o bash)
   assert.match(ler('.gitattributes'), /\*\.sh text eol=lf/);

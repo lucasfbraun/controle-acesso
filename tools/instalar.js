@@ -45,7 +45,8 @@ if (existsSync(EMBUTIDO)) {
   try {
     const emb = JSON.parse(readFileSync(EMBUTIDO, 'utf8'));
     const c = ler();
-    if (emb.licenca && !c.licenca?.segredo) { c.licenca = emb.licenca; console.log(` [ok] Licenciamento embutido aplicado (licenciador: ${emb.licenca.licenciadorLogin}).`); }
+    if (emb.licenca && !c.licenca?.chavePublica && !c.licenca?.segredo) { c.licenca = emb.licenca; console.log(` [ok] Licenciamento embutido aplicado (licenciador: ${emb.licenca.licenciadorLogin}).`); }
+    else if (emb.licenca?.chavePublica && !c.licenca?.chavePublica) { c.licenca = { ...c.licenca, chavePublica: emb.licenca.chavePublica }; console.log(' [ok] Chave pública Ed25519 adicionada (tokens novos CA2).'); }
     if (emb.email?.manterAtivaPara && !c.email?.manterAtivaPara) { c.email = { ...(c.email || {}), manterAtivaPara: emb.email.manterAtivaPara }; console.log(` [ok] E-mail semanal da chave SMTP: ${emb.email.manterAtivaPara}.`); }
     if (emb.backup && !c.backup?.chavePublica) { c.backup = { ...(c.backup || {}), ...emb.backup }; console.log(' [ok] Chaves de backup embutidas aplicadas.'); }
     writeFileSync(CONFIG, JSON.stringify(c, null, 2) + '\n');
@@ -54,16 +55,16 @@ if (existsSync(EMBUTIDO)) {
 }
 
 // 2. Licenciamento
-if (ler().licenca?.segredo) {
+if (ler().licenca?.chavePublica || ler().licenca?.segredo) {
   console.log(' [ok] Licenciamento já configurado.');
 } else {
-  console.log('\n Licenciamento: informe login, senha e CHAVE (segredo) fornecidos pelo fornecedor.');
+  console.log('\n Licenciamento: informe login, senha e a CHAVE PÚBLICA (ed25519:...) fornecidos pelo fornecedor.');
   console.log(' Deixe o login em branco para configurar depois (npm run licenca:configurar).');
   const login = await perguntar(' Login do licenciador: ');
   if (login) {
     const senha = await perguntar(' Senha do licenciador: ');
-    const segredo = await perguntar(' Chave de licenciamento (segredo): ');
-    if (!rodar('configurar-licenca.js', { LIC_LOGIN: login, LIC_SENHA: senha, LIC_SEGREDO: segredo, CONFIG })) console.log(' [aviso] Licenciamento não configurado.');
+    const chave = await perguntar(' Chave pública de licenciamento (ed25519:...): ');
+    if (!rodar('configurar-licenca.js', { LIC_LOGIN: login, LIC_SENHA: senha, LIC_CHAVE: chave, CONFIG })) console.log(' [aviso] Licenciamento não configurado.');
   }
 }
 

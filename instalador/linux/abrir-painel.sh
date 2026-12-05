@@ -2,9 +2,8 @@
 # Abre o Painel de Retirada em tela cheia (modo quiosque), num perfil de navegador só dele.
 # Usado pelo atalho da Área de Trabalho e pela inicialização automática da sessão.
 # Para sair do painel: Alt+F4.
-DESTINO=/opt/sipre
 URL="${SIPRE_URL:-http://localhost:3000/painel.html}"
-NODE="$DESTINO/node/bin/node"
+PORTA="${SIPRE_PORTA:-3000}"
 
 # Tela sempre ligada, sem bloqueio nem suspensão e sem balões por cima do painel (GNOME; ignora se não houver).
 if command -v gsettings >/dev/null; then
@@ -24,7 +23,7 @@ done
 
 # Espera o servidor responder (até 3 minutos: no boot ele pode subir depois da sessão)
 for _ in $(seq 1 90); do
-  "$NODE" -e "fetch('$URL').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null && break
+  (exec 3<>"/dev/tcp/127.0.0.1/$PORTA") 2>/dev/null && break
   sleep 2
 done
 

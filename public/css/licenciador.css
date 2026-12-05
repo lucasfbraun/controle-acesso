@@ -10,6 +10,9 @@ main { max-width: 1000px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(
 h2 { margin: 0 0 var(--s-md); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 form.gerar { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: var(--s-md); align-items: end; }
 form.gerar label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+form.gerar .largo { grid-column: span 2; }
+.sem-gerar { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md) var(--s-lg); font-size: 14px; line-height: 1.5; }
+.sem-gerar code { font-family: var(--fonte-mono); font-size: 15px; font-weight: 600; }
 .atalhos { display: flex; gap: var(--s-xxs); flex-wrap: wrap; margin-top: 6px; }
 .atalhos .btn { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .acoes-form { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--s-xs); align-items: center; }
@@ -54,4 +57,4 @@ form.redefinir { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-md)
 form.redefinir label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
 form.redefinir label.check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; font-weight: 400; }
 @media (max-width: 760px) { .redef-grade, form.redefinir { grid-template-columns: 1fr; } }
-@media (max-width: 760px) { form.gerar, form.revogar, form.smtp { grid-template-columns: 1fr; } form.smtp .largo { grid-column: auto; } }
+@media (max-width: 760px) { form.gerar, form.revogar, form.smtp { grid-template-columns: 1fr; } form.smtp .largo, form.gerar .largo { grid-column: auto; } }

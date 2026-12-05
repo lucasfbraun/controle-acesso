@@ -13,6 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { scryptSync, randomBytes, generateKeyPairSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { lerZip } from './util-zip.js';
+import { gerarParDeChaves, criarToken } from '../src/licenca-cripto.js';
+import { montarPacote } from '../src/atualizacao-formato.js';
+const CHAVES = gerarParDeChaves(); // instalação de teste = fornecedor (gera tokens CA2)
 import { utimesSync, mkdirSync } from 'node:fs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,7 +53,7 @@ before(async () => {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem', cipher: 'aes-256-cbc', passphrase: SENHA_BACKUP } });
   writeFileSync(join(TMP, 'config.json'), JSON.stringify({
     admin: { senha: SENHA_ADMIN },
-    licenca: { segredo: randomBytes(32).toString('base64url'), licenciadorLogin: 'licenciador', licenciadorSenhaHash: hash(SENHA_LIC) },
+    licenca: { ...CHAVES, licenciadorLogin: 'licenciador', licenciadorSenhaHash: hash(SENHA_LIC) },
     backup: { chavePublica: publicKey, chavePrivada: privateKey },
     cripto: { chave: randomBytes(32).toString('base64') },
   }));
@@ -965,6 +968,78 @@ test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábric
     if (dispId) await lic('DELETE', `/api/dispositivos/${dispId}`);
     falso.close();
   }
+});
+
+test('[F56] licença Ed25519 amarrada à instalação e à série do leitor', async () => {
+  const { instalacao } = (await adm('GET', '/api/licencas')).corpo;
+  assert.match(instalacao, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/, 'código da instalação visível para a escola');
+  const info = (await lic('GET', '/api/licenciador/info')).corpo;
+  assert.equal(info.podeGerar, true); assert.equal(info.tipo, 'fornecedor'); assert.equal(info.instalacao, instalacao);
+  assert.equal((await adm('GET', '/api/licenciador/info')).status, 403);
+
+  // Token CA2 assinado por OUTRA chave privada (ex.: alguém gerou o próprio par): recusado
+  const falso = criarToken({ i: 'aaaaaaaaaaaa', v: '2099-01-01', e: '2026-01-01' }, gerarParDeChaves().chavePrivada);
+  assert.equal((await adm('POST', '/api/licencas', { token: falso })).status, 400, 'assinado por outra chave');
+
+  // Amarrado a outra instalação: recusado; à desta: aceito
+  const outra = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01', instalacao: '0000-1111-2222-3333' })).corpo[0];
+  assert.match(outra.token, /^CA2-/);
+  const r1 = await adm('POST', '/api/licencas', { token: outra.token });
+  assert.equal(r1.status, 400); assert.match(r1.corpo.erro, /outra instalação/);
+  assert.equal((await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01', instalacao: 'xyz' })).status, 400, 'código inválido');
+  assert.equal((await lic('POST', '/api/licenciador/tokens', { quantidade: 2, vencimento: '2099-01-01', serie: 'ABC12345' })).status, 400, 'série: 1 por token');
+
+  // Amarrado à série do leitor: leitor com outra série fica sem licença; o token certo resolve pelo "Renovar"
+  const falsoLeitor = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), a = u.searchParams.get('action') || '';
+    let corpo = 'OK';
+    if (u.pathname.endsWith('magicBox.cgi')) corpo = a === 'getDeviceType' ? 'type=SS 3531 MF Lite' : a === 'getSoftwareVersion' ? 'version=1,build:2025-06-18' : a === 'getSerialNo' ? 'sn=SERIE-REAL-1' : 'OK';
+    if (u.pathname.endsWith('recordFinder.cgi')) corpo = 'found=0';
+    req.resume(); req.on('end', () => { res.writeHead(200); res.end(corpo); });
+  });
+  await new Promise((ok) => falsoLeitor.listen(0, '127.0.0.1', ok));
+  let dispId;
+  try {
+    // Sem sobras de outros testes: licenças livres sem série seriam preferidas (comportamento correto)
+    for (const l of (await lic('GET', '/api/licenciador/licencas')).corpo.licencas.filter((x) => x.situacao === 'disponivel')) await adm('DELETE', `/api/licencas/${l.id}`);
+    const errado = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01', instalacao, serie: 'OUTRA-SERIE' })).corpo[0];
+    assert.equal((await adm('POST', '/api/licencas', { token: errado.token })).status, 200);
+    dispId = (await adm('POST', '/api/dispositivos', { nome: 'Leitor amarrado', modelo: 'SS 3531 MF Lite', ip: '127.0.0.1', porta: falsoLeitor.address().port, usuario: 'admin', senha: 'x' })).corpo.id;
+    const disp = async () => (await lic('GET', '/api/dispositivos')).corpo.dispositivos.find((d) => d.id === dispId);
+    for (let i = 0; i < 40 && (await disp()).serial !== 'SERIE-REAL-1'; i++) await new Promise((ok) => setTimeout(ok, 250));
+    const d1 = await disp();
+    assert.equal(d1.situacao, 'licenca_vencida', 'licença de outro leitor não libera este');
+    assert.match(d1.erro, /outro leitor/);
+    const certo = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01', serie: 'serie-real-1' })).corpo[0];
+    assert.equal(certo.serie, 'SERIE-REAL-1');
+    assert.equal((await adm('POST', '/api/licencas', { token: certo.token })).status, 200);
+    assert.equal((await adm('POST', `/api/dispositivos/${dispId}/renovar`)).status, 200);
+    const d2 = await disp();
+    assert.notEqual(d2.situacao, 'licenca_vencida', 'licença da série certa libera');
+    assert.equal(d2.licenca.serie, 'SERIE-REAL-1');
+    const lics = (await lic('GET', '/api/licenciador/licencas')).corpo.licencas;
+    assert.equal(lics.find((l) => l.id === errado.id).dispositivo_id ?? null, null, 'a licença errada voltou a ficar livre');
+  } finally {
+    if (dispId) await adm('DELETE', `/api/dispositivos/${dispId}`);
+    falsoLeitor.close();
+  }
+});
+
+test('[F57] atualização: rota confere a assinatura antes de aceitar o pacote', async () => {
+  const est = (await adm('GET', '/api/atualizacao')).corpo;
+  assert.equal(est.versao, JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version);
+  assert.equal((await port('GET', '/api/atualizacao')).status, 403, 'portaria não atualiza');
+  const enviar = async (corpo) => { const r = await fetch(B + '/api/atualizacao', { method: 'POST', headers: { Cookie: adm.cookie() }, body: corpo }); return { status: r.status, corpo: await r.json() }; };
+  const arquivos = new Map([['src/server.js', Buffer.from('x')], ['package.json', Buffer.from('{}')]]);
+  const pirata = montarPacote({ versao: '9.9.9', build: '2030-01-01T00:00:00Z', arquivos }, gerarParDeChaves().chavePrivada);
+  const r1 = await enviar(pirata);
+  assert.equal(r1.status, 400); assert.match(r1.corpo.erro, /Assinatura/);
+  assert.equal((await enviar(Buffer.from('nada a ver'))).status, 400);
+  // Assinado pela chave certa: conferido; nesta máquina de teste (sem a unidade systemd) não aplica sozinho
+  const r2 = await enviar(montarPacote({ versao: '9.9.9', build: '2030-01-01T00:00:00Z', arquivos }, CHAVES.chavePrivada));
+  assert.ok(r2.status === 409 || r2.status === 200, `status ${r2.status}`);
+  if (r2.status === 409) assert.match(r2.corpo.erro, /assinatura válida/);
+  assert.ok(!existsSync(join(DADOS, 'atualizacao', 'pendente.sipre')) || r2.status === 200);
 });
 
 test('[F52] operações do dispositivo: atualizar hora e reiniciar (leitor simulado)', async () => {

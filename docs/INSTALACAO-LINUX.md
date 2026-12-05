@@ -35,9 +35,10 @@ O instalador pergunta:
 |---|---|
 | Usuário que fica logado na tela | Enter (o usuário atual) |
 | Login automático | **S** — sem isso, depois de uma queda de energia alguém precisa digitar a senha do Ubuntu para o painel voltar |
+| Tirar o sudo do usuário da tela | **S**, se você já criou uma conta administradora sua (veja [BLINDAGEM](BLINDAGEM.md)). Só é oferecido se existir outra conta administradora |
 | Fuso horário | Enter se estiver certo (ex.: `America/Sao_Paulo`). Horários de saída e atrasos dependem dele |
 | Senha inicial do admin | Mínimo 6 caracteres; a troca é exigida no 1º acesso |
-| Licenciamento e senha de backup | Só se não vierem embutidos no pacote |
+| Licenciamento e senha de backup | Só se não vierem embutidos no pacote (licenciamento = login, senha e a **chave pública** `ed25519:...`) |
 
 Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 6).
 
@@ -45,19 +46,20 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 
 | Item | Detalhe |
 |---|---|
-| Programa | `/opt/sipre` (código só-leitura, do root) com Node.js 22 próprio em `/opt/sipre/node` |
+| Programa | `/opt/sipre` (do root, legível **só pelo serviço**: o usuário da tela não abre a pasta) com Node.js 22 próprio em `/opt/sipre/node`. Atalhos e scripts da tela em `/usr/local/lib/sipre` |
 | Dados | `/opt/sipre/data` e `/opt/sipre/config.json`, acessíveis **só** pelo usuário de sistema `sipre` |
 | Serviço | `sipre.service` (systemd): sobe ao ligar, mesmo antes de alguém logar; reinicia em 3 s se cair; sem privilégios, sem acesso às pastas pessoais |
 | Atalhos | **SIPRE - Administração** e **SIPRE - Painel de Retirada** na Área de Trabalho e no menu de aplicativos (dá para fixar na barra lateral) |
 | Painel automático | Ao entrar no usuário da tela, o painel abre em **tela cheia** (Firefox em modo quiosque, perfil separado, com som liberado e sem "restaurar sessão"). Espera o servidor subir |
 | Tela | Sem bloqueio de tela, sem desligar o monitor, sem suspender, sem balões de notificação por cima do painel |
 | Máquina | Suspensão/hibernação desativadas; relógio sincronizado (NTP); portas 3000/3443 liberadas se o `ufw` estiver ativo |
-| Backup | Pasta `/srv/sipre-backup` (o serviço grava; o usuário da tela pode abrir e copiar para pendrive — os arquivos são criptografados) |
+| Backup | Pasta `/srv/sipre-backup` (o serviço grava; o usuário da tela, pelo grupo `sipre-backup`, só lê para copiar ao pendrive — os arquivos são criptografados) |
+| Licença e atualizações | Chave pública do fornecedor em `/etc/sipre/chave-publica`; unidade `sipre-atualizar` (root) aplica pacotes `.sipre` assinados enviados em Admin → Diagnóstico |
 
 ## 5. Primeiro acesso
 
 1. Dois cliques em **SIPRE - Administração** → entre com `admin` e a senha da instalação → crie a senha nova.
-2. **Dispositivos** → *Inserir token* → *Novo dispositivo* (IP, usuário e senha do leitor) → *Testar conexão* → *Salvar*.
+2. **Dispositivos** → *Inserir token* (a janela mostra o **código desta instalação**: envie ao fornecedor para receber os tokens) → *Novo dispositivo* (IP, usuário e senha do leitor) → *Testar conexão* → *Salvar*.
 3. **Identidade visual**, **Usuários** (um por pessoa, perfil Portaria/Secretaria), **Turmas → Alunos → Responsáveis**.
 4. **Backup**: ative o automático com a pasta **`/srv/sipre-backup`** e clique em *Executar agora*. Copie periodicamente essa pasta para um pendrive/HD externo (os backups só abrem com a senha de backup).
 5. No **painel** (tela cheia), entre com um usuário de perfil **Portaria**. O login fica lembrado (renovado a cada uso) e o som é liberado automaticamente.
@@ -86,7 +88,11 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 
 ## 8. Atualizar para uma versão nova
 
-Gere o pacote novo, leve para a máquina e rode de novo `sudo bash SIPRE-<versão>/instalar.sh`. O serviço é parado, o programa trocado e **`data/` e `config.json` são mantidos** (cadastros, fotos, histórico, licenças, configurações). Faça um backup (*Executar agora*) antes.
+**Pelo navegador (recomendado):** o fornecedor gera um pacote assinado (`npm run atualizacao:gerar` → `SIPRE-Atualizacao-<versão>-<data>.sipre`). Em **Admin → Diagnóstico → Atualizar sistema**, escolha o arquivo. O sistema só aceita pacotes assinados pelo fornecedor e mais novos que o instalado, fica fora do ar por cerca de 1 minuto e, se não voltar, **restaura a versão anterior sozinho**. O resultado aparece no próprio Diagnóstico.
+
+**Reinstalando:** rode de novo `sudo bash SIPRE-<versão>/instalar.sh` (necessário só quando o instalador mudar). O serviço é parado, o programa trocado e **`data/` e `config.json` são mantidos**.
+
+Nos dois casos, cadastros, fotos, histórico, licenças e configurações são mantidos. Faça um backup (*Executar agora*) antes.
 
 ## 9. Desinstalar
 

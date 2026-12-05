@@ -1,21 +1,30 @@
 // Licenciamento de dispositivos: 1 token = 1 licença = 1 dispositivo, com vencimento.
-// Tokens são gerados pelo acesso de licenciador (login oculto, não gerenciável pela escola)
-// e assinados com HMAC-SHA256. Funcionam em qualquer instalação.
+// Tokens assinados com Ed25519 (src/licenca-cripto.js): a escola tem só a CHAVE PÚBLICA (confere, não gera);
+// a CHAVE PRIVADA fica só na instalação do fornecedor. Um token pode ser amarrado ao código da instalação
+// (clonar a máquina/banco invalida) e à série de um leitor.
 //
-// Segredos NÃO ficam no código: vêm de config.json (fora do git), chave "licenca":
-//   { "segredo": "<chave de assinatura>", "licenciadorLogin": "...", "licenciadorSenhaHash": "scrypt:..." }
-// Gere com: npm run licenca:configurar -- <login> <senha>
-// A mesma chave precisa estar em todas as instalações para os tokens valerem entre elas.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+// config.json (fora do git) → "licenca":
+//   escola:     { "chavePublica": "ed25519:...", "licenciadorLogin": "...", "licenciadorSenhaHash": "scrypt:..." }
+//   fornecedor: + "chavePrivada": "ed25519:..."   (gera tokens)
+//   legado:     "segredo" (HMAC, tokens CA1) — só aceito se presente; instalações novas não recebem.
+// Configure com: npm run licenca:configurar
+import { randomBytes } from 'node:crypto';
+import { criarToken, criarTokenLegado, abrirToken, idInstalacao, normalizarInstalacao, normalizarSerie } from './licenca-cripto.js';
+import { DIR_DADOS } from './config.js';
 import { hashSenha } from './auth.js';
 import { db } from './db.js';
 import { config } from './config.js';
 import { PERMISSOES } from './auth.js';
 
-const SEGREDO = config.licenca?.segredo || null;
-const PREFIXO = 'CA1';
-export const licenciamentoConfigurado = () => !!SEGREDO;
-if (!SEGREDO) console.warn('[licença] chave de licenciamento ausente em config.json (licenca.segredo). Execute: npm run licenca:configurar -- <login> <senha>');
+const SEGREDO = config.licenca?.segredo || null;        // legado (CA1)
+const PUBLICA = config.licenca?.chavePublica || null;
+const PRIVADA = config.licenca?.chavePrivada || null;
+export const licenciamentoConfigurado = () => !!(PUBLICA || SEGREDO);
+/** Esta instalação gera tokens? (só a do fornecedor, com a chave privada; ou instalação legada só com segredo) */
+export const podeGerarTokens = () => !!PRIVADA || (!!SEGREDO && !PUBLICA);
+export const tipoLicenciamento = () => PUBLICA ? (PRIVADA ? 'fornecedor' : 'escola') : SEGREDO ? 'legado' : 'ausente';
+export const codigoInstalacao = () => idInstalacao(DIR_DADOS);
+if (!licenciamentoConfigurado()) console.warn('[licença] chave de licenciamento ausente em config.json (licenca.chavePublica). Execute: npm run licenca:configurar');
 
 // Acesso do licenciador (definido no config.json; recriado a cada início para não poder ser alterado pela escola).
 const LICENCIADOR = config.licenca?.licenciadorSenhaHash ? {
@@ -55,6 +64,9 @@ db.exec(`
     gerado_em  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
   );
 `);
+for (const [tabela, col] of [['licencas', 'instalacao'], ['licencas', 'serie'], ['tokens_gerados', 'instalacao'], ['tokens_gerados', 'serie']]) {
+  if (!db.prepare(`PRAGMA table_info(${tabela})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${tabela} ADD COLUMN ${col} TEXT`);
+}
 const colsTokens = db.prepare('PRAGMA table_info(tokens_gerados)').all().map((c) => c.name);
 if (!colsTokens.includes('gerado_por')) db.exec('ALTER TABLE tokens_gerados ADD COLUMN gerado_por INTEGER');
 if (!colsTokens.includes('gerado_por_nome')) db.exec('ALTER TABLE tokens_gerados ADD COLUMN gerado_por_nome TEXT');
@@ -74,7 +86,7 @@ export function garantirLicenciador() {
   }
   db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(PERMISSOES_LICENCIADOR(), perfil.id);
   const gerador = perfilGerador();
-  const configurado = LICENCIADOR && SEGREDO;
+  const configurado = LICENCIADOR && licenciamentoConfigurado();
   db.exec('DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE oculto = 0 AND perfil_id IN (SELECT id FROM perfis WHERE oculto = 1))');
   db.exec('DELETE FROM usuarios WHERE oculto = 0 AND perfil_id IN (SELECT id FROM perfis WHERE oculto = 1)');
 
@@ -200,60 +212,69 @@ export function excluirGerador(id) {
 }
 
 // ---------------- Tokens ----------------
-const b64 = (buf) => Buffer.from(buf).toString('base64url');
-const assinar = (dados) => {
-  if (!SEGREDO) throw Object.assign(new Error('Licenciamento não configurado nesta instalação (licenca.segredo no config.json).'), { status: 503 });
-  return createHmac('sha256', SEGREDO).update(dados).digest().subarray(0, 18);
-};
 const hoje = () => new Date().toLocaleDateString('sv-SE');
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 /** Gera N tokens com o vencimento informado. */
-export function gerarTokens({ quantidade = 1, vencimento, cliente = '' }, usuario = null) {
+export function gerarTokens({ quantidade = 1, vencimento, cliente = '', instalacao = '', serie = '' }, usuario = null) {
+  if (!podeGerarTokens()) throw erro('Esta instalação não gera tokens: eles são emitidos só na instalação do fornecedor (chave privada).', 403);
   const qtd = Number(quantidade);
   if (!Number.isInteger(qtd) || qtd < 1 || qtd > 100) throw erro('Quantidade deve ser entre 1 e 100');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento || '')) throw erro('Informe o vencimento (AAAA-MM-DD)');
   if (vencimento < hoje()) throw erro('O vencimento não pode ser no passado');
   const cli = String(cliente || '').trim().slice(0, 60);
-  const ins = db.prepare('INSERT INTO tokens_gerados (id, token, vencimento, cliente, gerado_por, gerado_por_nome) VALUES (?, ?, ?, ?, ?, ?)');
+  const inst = String(instalacao || '').trim() ? normalizarInstalacao(instalacao) : null;
+  const sn = String(serie || '').trim() ? normalizarSerie(serie) : null;
+  if (sn && qtd > 1) throw erro('Token amarrado a um leitor: gere 1 por vez (uma série por token)');
+  if ((inst || sn) && !PRIVADA) throw erro('Amarração a instalação/leitor exige a chave Ed25519 (npm run licenca:configurar)');
+  const ins = db.prepare('INSERT INTO tokens_gerados (id, token, vencimento, cliente, gerado_por, gerado_por_nome, instalacao, serie) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const tokens = [];
   for (let n = 0; n < qtd; n++) {
-    const payload = { i: randomBytes(6).toString('hex'), v: vencimento, e: hoje(), ...(cli ? { c: cli } : {}) };
-    const corpo = b64(JSON.stringify(payload));
-    const token = `${PREFIXO}-${corpo}.${b64(assinar(`${PREFIXO}-${corpo}`))}`;
-    ins.run(payload.i, token, vencimento, cli || null, usuario?.id || null, usuario ? `${usuario.nome} (${usuario.login})` : null);
-    tokens.push({ id: payload.i, token, vencimento, cliente: cli || null });
+    const payload = { i: randomBytes(6).toString('hex'), v: vencimento, e: hoje(), ...(cli ? { c: cli } : {}), ...(inst ? { m: inst } : {}), ...(sn ? { s: sn } : {}) };
+    const token = PRIVADA ? criarToken(payload, PRIVADA) : criarTokenLegado(payload, SEGREDO);
+    ins.run(payload.i, token, vencimento, cli || null, usuario?.id || null, usuario ? `${usuario.nome} (${usuario.login})` : null, inst, sn);
+    tokens.push({ id: payload.i, token, vencimento, cliente: cli || null, instalacao: inst, serie: sn });
   }
   return tokens;
 }
 
 /** Confere assinatura e devolve o conteúdo do token. */
 export function lerToken(token) {
-  const t = String(token || '').trim().replace(/\s+/g, '');
-  const m = /^(CA1-[A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(t);
-  if (!m) throw erro('Token em formato inválido');
-  const esperado = assinar(m[1]);
-  const recebido = Buffer.from(m[2], 'base64url');
-  if (recebido.length !== esperado.length || !timingSafeEqual(recebido, esperado)) throw erro('Token inválido (assinatura não confere)');
-  let p;
-  try { p = JSON.parse(Buffer.from(m[1].slice(4), 'base64url').toString('utf8')); } catch { throw erro('Token corrompido'); }
-  if (!p.i || !/^\d{4}-\d{2}-\d{2}$/.test(p.v || '')) throw erro('Token corrompido');
-  return { id: p.i, vencimento: p.v, emitido: p.e, cliente: p.c || null, token: t };
+  return abrirToken(token, { publica: PUBLICA, segredo: SEGREDO });
 }
 
 /** Insere um token como licença desta instalação. */
 export function inserirToken(token) {
   const l = lerToken(token);
   if (l.vencimento < hoje()) throw erro('Este token não é mais válido (vencido)');
+  if (l.instalacao && l.instalacao !== codigoInstalacao()) throw erro(`Este token foi emitido para outra instalação (${l.instalacao}). O código desta é ${codigoInstalacao()}.`);
   if (revogado(l.id)) throw erro('Este token foi revogado pelo fornecedor');
   if (db.prepare('SELECT 1 FROM licencas WHERE id = ?').get(l.id)) throw erro('Este token já foi utilizado');
-  db.prepare('INSERT INTO licencas (id, token, vencimento, emitido_em, cliente) VALUES (?, ?, ?, ?, ?)')
-    .run(l.id, l.token, l.vencimento, l.emitido || hoje(), l.cliente);
+  db.prepare('INSERT INTO licencas (id, token, vencimento, emitido_em, cliente, instalacao, serie) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(l.id, l.token, l.vencimento, l.emitido || hoje(), l.cliente, l.instalacao, l.serie);
   return l;
 }
 
 const revogado = (id) => !!db.prepare('SELECT 1 FROM licencas_revogadas WHERE id = ?').get(id);
-export const licencaValida = (l) => !!l && l.vencimento >= hoje() && !revogado(l.id);
+const mesmaSerie = (a, b) => String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase();
+/**
+ * Motivo de a licença não valer (null = vale). serial: série do leitor, se já conhecida.
+ * A instalação é conferida sempre (banco copiado para outra máquina perde as licenças amarradas);
+ * a série, assim que o leitor informar a dele.
+ */
+export function motivoLicencaInvalida(l, serial = null) {
+  if (!l) return 'sem_licenca';
+  if (revogado(l.id)) return 'revogada';
+  if (l.vencimento < hoje()) return 'vencida';
+  if (l.instalacao && l.instalacao !== codigoInstalacao()) return 'outra_instalacao';
+  if (l.serie && serial && !mesmaSerie(l.serie, serial)) return 'outro_leitor';
+  return null;
+}
+export const licencaValida = (l, serial = null) => !motivoLicencaInvalida(l, serial);
+export const TEXTO_MOTIVO = {
+  sem_licenca: 'Sem licença', revogada: 'Licença revogada', vencida: 'Licença vencida',
+  outra_instalacao: 'Licença emitida para outra instalação (máquina diferente)', outro_leitor: 'Licença emitida para outro leitor (número de série diferente)',
+};
 
 // ---------------- Revogação ----------------
 /** Revoga um token (pelo token completo ou pelo id). Vale nesta instalação e segue nos backups. */
@@ -281,12 +302,15 @@ export const listarRevogados = () => db.prepare('SELECT * FROM licencas_revogada
 export function listarLicencas() {
   const lista = db.prepare(`SELECT l.*, d.nome AS dispositivo FROM licencas l LEFT JOIN dispositivos d ON d.id = l.dispositivo_id
                              ORDER BY l.vencimento DESC, l.inserido_em`).all();
-  return lista.map((l) => ({ ...l, situacao: revogado(l.id) ? 'revogada' : l.vencimento < hoje() ? 'vencida' : l.dispositivo_id ? 'em_uso' : 'disponivel' }));
+  return lista.map((l) => {
+    const m = motivoLicencaInvalida(l);
+    return { ...l, situacao: m === 'revogada' || m === 'vencida' || m === 'outra_instalacao' ? m : l.dispositivo_id ? 'em_uso' : 'disponivel' };
+  });
 }
 
 export function resumoLicencas() {
   const lista = listarLicencas();
-  const validas = lista.filter((l) => l.situacao !== 'vencida' && l.situacao !== 'revogada');
+  const validas = lista.filter((l) => !['vencida', 'revogada', 'outra_instalacao'].includes(l.situacao));
   return {
     total: validas.length,
     emUso: validas.filter((l) => l.situacao === 'em_uso').length,
@@ -299,12 +323,27 @@ export function resumoLicencas() {
 }
 
 /** Reserva uma licença disponível (a de vencimento mais distante) para o dispositivo. */
-export function vincularLicenca(dispositivoId) {
-  const l = db.prepare(`SELECT id FROM licencas WHERE dispositivo_id IS NULL AND vencimento >= ?
-                         AND id NOT IN (SELECT id FROM licencas_revogadas) ORDER BY vencimento DESC LIMIT 1`).get(hoje());
+export function vincularLicenca(dispositivoId, serial = null) {
+  // Preferência: licença da série deste leitor → licença sem série → (série ainda desconhecida) qualquer uma.
+  const livres = db.prepare(`SELECT * FROM licencas WHERE dispositivo_id IS NULL AND vencimento >= ?
+                              AND id NOT IN (SELECT id FROM licencas_revogadas) ORDER BY vencimento DESC`).all(hoje())
+    .filter((l) => !motivoLicencaInvalida(l, serial));
+  const l = (serial && livres.find((x) => x.serie && mesmaSerie(x.serie, serial))) || livres.find((x) => !x.serie) || livres[0];
   if (!l) throw erro('Nenhuma licença disponível. Insira um novo token para cadastrar o dispositivo.');
   db.prepare('UPDATE licencas SET dispositivo_id = ? WHERE id = ?').run(dispositivoId, l.id);
   return l.id;
+}
+
+/** Ao conhecer a série do leitor: se a licença dele é de outro leitor, troca por uma livre desta série. */
+export function ajustarLicencaPorSerie(dispositivoId, serial) {
+  const atual = licencaDoDispositivo(dispositivoId);
+  if (!serial || motivoLicencaInvalida(atual, serial) !== 'outro_leitor') return licencaValida(atual, serial);
+  const livre = db.prepare('SELECT * FROM licencas WHERE dispositivo_id IS NULL').all()
+    .find((x) => x.serie && mesmaSerie(x.serie, serial) && !motivoLicencaInvalida(x, serial));
+  if (!livre) return false;
+  db.prepare('UPDATE licencas SET dispositivo_id = NULL WHERE id = ?').run(atual.id);
+  db.prepare('UPDATE licencas SET dispositivo_id = ? WHERE id = ?').run(dispositivoId, livre.id);
+  return true;
 }
 
 export function liberarLicenca(dispositivoId) {
@@ -319,7 +358,7 @@ export function licencaDoDispositivo(dispositivoId) {
 export function removerLicenca(id) {
   const l = db.prepare('SELECT * FROM licencas WHERE id = ?').get(id);
   if (!l) return;
-  if (l.dispositivo_id && licencaValida(l)) throw erro('Licença em uso. Exclua o dispositivo para liberá-la.');
+  if (l.dispositivo_id && licencaValida(l, db.prepare('SELECT serial FROM dispositivos WHERE id = ?').get(l.dispositivo_id)?.serial)) throw erro('Licença em uso. Exclua o dispositivo para liberá-la.');
   db.prepare('DELETE FROM licencas WHERE id = ?').run(id);
 }
 

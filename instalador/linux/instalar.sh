@@ -4,7 +4,7 @@
 #   sudo bash instalar.sh
 #
 # O que faz:
-#   - copia o sistema para /opt/sipre (código só-leitura, dados em /opt/sipre/data);
+#   - copia o sistema para /opt/sipre (código legível só pelo serviço, dados em /opt/sipre/data);
 #   - usa o Node.js 22 que vem no pacote (não depende do Node do sistema);
 #   - cria o usuário de sistema "sipre" e o serviço systemd "sipre" (sobe sozinho ao ligar,
 #     reinicia se cair, logs em: journalctl -u sipre);
@@ -15,7 +15,11 @@
 #     se escolhido, login automático.
 #
 # Pode ser executado de novo para ATUALIZAR: mantém data/ e config.json.
-# Respostas sem perguntar (testes/automação): SIPRE_USUARIO_TELA, SIPRE_AUTOLOGIN=s|n, SIPRE_FUSO=<fuso|manter>.
+#   - atualizações por pacote assinado (Admin → Diagnóstico): unidade sipre-atualizar (root) confere a assinatura
+#     com /etc/sipre/chave-publica, troca o programa e volta à versão anterior se o servidor não subir;
+#   - opcional: tira o sudo do usuário da tela (a escola não vira administradora da máquina).
+# Respostas sem perguntar (testes/automação): SIPRE_USUARIO_TELA, SIPRE_AUTOLOGIN=s|n, SIPRE_FUSO=<fuso|manter>,
+# SIPRE_TIRAR_SUDO=s|n.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then exec sudo -E bash "$0" "$@"; fi
@@ -25,6 +29,8 @@ DESTINO=/opt/sipre
 SERVICO=sipre
 CONTA=sipre
 BACKUP=/srv/sipre-backup
+GRUPO_BACKUP=sipre-backup
+TELA=/usr/local/lib/sipre        # atalhos e scripts da tela (legíveis pelo usuário da tela)
 PORTA=3000
 NODE="$DESTINO/node/bin/node"
 
@@ -74,6 +80,25 @@ if [ -n "$USUARIO_TELA" ]; then
   fi
 fi
 
+TIRAR_SUDO="n"
+if [ -n "$USUARIO_TELA" ] && id -nG "$USUARIO_TELA" | tr ' ' '\n' | grep -qx sudo; then
+  OUTROS_ADM="$(getent group sudo | cut -d: -f4 | tr ',' '\n' | grep -vx "$USUARIO_TELA" | grep -v '^$' || true)"
+  if [ -n "${SIPRE_TIRAR_SUDO:-}" ]; then TIRAR_SUDO="$SIPRE_TIRAR_SUDO"; else
+    echo
+    echo " Proteção: o usuário \"$USUARIO_TELA\" é ADMINISTRADOR (sudo) desta máquina. Quem usar a tela da escola"
+    echo " poderia ler o programa e os dados. O recomendado é a escola usar um usuário comum e o administrador"
+    echo " ser uma conta só sua."
+    if [ -n "$OUTROS_ADM" ]; then
+      echo " Outras contas administradoras: $(echo $OUTROS_ADM | tr '\n' ' ')"
+      perguntar "Tirar o sudo de \"$USUARIO_TELA\"? (você continua administrando pela outra conta) [S/n]" "s"; TIRAR_SUDO="$RESP"
+    else
+      echo " Não há outra conta administradora. Antes, crie a sua (ex.: sudo adduser suporte && sudo usermod -aG sudo suporte)"
+      echo " e rode a instalação de novo para tirar o sudo da escola."
+    fi
+  fi
+  if sim "$TIRAR_SUDO" && [ -z "$OUTROS_ADM" ]; then falha "Não dá para tirar o sudo de \"$USUARIO_TELA\": não existe outra conta administradora."; fi
+fi
+
 FUSO_ATUAL="$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo desconhecido)"
 NOVO_FUSO=""
 if [ -n "${SIPRE_FUSO:-}" ]; then [ "$SIPRE_FUSO" != "manter" ] && NOVO_FUSO="$SIPRE_FUSO"; else
@@ -86,6 +111,7 @@ if [ -n "$NOVO_FUSO" ] && [ ! -e "/usr/share/zoneinfo/$NOVO_FUSO" ]; then falha 
 echo
 
 # ---------- Parar versão anterior ----------
+systemctl stop sipre-atualizar.path 2>/dev/null || true
 if systemctl list-unit-files "$SERVICO.service" >/dev/null 2>&1 && systemctl is-active --quiet "$SERVICO"; then
   systemctl stop "$SERVICO"; ok "Serviço anterior parado para atualizar."
 fi
@@ -95,10 +121,12 @@ if ! id "$CONTA" >/dev/null 2>&1; then
   useradd --system --home-dir "$DESTINO" --no-create-home --shell /usr/sbin/nologin "$CONTA"
   ok "Usuário de sistema \"$CONTA\" criado (sem login, só para rodar o serviço)."
 fi
+getent group "$GRUPO_BACKUP" >/dev/null || groupadd --system "$GRUPO_BACKUP"
+usermod -aG "$GRUPO_BACKUP" "$CONTA"
 
 # ---------- Arquivos ----------
 mkdir -p "$DESTINO"
-for d in src public tools docs linux node; do rm -rf "${DESTINO:?}/$d"; done
+for d in src public tools docs linux node .nova .anterior; do rm -rf "${DESTINO:?}/$d"; done
 cp -a "$AQUI/app/." "$DESTINO/"
 mkdir -p "$DESTINO/node"
 tar -xJf "$PACOTE_NODE" -C "$DESTINO/node" --strip-components=1
@@ -112,18 +140,34 @@ echo
 rm -f "$DESTINO/embutido.json"
 echo
 
-# Permissões: código do root (só leitura para o serviço); dados e config só do usuário sipre.
-chown -R root:root "$DESTINO"
-find "$DESTINO" -type d -exec chmod 755 {} +
-find "$DESTINO" -type f -exec chmod 644 {} +
-chmod 755 "$DESTINO"/node/bin/* "$DESTINO"/linux/*.sh
+# Chave pública para conferir atualizações: fora do alcance do serviço (root, em /etc).
+CHAVE_PUB="$("$NODE" -e 'try{process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).licenca?.chavePublica||"")}catch{}' "$DESTINO/config.json")"
+mkdir -p /etc/sipre
+if [ -n "$CHAVE_PUB" ]; then printf '%s\n' "$CHAVE_PUB" > /etc/sipre/chave-publica; chmod 644 /etc/sipre/chave-publica; ok "Chave pública do fornecedor registrada (licenças e atualizações)."
+else aviso "Sem chave pública Ed25519: tokens novos e atualizações assinadas não serão aceitos (npm run licenca:configurar)."; fi
+
+# Permissões: o código é do root e só o serviço (grupo sipre) lê — o usuário da tela não abre /opt/sipre.
+# Dados e config.json só do usuário sipre.
+chown -R root:"$CONTA" "$DESTINO"
+find "$DESTINO" -type d -exec chmod 750 {} +
+find "$DESTINO" -type f -exec chmod 640 {} +
+chmod 750 "$DESTINO"/node/bin/* "$DESTINO"/linux/*.sh
 mkdir -p "$DESTINO/data"
 chown -R "$CONTA:$CONTA" "$DESTINO/data" "$DESTINO/config.json"
 chmod 700 "$DESTINO/data"; chmod 600 "$DESTINO/config.json"
-# Pasta de backup: o serviço grava, o usuário da tela pode abrir e copiar para pendrive (backups são criptografados).
-mkdir -p "$BACKUP"; chown "$CONTA:$CONTA" "$BACKUP"; chmod 2770 "$BACKUP"
-[ -n "$USUARIO_TELA" ] && usermod -aG "$CONTA" "$USUARIO_TELA"
-ok "Permissões ajustadas (dados e config.json acessíveis só pelo serviço; backup em $BACKUP)."
+# Pasta de backup: o serviço grava; o grupo sipre-backup (usuário da tela) só lê, para copiar ao pendrive.
+# Os backups são criptografados (só abrem com a senha de backup).
+mkdir -p "$BACKUP"; chown "$CONTA:$GRUPO_BACKUP" "$BACKUP"; chmod 2750 "$BACKUP"
+find "$BACKUP" -type f -exec chown "$CONTA:$GRUPO_BACKUP" {} + -exec chmod 640 {} +
+if [ -n "$USUARIO_TELA" ]; then
+  usermod -aG "$GRUPO_BACKUP" "$USUARIO_TELA"
+  gpasswd -d "$USUARIO_TELA" "$CONTA" >/dev/null 2>&1 || true   # versões antigas davam acesso ao grupo do serviço
+fi
+# Scripts e ícone da tela num lugar legível por todos (o /opt/sipre não é)
+mkdir -p "$TELA"
+install -m 755 "$DESTINO/linux/abrir-painel.sh" "$DESTINO/linux/abrir-admin.sh" "$TELA/"
+install -m 644 "$DESTINO/linux/sipre.png" "$TELA/sipre.png"
+ok "Permissões ajustadas (programa, dados e config.json acessíveis só pelo serviço; backup em $BACKUP)."
 
 # ---------- Serviço systemd ----------
 cat > "/etc/systemd/system/$SERVICO.service" <<EOF
@@ -158,10 +202,32 @@ UMask=0027
 [Install]
 WantedBy=multi-user.target
 EOF
+# Aplicador de atualizações (root): disparado quando o servidor deixa um pacote conferido em data/atualizacao/
+cat > /etc/systemd/system/sipre-atualizar.path <<EOF
+[Unit]
+Description=SIPRE - aguarda pacote de atualizacao assinado
+
+[Path]
+PathExists=$DESTINO/data/atualizacao/pendente.sipre
+
+[Install]
+WantedBy=multi-user.target
+EOF
+cat > /etc/systemd/system/sipre-atualizar.service <<EOF
+[Unit]
+Description=SIPRE - aplicar atualizacao assinada
+
+[Service]
+Type=oneshot
+ExecStart=$NODE --no-warnings=ExperimentalWarning $DESTINO/tools/aplicar-atualizacao.js
+TimeoutStartSec=10min
+EOF
 systemctl daemon-reload
-systemctl enable "$SERVICO" >/dev/null 2>&1
+systemctl enable "$SERVICO" sipre-atualizar.path >/dev/null 2>&1
 systemctl restart "$SERVICO"
+systemctl restart sipre-atualizar.path
 ok "Serviço \"$SERVICO\" instalado: inicia sozinho ao ligar e reinicia se cair."
+ok "Atualizações assinadas: Admin → Diagnóstico → Atualizar sistema (volta à versão anterior se falhar)."
 
 # ---------- Máquina sempre disponível ----------
 systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target >/dev/null 2>&1 || true
@@ -192,14 +258,14 @@ Version=1.0
 Name=$2
 Comment=$4
 Exec=$3
-Icon=$DESTINO/linux/sipre.png
+Icon=$TELA/sipre.png
 Terminal=false
 Categories=Education;
 StartupNotify=true
 EOF
   }
-  atalho x "SIPRE - Administração" "$DESTINO/linux/abrir-admin.sh" "Cadastros, dispositivos, histórico e configurações" > /tmp/sipre-admin.desktop
-  atalho x "SIPRE - Painel de Retirada" "$DESTINO/linux/abrir-painel.sh" "Fila de retirada em tela cheia" > /tmp/sipre-painel.desktop
+  atalho x "SIPRE - Administração" "$TELA/abrir-admin.sh" "Cadastros, dispositivos, histórico e configurações" > /tmp/sipre-admin.desktop
+  atalho x "SIPRE - Painel de Retirada" "$TELA/abrir-painel.sh" "Fila de retirada em tela cheia" > /tmp/sipre-painel.desktop
   for f in sipre-admin sipre-painel; do
     install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 755 "/tmp/$f.desktop" "$MESA/$f.desktop"
     install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 644 "/tmp/$f.desktop" "$APPS/$f.desktop"
@@ -234,6 +300,11 @@ EOF
   fi
 else
   aviso "Sem usuário da tela: atalhos e painel automático não foram criados."
+fi
+
+# ---------- Usuário da tela sem sudo ----------
+if sim "$TIRAR_SUDO"; then
+  gpasswd -d "$USUARIO_TELA" sudo >/dev/null && ok "Sudo removido de \"$USUARIO_TELA\" (vale no próximo login). Administre pela sua conta."
 fi
 
 # ---------- Conferência ----------

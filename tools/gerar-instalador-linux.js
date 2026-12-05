@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, cpSync, existsSync, readdirSync, writeFileSync, readFileSync, statSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { montarEmbutido } from './embutido.js';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const versao = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version;
@@ -59,16 +60,19 @@ function montar(node) {
   mkdirSync(join(app, 'docs'), { recursive: true });
   for (const pasta of ['src', 'public', 'tools']) cpSync(join(RAIZ, pasta), join(app, pasta), { recursive: true });
   for (const arq of ['package.json', 'config.example.json', 'README.md']) copyFileSync(join(RAIZ, arq), join(app, arq));
-  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md'))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
+  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && f !== 'BLINDAGEM.md')) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
   mkdirSync(join(app, 'linux'));
-  for (const s of ['abrir-painel.sh', 'abrir-admin.sh', 'desinstalar.sh', 'instalar.sh']) copiarLF(join(LINUX, s), join(app, 'linux', s));
+  for (const s of readdirSync(LINUX).filter((x) => x.endsWith('.sh'))) copiarLF(join(LINUX, s), join(app, 'linux', s));
+  // Versão instalada: atualizações só são aceitas se forem mais novas que este build
+  writeFileSync(join(app, 'BUILD'), JSON.stringify({ versao, build: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }));
   copyFileSync(join(RAIZ, 'public', 'img', 'sipre-logo-claro.png'), join(app, 'linux', 'sipre.png'));
   copiarLF(join(LINUX, 'instalar.sh'), join(PASTA, 'instalar.sh'));
   copiarLF(join(RAIZ, 'docs', 'INSTALACAO-LINUX.md'), join(PASTA, 'LEIA-ME.md'));
   copyFileSync(node, join(PASTA, node.split(/[\\/]/).pop()));
   const cfg = existsSync(join(RAIZ, 'config.json')) ? JSON.parse(readFileSync(join(RAIZ, 'config.json'), 'utf8')) : {};
-  if (cfg.instalador?.licenca || cfg.instalador?.backup) {
-    writeFileSync(join(PASTA, 'embutido.json'), JSON.stringify(cfg.instalador));
+  const emb = montarEmbutido(cfg);
+  if (emb) {
+    writeFileSync(join(PASTA, 'embutido.json'), JSON.stringify(emb));
     console.log(`Embutido: ${cfg.instalador.licenca ? 'licenciador "' + cfg.instalador.licenca.licenciadorLogin + '"' : ''}${cfg.instalador.backup ? ' + chaves de backup' : ''}`);
   } else {
     console.log('Sem licenciador embutido (as perguntas serão feitas na instalação). Para embutir: npm run instalador:configurar');

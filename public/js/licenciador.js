@@ -29,7 +29,7 @@
   async function historico() {
     const lista = await api('GET', '/api/licenciador/tokens');
     $('#historico').innerHTML = `<tr><th>Token</th><th>Cliente</th><th>Vencimento</th>${principal ? '<th>Gerado por</th>' : ''}<th>Gerado em</th><th></th></tr>`
-      + (lista.map((t) => `<tr><td><code>${esc(t.id)}</code>${t.utilizado_aqui ? ' <span class="selo">inserido nesta instalação</span>' : ''}${t.revogado ? ' <span class="selo selo-erro">revogado</span>' : ''}</td>
+      + (lista.map((t) => `<tr><td><code>${esc(t.id)}</code>${amarracao(t) ? `<div class="sub">${amarracao(t)}</div>` : ''}${t.utilizado_aqui ? ' <span class="selo">inserido nesta instalação</span>' : ''}${t.revogado ? ' <span class="selo selo-erro">revogado</span>' : ''}</td>
           <td>${esc(t.cliente || '—')}</td><td>${fmtD(t.vencimento)}</td>${principal ? `<td class="sub">${esc(t.gerado_por_nome || 'Licenciador')}</td>` : ''}<td class="sub">${esc(t.gerado_em)}</td>
           <td class="acoes"><button class="btn btn-secundario" data-copiar="${esc(t.token)}">Copiar</button>
             ${principal && !t.revogado ? `<button class="btn btn-perigo" data-revogar="${esc(t.id)}">Revogar</button>` : ''}</td></tr>`).join('')
@@ -77,11 +77,13 @@
   });
 
   const SIT = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>',
-    vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
+    vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>',
+    outra_instalacao: '<span class="selo selo-erro">Outra instalação</span>' };
+  const amarracao = (l) => [l.instalacao ? `máquina ${esc(l.instalacao)}` : '', l.serie ? `leitor ${esc(l.serie)}` : ''].filter(Boolean).join(' · ');
   async function licencas() {
     const r = await api('GET', '/api/licenciador/licencas');
     $('#lic-instalacao').innerHTML = `<tr><th>Licença</th><th>Vencimento</th><th>Situação</th><th>Dispositivo</th><th>Inserida em</th><th></th></tr>`
-      + (r.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}</td>
+      + (r.licencas.map((l) => `<tr><td><code>${esc(l.id)}</code>${l.cliente ? `<div class="sub">${esc(l.cliente)}</div>` : ''}${amarracao(l) ? `<div class="sub">${amarracao(l)}</div>` : ''}</td>
           <td>${fmtD(l.vencimento)}</td><td>${SIT[l.situacao] || ''}</td><td>${esc(l.dispositivo || '—')}</td><td class="sub">${esc(l.inserido_em)}</td>
           <td class="acoes">${l.situacao === 'revogada' ? '' : `<button class="btn btn-perigo" data-revogar="${esc(l.id)}" data-disp="${esc(l.dispositivo || '')}">Revogar</button>`}</td></tr>`).join('')
       || vazioTd(6, 'Nenhum token inserido nesta instalação.'));
@@ -145,7 +147,7 @@
   $('#form-revogar').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target; $('#revogar-erro').textContent = '';
     const alvo = f.alvo.value.trim();
-    const dados = /^CA1-/i.test(alvo) ? { token: alvo, motivo: f.motivo.value } : { id: alvo, motivo: f.motivo.value };
+    const dados = /^CA[12]-/i.test(alvo) ? { token: alvo, motivo: f.motivo.value } : { id: alvo, motivo: f.motivo.value };
     try { if (await revogar(dados, 'Revogar este token nesta instalação?')) f.reset(); }
     catch (err) { $('#revogar-erro').textContent = err.message; }
   };
@@ -166,8 +168,20 @@
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
     f.vencimento.min = new Date().toLocaleDateString('sv-SE');
     if (!principal) { await historico(); $('#historico').closest('section').querySelector('h2').textContent = 'Tokens gerados por você'; return; }
-    await Promise.all([historico(), licencas(), carregarSmtp(), geradores(), carregarRedefinir()]);
+    await Promise.all([historico(), licencas(), carregarSmtp(), geradores(), carregarRedefinir(), infoLicenciamento()]);
     await carregarBackupsPasta();
+  }
+
+  /** Instalação de escola (só chave pública): não gera tokens — mostra o código para pedir ao fornecedor. */
+  async function infoLicenciamento() {
+    const i = await api('GET', '/api/licenciador/info');
+    const f = $('#form-gerar');
+    let aviso = $('#sem-gerar');
+    if (!aviso) { aviso = Object.assign(document.createElement('div'), { id: 'sem-gerar', className: 'sem-gerar' }); f.before(aviso); }
+    f.hidden = !i.podeGerar; aviso.hidden = i.podeGerar;
+    aviso.innerHTML = `Esta é uma instalação de <b>escola</b>: ela confere tokens, mas não gera (a chave privada fica só com o fornecedor).
+      Gere o token na sua instalação ou com <code>npm run licenca:token</code>.<br>Código desta instalação: <code>${esc(i.instalacao)}</code>
+      <button type="button" class="btn btn-terciario" data-copiar="${esc(i.instalacao)}">Copiar</button>`;
   }
 
   async function carregarBackupsPasta() {
@@ -252,8 +266,9 @@
   $('#form-gerar').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target; $('#gerar-erro').textContent = '';
     try {
-      const tokens = await api('POST', '/api/licenciador/tokens', { cliente: f.cliente.value, quantidade: Number(f.quantidade.value), vencimento: f.vencimento.value });
-      $('#gerados').innerHTML = `<h3 class="t-card-title" style="margin:var(--s-lg) 0 var(--s-xs)">${tokens.length} token(s) gerado(s), válidos até ${fmtD(tokens[0].vencimento)}</h3>`
+      const tokens = await api('POST', '/api/licenciador/tokens', { cliente: f.cliente.value, quantidade: Number(f.quantidade.value), vencimento: f.vencimento.value,
+        instalacao: f.instalacao.value, serie: f.serie.value });
+      $('#gerados').innerHTML = `<h3 class="t-card-title" style="margin:var(--s-lg) 0 var(--s-xs)">${tokens.length} token(s) gerado(s), válidos até ${fmtD(tokens[0].vencimento)}${amarracao(tokens[0]) ? ' · ' + amarracao(tokens[0]) : ''}</h3>`
         + tokens.map((t) => `<div class="token"><code>${esc(t.token)}</code><button class="btn btn-secundario" data-copiar="${esc(t.token)}">Copiar</button></div>`).join('')
         + (tokens.length > 1 ? `<div style="display:flex;justify-content:flex-end;margin-top:var(--s-sm)"><button class="btn btn-primario" data-copiar="${esc(tokens.map((t) => t.token).join('\n'))}">Copiar todos</button></div>` : '');
       historico();

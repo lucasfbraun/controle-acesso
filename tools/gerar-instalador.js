@@ -17,6 +17,7 @@ import { mkdirSync, rmSync, cpSync, existsSync, readdirSync, writeFileSync, read
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform } from 'node:os';
+import { montarEmbutido } from './embutido.js';
 
 if (platform() !== 'win32') { console.error('O instalador é gerado com o IExpress do Windows.'); process.exit(1); }
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,7 +60,7 @@ function montarApp() {
   for (const arq of ['package.json', 'config.example.json', 'README.md', 'iniciar-servidor.bat', 'parar-servidor.bat', 'instalar-atalhos.bat', 'instalar.bat']) {
     copyFileSync(join(RAIZ, arq), join(app, arq));
   }
-  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md'))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
+  for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && f !== 'BLINDAGEM.md')) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
   const zip = join(STAGE, 'app.zip');
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${join(app, '*')}' -DestinationPath '${zip}' -CompressionLevel Optimal -Force`], { stdio: 'inherit' });
   rmSync(app, { recursive: true, force: true });
@@ -102,8 +103,9 @@ try {
   const arquivos = [zip, join(STAGE, 'instalar-retirada.ps1'), join(STAGE, basename(node))];
   // Licenciador e chaves de backup embutidos (npm run instalador:configurar), vindos do config.json
   const cfgLocal = existsSync(join(RAIZ, 'config.json')) ? JSON.parse(readFileSync(join(RAIZ, 'config.json'), 'utf8')) : {};
-  if (cfgLocal.instalador?.licenca || cfgLocal.instalador?.backup) {
-    writeFileSync(join(STAGE, 'embutido.json'), JSON.stringify(cfgLocal.instalador));
+  const emb = montarEmbutido(cfgLocal);
+  if (emb) {
+    writeFileSync(join(STAGE, 'embutido.json'), JSON.stringify(emb));
     arquivos.push(join(STAGE, 'embutido.json'));
     console.log(`Embutido: ${cfgLocal.instalador.licenca ? 'licenciador "' + cfgLocal.instalador.licenca.licenciadorLogin + '"' : ''}${cfgLocal.instalador.backup ? ' + chaves de backup' : ''}${cfgLocal.instalador.email?.manterAtivaPara ? ' + e-mail semanal SMTP (' + cfgLocal.instalador.email.manterAtivaPara + ')' : ''}`);
   } else {

@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **55 funcionalidades**, 52 testes.
+Total: **57 funcionalidades**, 58 testes.
 
 ## Acesso
 
@@ -99,8 +99,15 @@ Total: **55 funcionalidades**, 52 testes.
 | F35 | **Barra de status** — Leitores conectados, painéis abertos e pessoas pendentes de sincronização. | Topo do admin e do painel | `—` | barra de status |
 | F39 | **Início automático e supervisor** — Supervisor reinicia o servidor se cair e impede duas cópias; atalhos de inicialização e serviço do Windows. | iniciar-servidor.bat, atalhos, serviço do Windows | `—` | supervisor: uma cópia por instalação e reinício automático |
 | F43 | **E-mail (SMTP / Brevo)** — Configuração SMTP com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL), chave cifrada e envio de teste. | /licenciador → E-mail (SMTP) | `licencas.gerar` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
+| F57 | **Atualização por pacote assinado** — Pacote .sipre assinado (Ed25519) pelo fornecedor; recusa outra chave, adulteração e versão igual/antiga; no Linux, aplicador root confere de novo, troca o programa, mantém dados/config e restaura a versão anterior se o servidor não voltar. | Admin → Diagnóstico → Atualizar sistema (npm run atualizacao:gerar) | `diagnostico` | pacote de atualização: só o fornecedor assina; adulteração e caminhos perigosos são recusados<br>aplicar: troca o programa, mantém dados/config; volta sozinho se o servidor não subir; recusa pacote velho<br>atualização: rota confere a assinatura antes de aceitar o pacote |
 | F55 | **Instalação no Ubuntu (Linux)** — Pacote offline com Node.js embutido: serviço systemd (sobe ao ligar, reinicia se cair, usuário sem privilégios), atalhos de Administração e Painel na Área de Trabalho, painel em tela cheia ao entrar, login automático opcional, sem suspensão; atualização mantém dados. | npm run instalador:linux → SIPRE-Linux-<versão>.tar.gz → sudo bash instalar.sh | `—` | instalador Linux: serviço systemd, atalhos, painel automático e permissões |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |
+
+## Licenciamento
+
+| Código | Funcionalidade | Onde | Permissão | Testes |
+|---|---|---|---|---|
+| F56 | **Licença Ed25519 amarrada à instalação e ao leitor** — Escola tem só a chave pública (confere, não gera); tokens CA2 assinados com a chave privada do fornecedor, opcionalmente presos ao código da instalação (machine-id) e à série do leitor; legado CA1 só com segredo. | Admin → Dispositivos → Inserir token; /licenciador; npm run licenca:token | `licencas.gerar` | licença Ed25519 amarrada à instalação e à série do leitor<br>tokens Ed25519: só a chave privada gera, a pública confere<br>legado CA1 só com segredo; códigos de instalação e série |
 
 ## Segurança
 

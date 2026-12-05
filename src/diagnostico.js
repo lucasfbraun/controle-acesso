@@ -8,7 +8,7 @@ import { db, getEstado } from './db.js';
 import { config, RAIZ, DIR_DADOS, lerJsonSeguro } from './config.js';
 import { FUNCIONALIDADES } from './funcionalidades.js';
 import { statusDispositivos } from './dispositivos.js';
-import { resumoLicencas, licenciamentoConfigurado } from './licencas.js';
+import { resumoLicencas, licenciamentoConfigurado, tipoLicenciamento, codigoInstalacao } from './licencas.js';
 import { obterConfigBackup, situacaoPasta, backupConfigurado } from './backup.js';
 import { obterRetencao } from './retencao.js';
 import { conferirSenha } from './auth.js';
@@ -58,7 +58,7 @@ export async function verificarSistema() {
   add('F14', 'Licenças', lic.inativas ? 'erro' : 'ok',
     `${lic.total} ativa(s), ${lic.emUso} em uso, ${lic.disponiveis} disponível(is)` + (lic.inativas ? `, ${lic.inativas} inativa(s) — contate o fornecedor` : ''));
   add('F31', 'Licenciamento configurado', licenciamentoConfigurado() ? 'ok' : 'erro',
-    licenciamentoConfigurado() ? 'Chave de assinatura presente no config.json' : 'Execute npm run licenca:configurar');
+    licenciamentoConfigurado() ? ({ escola: 'Chave pública Ed25519 (só confere tokens)', fornecedor: 'Chave Ed25519 do fornecedor (gera tokens)', legado: 'Chave legada HMAC (CA1): migre para Ed25519 com npm run licenca:configurar' }[tipoLicenciamento()]) + ` · código da instalação ${codigoInstalacao()}` : 'Execute npm run licenca:configurar');
 
   // Sincronização com os leitores
   const sync = db.prepare(`SELECT sync_status, COUNT(*) AS n FROM responsaveis WHERE sync_status <> 'remover' GROUP BY sync_status`).all();

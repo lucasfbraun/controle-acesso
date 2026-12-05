@@ -18,7 +18,9 @@ import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalid
 import { obterRetencao, salvarRetencao, iniciarRetencao, textoPolitica } from './retencao.js';
 import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fazerBackup, listarBackups, caminhoBackup, importarBackup, iniciarAgendador } from './backup.js';
 import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAcessosImportados, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
-  revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador } from './licencas.js';
+  revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, listarGeradores, salvarGerador, excluirGerador,
+  podeGerarTokens, tipoLicenciamento, codigoInstalacao } from './licencas.js';
+import { estadoAtualizacao, receberAtualizacao } from './atualizacao.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
@@ -332,6 +334,7 @@ rota('DELETE', '/api/dispositivos/:id', (req, p) => { excluirDispositivo(Number(
 rota('POST', '/api/dispositivos/testar', async (req) => testarConexao(await lerJson(req)), { perm: 'dispositivos' });
 rota('POST', '/api/dispositivos/:id/renovar', (req, p) => renovarLicenca(Number(p.id)), { perm: 'dispositivos' });
 rota('GET', '/api/licencas', (req) => ({
+  instalacao: codigoInstalacao(),
   resumo: resumoPara(req),
   licencas: listarLicencas().map((l) => {
     if (ehLicenciador(req)) { const { token, ...r } = l; return r; }
@@ -343,6 +346,10 @@ rota('POST', '/api/licencas', async (req) => {
   return ehLicenciador(req) ? l : ocultarDatas(l);
 }, { perm: 'dispositivos' });
 rota('DELETE', '/api/licencas/:id', (req, p) => { removerLicenca(p.id); return { ok: true }; }, { perm: 'dispositivos' });
+
+// --- Atualização por pacote assinado pelo fornecedor (.sipre)
+rota('GET', '/api/atualizacao', () => estadoAtualizacao(), { perm: 'diagnostico' });
+rota('POST', '/api/atualizacao', async (req) => receberAtualizacao(await lerCorpo(req, 300 * 1024 * 1024)), { perm: 'diagnostico' });
 
 // --- Diagnóstico: mapa de funcionalidades, verificação do ambiente e testes automatizados
 rota('GET', '/api/diagnostico', () => {
@@ -427,7 +434,8 @@ rota('POST', '/api/senha/esqueci', async (req) => solicitarRedefinicao((await le
 rota('POST', '/api/senha/conferir', async (req) => conferirToken((await lerJson(req)).token), { publica: true });
 rota('POST', '/api/senha/redefinir', async (req) => { const { token, nova } = await lerJson(req); return redefinirSenha(token, nova); }, { publica: true });
 
-rota('GET', '/api/licenciador/licencas', () => ({ resumo: resumoLicencas(), licencas: listarLicencas().map(({ token, ...l }) => l), revogadas: listarRevogados() }), { perm: PERM_LICENCIADOR });
+rota('GET', '/api/licenciador/info', () => ({ podeGerar: podeGerarTokens(), tipo: tipoLicenciamento(), instalacao: codigoInstalacao() }), { perm: PERM_LICENCIADOR });
+rota('GET', '/api/licenciador/licencas', () => ({ resumo: resumoLicencas(), instalacao: codigoInstalacao(), licencas: listarLicencas().map(({ token, ...l }) => l), revogadas: listarRevogados() }), { perm: PERM_LICENCIADOR });
 rota('POST', '/api/licenciador/revogar', async (req) => {
   const r = revogarToken(await lerJson(req));
   aplicarLicencas(); transmitir('leitor', statusLeitor());

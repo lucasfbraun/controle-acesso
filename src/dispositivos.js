@@ -4,7 +4,9 @@ import { config } from './config.js';
 import { LeitorIntelbras, parseChaveValor } from './intelbras.js';
 import { cifrar, decifrar, estaCifrado } from './cripto.js';
 import { conferirSenha } from './auth.js';
-import { vincularLicenca, liberarLicenca, licencaDoDispositivo, licencaValida } from './licencas.js';
+import { vincularLicenca, liberarLicenca, licencaDoDispositivo, licencaValida, motivoLicencaInvalida, ajustarLicencaPorSerie, TEXTO_MOTIVO } from './licencas.js';
+/** A licença do dispositivo vale? (confere também instalação e série do leitor, se já conhecida) */
+const licencaOk = (d) => licencaValida(licencaDoDispositivo(d.id), d.serial);
 import { sincronizarPendentes, sincronizarResponsavel, recuperarEventos, atualizarTodosAgregados, marcarParaResincronizar, idsDispositivosAtivos } from './sincronizacao.js';
 
 /**
@@ -78,12 +80,12 @@ function publico(d) {
   return {
     ...resto,
     temSenha: !!senha,
-    licenca: lic ? { id: lic.id, vencimento: lic.vencimento, valida: licencaValida(lic) } : null,
+    licenca: lic ? { id: lic.id, vencimento: lic.vencimento, valida: licencaValida(lic, d.serial), serie: lic.serie || null } : null,
     conectado: !!c?.conectado,
-    erro: c?.erro ?? null,
+    erro: c?.erro ?? (lic && motivoLicencaInvalida(lic, d.serial) ? TEXTO_MOTIVO[motivoLicencaInvalida(lic, d.serial)] : null),
     ultimoContato: c?.ultimoContato ?? null,
     hora: c?.hora ?? null,
-    situacao: !d.ativo ? 'pausado' : !licencaValida(lic) ? 'licenca_vencida' : c?.reiniciandoAte > Date.now() ? (c.resetando ? 'resetando' : 'reiniciando') : c?.conectado ? 'conectado' : 'desconectado',
+    situacao: !d.ativo ? 'pausado' : !licencaValida(lic, d.serial) ? 'licenca_vencida' : c?.reiniciandoAte > Date.now() ? (c.resetando ? 'resetando' : 'reiniciando') : c?.conectado ? 'conectado' : 'desconectado',
   };
 }
 
@@ -107,7 +109,7 @@ function parar(id) {
 
 function iniciar(d) {
   parar(d.id);
-  if (!d.ativo || !licencaValida(licencaDoDispositivo(d.id))) return;
+  if (!d.ativo || !licencaOk(d)) return;
   let senha;
   try { senha = decifrar(d.senha); }
   catch (e) { conexoes.set(d.id, { conectado: false, erro: e.message, falhas: 0 }); console.warn(`[dispositivo ${d.nome}] ${e.message}`); return; }
@@ -128,6 +130,12 @@ function iniciar(d) {
         const i = await leitor.info();
         const sn = parseChaveValor(await leitor.req('magicBox.cgi?action=getSerialNo')).sn || null;
         db.prepare('UPDATE dispositivos SET serial = ?, firmware = ? WHERE id = ?').run(sn, i.firmware, d.id);
+        d.serial = sn;
+        // Licença amarrada a outro leitor: tenta trocar por uma desta série; senão desliga.
+        if (sn && !ajustarLicencaPorSerie(d.id, sn)) {
+          console.warn(`[dispositivo ${d.nome}] ${TEXTO_MOTIVO.outro_leitor} (S/N ${sn})`);
+          parar(d.id); atualizarTodosAgregados(); ouvintes.status(); return;
+        }
       } catch {}
       try { c.hora = await leitor.sincronizarHora(); } catch {}
       sincronizarPendentes(leitor, d.id);
@@ -137,7 +145,7 @@ function iniciar(d) {
   // Fonte de eventos: leitura dos registros a cada ~1,5s (o firmware não envia AccessControl pelo attach).
   c.timer = setInterval(async () => {
     // Licença venceu ou foi revogada com o sistema ligado: desliga o dispositivo.
-    if (!licencaValida(licencaDoDispositivo(d.id))) { console.warn(`[dispositivo ${d.nome}] licença inválida (vencida ou revogada)`); parar(d.id); atualizarTodosAgregados(); ouvintes.status(); return; }
+    if (!licencaOk(d)) { console.warn(`[dispositivo ${d.nome}] licença inválida (${TEXTO_MOTIVO[motivoLicencaInvalida(licencaDoDispositivo(d.id), d.serial)] || '?'})`); parar(d.id); atualizarTodosAgregados(); ouvintes.status(); return; }
     try {
       const r = await recuperarEventos(leitor, d.id);
       if (r === null) return; // ainda aguardando a consulta anterior
@@ -164,7 +172,7 @@ export function iniciarTodos() {
 /** Reaplica as licenças (após revogar ou reativar um token): para quem perdeu, inicia quem voltou a ter. */
 export function aplicarLicencas() {
   for (const d of db.prepare('SELECT * FROM dispositivos').all()) {
-    const valida = d.ativo && licencaValida(licencaDoDispositivo(d.id));
+    const valida = d.ativo && licencaOk(d);
     if (!valida && conexoes.has(d.id)) parar(d.id);
     else if (valida && !conexoes.has(d.id)) iniciar(d);
   }
@@ -234,9 +242,9 @@ export function excluirDispositivo(id) {
 export function renovarLicenca(id) {
   const d = obter(id);
   const atual = licencaDoDispositivo(id);
-  if (licencaValida(atual)) throw erro('A licença atual ainda é válida');
+  if (licencaValida(atual, d.serial)) throw erro('A licença atual ainda é válida');
   db.exec('BEGIN');
-  try { liberarLicenca(id); vincularLicenca(id); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+  try { liberarLicenca(id); vincularLicenca(id, d.serial); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
   iniciar(d); atualizarTodosAgregados(); ouvintes.status();
   return { ok: true };
 }
