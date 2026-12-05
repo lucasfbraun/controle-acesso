@@ -137,3 +137,28 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
   font: inherit; font-size: 14px; color: var(--ink); text-align: left; cursor: pointer; }
 .menu-acoes-lista button:hover { background: var(--surface-2); }
 .menu-acoes-lista button.perigo { color: var(--erro); }
+
+/* Saúde do leitor, câmera ao vivo e reset de fábrica (Dispositivos → Ações) */
+.saude-alertas { display: grid; gap: var(--s-xs); margin: var(--s-sm) 0 var(--s-md); }
+.saude-alerta { display: flex; gap: var(--s-sm); align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.saude-alerta .selo { flex: none; min-width: 72px; text-align: center; }
+.saude-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s-sm); margin-bottom: var(--s-md); }
+.saude-grade .cartao { padding: var(--s-sm) var(--s-md); }
+.saude-grade .num { font-family: var(--fonte-display); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.saude-info td:first-child { color: var(--ink-muted); width: 40%; }
+.saude-sub { margin: var(--s-md) 0 var(--s-xs); font-size: 15px; }
+.saude-recursos { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; }
+.saude-recursos li { display: flex; align-items: center; gap: 8px; color: var(--ink-muted); }
+.saude-recursos li .ico { color: var(--alerta); flex: none; }
+.saude-recursos li.ok { color: var(--ink); }
+.saude-recursos li.ok .ico { color: var(--primaria); }
+.camera-ao-vivo { position: relative; background: #0b0b0b; border-radius: var(--r-md); min-height: 240px; display: grid; place-items: center; overflow: hidden; margin: var(--s-sm) 0; }
+.camera-ao-vivo img { width: 100%; height: auto; max-height: 60vh; object-fit: contain; display: block; }
+.camera-estado { color: #c9ccc6; font-size: 14px; padding: var(--s-md); text-align: center; }
+.aviso-perigo { display: flex; gap: var(--s-sm); align-items: flex-start; border: 1px solid color-mix(in srgb, var(--erro) 45%, var(--hairline)); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); font-size: 14px; line-height: 1.45; color: var(--ink); margin: var(--s-sm) 0; }
+.aviso-perigo .ico { color: var(--erro); flex: none; margin-top: 2px; }
+.opcoes-reset { border: 0; padding: 0; margin: 0 0 var(--s-sm); display: grid; gap: var(--s-xs); }
+.opcoes-reset label { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: start; border: 1px solid var(--hairline); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); cursor: pointer; }
+.opcoes-reset label:has(input:checked) { border-color: var(--primaria); }
+.opcoes-reset input { margin-top: 3px; accent-color: var(--primaria); }
+.opcoes-reset .sub { grid-column: 2; display: block; }

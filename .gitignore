@@ -7,3 +7,7 @@ dist/
 instalador/cache/
 # documentos pessoais soltos na raiz (os PDFs da Intelbras ficam em docs/)
 /*.pdf
+
+# Chaves privadas/certificados nunca vão para o git
+*.pem
+*.key

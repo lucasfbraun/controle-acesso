@@ -903,6 +903,70 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   for (const r of [respA, respB]) await adm('DELETE', `/api/responsaveis/${r}`);
 });
 
+test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado)', async () => {
+  const chamadas = [];
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
+  const falso = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), a = u.searchParams.get('action') || '';
+    chamadas.push(`${u.pathname.split('/').pop()}?${a}${u.searchParams.get('type') ? '&type=' + u.searchParams.get('type') : ''}`);
+    if (u.pathname.endsWith('snapshot.cgi')) { req.resume(); res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(JPEG); }
+    let corpo = 'OK';
+    if (u.pathname.endsWith('magicBox.cgi')) corpo = a === 'getDeviceType' ? 'type=SS 3531 MF Lite' : a === 'getSoftwareVersion' ? 'version=3.002.00IB000.0.R,build:2025-06-18' : a === 'getSerialNo' ? 'sn=TESTE2' : 'OK';
+    if (u.pathname.endsWith('global.cgi') && a === 'getCurrentTime') { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); corpo = `result=${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; }
+    if (u.pathname.endsWith('recordFinder.cgi')) corpo = a === 'getQuerySize' ? (u.searchParams.get('name') === 'FaceEigenValue' ? 'count=0' : 'count=7') : 'found=0';
+    req.resume(); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(corpo); });
+  });
+  await new Promise((ok) => falso.listen(0, '127.0.0.1', ok));
+  let dispId;
+  try {
+    const tk = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).corpo;
+    await lic('POST', '/api/licencas', { token: tk[0].token });
+    dispId = (await lic('POST', '/api/dispositivos', { nome: 'Leitor Saude', modelo: 'SS 3531 MF Lite', ip: '127.0.0.1', porta: falso.address().port, usuario: 'admin', senha: 'x' })).corpo.id;
+    const situacao = async () => (await lic('GET', '/api/dispositivos')).corpo.dispositivos.find((d) => d.id === dispId)?.situacao;
+    for (let i = 0; i < 40 && await situacao() !== 'conectado'; i++) await new Promise((ok) => setTimeout(ok, 250));
+    assert.equal(await situacao(), 'conectado');
+    await new Promise((ok) => setTimeout(ok, 1500)); // deixa o envio inicial dos cadastros terminar
+
+    // Saúde: contagens do leitor × sistema, relógio, firmware e recursos
+    assert.equal((await port('GET', `/api/dispositivos/${dispId}/saude`)).status, 403, 'portaria não vê a saúde');
+    const s = (await adm('GET', `/api/dispositivos/${dispId}/saude`)).corpo;
+    assert.equal(s.leitor.usuarios, 7); assert.equal(s.leitor.faces, 0);
+    assert.ok(chamadas.includes('recordFinder.cgi?getQuerySize'));
+    assert.ok(Math.abs(s.relogio.diferencaSeg) < 5);
+    assert.equal(s.firmwareData, '2025-06-18');
+    assert.ok(s.recursos.find((r) => r.minimo === '2025-04-03').disponivel);
+    assert.ok(!s.recursos.find((r) => r.minimo === '2026-04-16').disponivel);
+    if (s.sistema.enviadas > 0) assert.ok(s.alertas.some((a) => a.nivel === 'erro' && /face/.test(a.texto)), 'faces faltando no leitor');
+
+    // Câmera ao vivo: JPEG direto do leitor, sem cache
+    const cam = await adm('GET', `/api/leitor/${dispId}/camera`);
+    assert.equal(cam.status, 200); assert.ok(JPEG.equals(cam.corpo));
+    assert.equal((await port('GET', `/api/leitor/${dispId}/camera`)).status, 403, 'portaria não abre a câmera');
+
+    // Reenviar todos: volta a pendente para este leitor
+    const re = await adm('POST', `/api/leitor/${dispId}/reenviar`);
+    assert.equal(re.status, 200); assert.ok(re.corpo.pessoas >= 1);
+
+    // Reset de fábrica: só o licenciador, com senha e nome digitado
+    const url = `/api/dispositivos/${dispId}/reset-fabrica`;
+    assert.equal((await adm('POST', url, { modo: 'manter', senha: 'x', confirmacao: 'Leitor Saude' })).status, 403, 'admin da escola não faz reset');
+    assert.equal((await lic('POST', url, { modo: 'manter', senha: SENHA_LIC, confirmacao: 'outro' })).status, 400, 'nome errado');
+    assert.equal((await lic('POST', url, { modo: 'manter', senha: 'errada', confirmacao: 'Leitor Saude' })).status, 403, 'senha errada');
+    assert.equal((await lic('POST', url, { modo: 'x', senha: SENHA_LIC, confirmacao: 'Leitor Saude' })).status, 400, 'modo inválido');
+    assert.ok(!chamadas.some((c) => c.startsWith('magicBox.cgi?resetSystemEx')), 'nada enviado antes de confirmar');
+    const r1 = await lic('POST', url, { modo: 'manter', senha: SENHA_LIC, confirmacao: 'leitor saude' });
+    assert.equal(r1.status, 200);
+    assert.ok(chamadas.includes('magicBox.cgi?resetSystemEx&type=1'), 'type=1 mantém usuários');
+    assert.equal(await situacao(), 'resetando');
+    const r0 = await lic('POST', url, { modo: 'tudo', senha: SENHA_LIC, confirmacao: 'Leitor Saude' });
+    assert.equal(r0.status, 200); assert.ok(chamadas.includes('magicBox.cgi?resetSystemEx&type=0'), 'type=0 apaga tudo');
+    assert.ok(r0.corpo.pessoasParaReenviar >= 1, 'pessoas voltam para a fila de envio');
+  } finally {
+    if (dispId) await lic('DELETE', `/api/dispositivos/${dispId}`);
+    falso.close();
+  }
+});
+
 test('[F52] operações do dispositivo: atualizar hora e reiniciar (leitor simulado)', async () => {
   // Leitor falso em 127.0.0.1: responde às chamadas CGI e registra o que recebeu
   const chamadas = [];

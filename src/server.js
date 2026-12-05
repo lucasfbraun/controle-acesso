@@ -23,7 +23,8 @@ import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarMant
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
 import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTodos, criarDispositivo, atualizarDispositivo, excluirDispositivo,
-  renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas } from './dispositivos.js';
+  renovarLicenca, testarConexao, sincronizarEmTodos, sincronizarAgora, acaoDispositivo, aoMudarStatus, temDispositivoAtivo, aplicarLicencas,
+  saudeDispositivo, fotoAoVivo, resetFabrica } from './dispositivos.js';
 
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -306,6 +307,15 @@ rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
 rota('GET', '/api/status', () => ({ leitor: statusLeitor(), paineis: totalPaineis(),
   pendentes: db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status IN ('pendente','erro','remover')").get().n }), { perm: null });
 rota('POST', '/api/leitor/:id/:acao', async (req, p) => acaoDispositivo(p.id, p.acao));
+// Saúde do leitor (diagnóstico), câmera ao vivo (snapshot, não é gravado) e reset de fábrica (só o licenciador)
+rota('GET', '/api/dispositivos/:id/saude', (req, p) => saudeDispositivo(p.id), { perm: 'leitor|dispositivos' });
+rota('GET', '/api/leitor/:id/camera', async (req, p, res) => {
+  const buf = await fotoAoVivo(p.id);
+  res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'no-store' });
+  res.end(buf);
+  return undefined;
+});
+rota('POST', '/api/dispositivos/:id/reset-fabrica', async (req, p) => resetFabrica(p.id, await lerJson(req), req.usuario), { perm: PERM_LICENCIADOR });
 
 // --- Dispositivos e licenças (escola)
 rota('GET', '/api/modelos', () => MODELOS_HOMOLOGADOS, { perm: 'dispositivos' });

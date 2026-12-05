@@ -29,5 +29,8 @@ test('[F33] formatação de data/hora para acerto do relógio', () => {
 
 test('[F16] tradução dos códigos de recusa de face', () => {
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686093]}}'), /muito perto ou muito longe/);
+  assert.match(traduzirErroFace('{"code":268632336,"detail":{"FailCodes":[286064926],"FailCount":1}}'), /foto duplicada/, 'doc "Cadastro de foto duplicado"');
+  assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686087]}}'), /nenhum rosto/);
+  assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686092]}}'), /outra pessoa/);
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[999]}}'), /código 999/);
 });

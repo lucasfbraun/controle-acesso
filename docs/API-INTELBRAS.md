@@ -23,6 +23,20 @@ HTTP **Digest** (MD5, `qop=auth`). Toda requisição recebe 401 com o desafio e 
 | Remover face | `GET /cgi-bin/AccessFace.cgi?action=removeMulti&UserIDList[0]=ID` | Sim |
 | Eventos tempo real | `GET /cgi-bin/eventManager.cgi?action=attach&codes=[All]&heartbeat=5` (stream) | Sim (heartbeat) |
 | Eventos gravados | `GET /cgi-bin/recordFinder.cgi?action=find&name=AccessControlCardRec&StartTime=<utc>&EndTime=<utc>` | Sim |
+| Reiniciar | `GET /cgi-bin/magicBox.cgi?action=reboot` → `OK` | Simulado |
+| Reset de fábrica | `GET /cgi-bin/magicBox.cgi?action=resetSystemEx&type=0` (apaga todos os dados) / `type=1` (mantém usuários) → `OK`. Doc pede firmware mais recente | Simulado |
+| Total de faces | `GET /cgi-bin/recordFinder.cgi?action=getQuerySize&name=FaceEigenValue` → `count=N` | Simulado |
+| Total de usuários | `GET /cgi-bin/recordFinder.cgi?action=getQuerySize&name=AccessControlCard` → `count=N` (nome da tabela de "Listar usuários") | A validar |
+| Foto do momento | `GET /cgi-bin/snapshot.cgi` → `image/jpeg` | Simulado |
+
+Demais endpoints documentados em `docs/intelbras/` (porta, sensor, zonas de tempo, cartões, similaridade, distância/ângulo de
+reconhecimento, máscara, saída de alarme, intertravamento) ainda **não são usados**. Atenção: vários exemplos em Python dos PDFs
+chamam o comando errado (ex.: "Versão de Firmware" chama `reboot`) — siga sempre a URL da seção "Requisição".
+
+### Recursos × firmware (SS 3531 MF Lite)
+Intertravamento ≥ 2025-04-03 · distância máxima de reconhecimento e config. de cartões ≥ 2025-06-25 · Servidor de Eventos 2.0 ≥ 2025-06-25 ·
+desativar detecção automática de face ≥ 2025-12-01 · saída de alarme ≥ 2026-02-11 · bloqueio de foto duplicada e status do relé ≥ 2026-04-16 ·
+captura remota de cartão ≥ 2026-07-16. Captura remota de **face** não lista o SS 3531 MF Lite. A tela "Saúde do leitor" mostra isso por aparelho.
 
 ## Inativar sem remover (validade)
 Para bloquear uma pessoa mantendo usuário e face no leitor, a aplicação regrava o usuário com
@@ -32,18 +46,24 @@ O campo `IsValid` retornado vem `false` até para usuários ativos e reconhecido
 A negação do acesso pelo leitor ao passar o rosto ainda precisa ser confirmada em campo.
 
 ## Códigos de recusa de face (FailCodes)
-Tabela completa em "Parâmetros Retornados em Requisições". Os mais comuns no cadastro de foto:
+Tabela completa em "Parâmetros Retornados em Requisições". **Corrigido em 05/12/2026:** a tabela anterior estava deslocada
+uma posição na faixa 2886860xx; agora código ↔ identificador foram alinhados pelo PDF (ex.: `faceInfoManagerErrorPhotoFormat = 288686086`).
 
-| Código | Significado |
-|---|---|
-| 288686086 | Nenhum rosto detectado |
-| 288686087 | Mais de um rosto |
-| 288686091 | Rosto já cadastrado para outra pessoa |
-| 288686092 | Rosto fora do ângulo (não frontal) |
-| 288686093 | Proporção do rosto fora do limite (muito perto/longe) — observado em campo |
-| 288686094 / 288686095 | Foto clara / escura demais |
-| 288686099 | Rosto coberto (óculos, boné, máscara) |
-| 286064900 | Imagem inválida — observado ao enviar imagem sem rosto |
+| Código | Identificador | Significado |
+|---|---|---|
+| 286064900 | accessControlErrorInvalidFaceData | Dados de face inválidos (observado ao enviar imagem sem rosto) |
+| 286064925 | accessControlErrorRelevantUserNotFound | Usuário não existe no leitor |
+| 286064926 | accessControlErrorPhotoAlreadyExist | **Foto duplicada** (doc "Cadastro de foto duplicado"; bloqueio padrão no firmware ≥ 20260416) |
+| 286064927 | accessControlErrorInvalidPhotoFormat | Formato de imagem inválido |
+| 288686086 | faceInfoManagerErrorPhotoFormat | Formato de imagem inválido |
+| 288686087 | faceInfoManagerErrorDetectFaceNumZero | Nenhum rosto detectado |
+| 288686088 | faceInfoManagerErrorDetectFaceNumMutil | Mais de um rosto |
+| 288686092 | faceInfoManagerErrorFaceFeaturesExist | Rosto já cadastrado (outra pessoa) |
+| 288686093 | faceInfoManagerErrorOverAngleThreshold | Ângulo do rosto acima do limite (em campo apareceu com rosto muito perto/longe) |
+| 288686094 | faceInfoManagerErrorFaceRatioOOR | Proporção do rosto fora de 1/3–2/3 |
+| 288686095 / 096 | FaceOverExposure / FaceUnderExposure | Foto clara / escura demais |
+| 288686100 | FaceOcclusion | Rosto com obstruções |
+| 288686104 | PhotoFAFilteration | Filtrado por atributos (máscara, óculos, chapéu) |
 
 ## Foto do rosto (PhotoData)
 - JPEG em Base64, **máx. 100KB**, entre 150×300 e 600×1200 px, altura ≤ 2× largura

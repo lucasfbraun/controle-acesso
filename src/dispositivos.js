@@ -3,6 +3,7 @@ import { db } from './db.js';
 import { config } from './config.js';
 import { LeitorIntelbras, parseChaveValor } from './intelbras.js';
 import { cifrar, decifrar, estaCifrado } from './cripto.js';
+import { conferirSenha } from './auth.js';
 import { vincularLicenca, liberarLicenca, licencaDoDispositivo, licencaValida } from './licencas.js';
 import { sincronizarPendentes, sincronizarResponsavel, recuperarEventos, atualizarTodosAgregados, marcarParaResincronizar, idsDispositivosAtivos } from './sincronizacao.js';
 
@@ -82,7 +83,7 @@ function publico(d) {
     erro: c?.erro ?? null,
     ultimoContato: c?.ultimoContato ?? null,
     hora: c?.hora ?? null,
-    situacao: !d.ativo ? 'pausado' : !licencaValida(lic) ? 'licenca_vencida' : c?.reiniciandoAte > Date.now() ? 'reiniciando' : c?.conectado ? 'conectado' : 'desconectado',
+    situacao: !d.ativo ? 'pausado' : !licencaValida(lic) ? 'licenca_vencida' : c?.reiniciandoAte > Date.now() ? (c.resetando ? 'resetando' : 'reiniciando') : c?.conectado ? 'conectado' : 'desconectado',
   };
 }
 
@@ -117,7 +118,7 @@ function iniciar(d) {
   const marcar = async (ok, msg) => {
     c.erro = ok ? null : msg;
     if (!ok && c.reiniciandoAte) c.aguardandoVolta = true;
-    if (ok && c.aguardandoVolta) { c.reiniciandoAte = 0; c.aguardandoVolta = false; ouvintes.status(); }
+    if (ok && c.aguardandoVolta) { c.reiniciandoAte = 0; c.aguardandoVolta = false; c.resetando = false; ouvintes.status(); }
     if (ok === c.conectado) return;
     c.conectado = ok;
     console.log(`[dispositivo ${d.nome}] ${ok ? 'conectado' : 'desconectado: ' + msg}`);
@@ -290,7 +291,125 @@ export async function acaoDispositivo(id, acao) {
     return { ok: true };
   }
   if (acao === 'recuperar') return (await recuperarEventos(c.leitor, Number(id))) ?? { encontrados: 0, novos: 0, ocupado: true };
+  if (acao === 'reenviar') {
+    // Reenvia todas as pessoas a este leitor (ex.: após reset de fábrica ou divergência na saúde).
+    const n = esquecerEnvios(Number(id));
+    if (c.conectado) sincronizarPendentes(c.leitor, Number(id));
+    return { ok: true, pessoas: n };
+  }
   throw erro('Ação desconhecida');
+}
+
+/** Esquece o que já foi enviado ao dispositivo: tudo volta a ficar pendente para ele. */
+function esquecerEnvios(id) {
+  db.prepare("DELETE FROM responsavel_dispositivo WHERE dispositivo_id = ? AND status <> 'removido'").run(id);
+  atualizarTodosAgregados();
+  return db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status <> 'remover'").get().n;
+}
+
+// ---------------- Câmera ao vivo ----------------
+// Foto do momento (snapshot.cgi), sem gravar em disco. Uma consulta por vez por leitor e no máximo 1 por segundo.
+const ultimaFoto = new Map(); // id -> { em, buf, pendente }
+export async function fotoAoVivo(id) {
+  const c = conexoes.get(Number(id));
+  if (!c?.leitor || !c.conectado) throw erro('Dispositivo desconectado', 409);
+  const u = ultimaFoto.get(Number(id)) || {};
+  if (u.buf && Date.now() - u.em < 1000) return u.buf;
+  if (u.pendente) return u.pendente;
+  const p = c.leitor.capturarImagem()
+    .then((buf) => { ultimaFoto.set(Number(id), { em: Date.now(), buf }); return buf; })
+    .finally(() => { const x = ultimaFoto.get(Number(id)); if (x?.pendente === p) delete x.pendente; });
+  ultimaFoto.set(Number(id), { ...u, pendente: p });
+  return p;
+}
+
+// ---------------- Saúde do leitor ----------------
+/** Recursos que dependem da versão do firmware (SS 3531 MF Lite, conforme docs/intelbras). */
+export const RECURSOS_FIRMWARE = [
+  { nome: 'Intertravamento de portas', minimo: '2025-04-03' },
+  { nome: 'Distância máxima de reconhecimento e configuração de cartões', minimo: '2025-06-25' },
+  { nome: 'Servidor de Envio de Eventos 2.0', minimo: '2025-06-25' },
+  { nome: 'Desativar detecção automática de face', minimo: '2025-12-01' },
+  { nome: 'Saída de alarme', minimo: '2026-02-11' },
+  { nome: 'Bloqueio de foto duplicada e status do relé', minimo: '2026-04-16' },
+  { nome: 'Captura remota de cartão', minimo: '2026-07-16' },
+];
+export const dataFirmware = (fw) => /build[: ]*(\d{4})-?(\d{2})-?(\d{2})/i.exec(fw || '')?.slice(1).join('-') || null;
+
+/** Diagnóstico de um leitor: conexão, relógio, firmware e pessoas/faces no aparelho × no sistema. */
+export async function saudeDispositivo(id) {
+  const d = obter(Number(id));
+  const c = conexoes.get(d.id);
+  const p = publico(d);
+  const permitido = (r) => { const l = r.dispositivos ? JSON.parse(r.dispositivos) : null; return !l || l.includes(d.id); };
+  const pessoas = db.prepare("SELECT id, foto, dispositivos FROM responsaveis WHERE sync_status <> 'remover'").all().filter(permitido);
+  const envios = db.prepare('SELECT responsavel_id, status FROM responsavel_dispositivo WHERE dispositivo_id = ?').all(d.id);
+  const st = new Map(envios.map((e) => [e.responsavel_id, e.status]));
+  const sistema = {
+    pessoas: pessoas.length,
+    comFoto: pessoas.filter((r) => r.foto).length,
+    enviadas: pessoas.filter((r) => st.get(r.id) === 'ok').length,
+    comErro: pessoas.filter((r) => st.get(r.id) === 'erro').length,
+  };
+  sistema.pendentes = sistema.pessoas - sistema.enviadas - sistema.comErro;
+  const ultimoEvento = db.prepare("SELECT datetime(MAX(utc), 'unixepoch', 'localtime') AS em FROM eventos WHERE dispositivo_id = ?").get(d.id)?.em || null;
+  const r = { id: d.id, nome: d.nome, modelo: d.modelo, ip: d.ip, situacao: p.situacao, conectado: p.conectado, erro: p.erro,
+    ultimoContato: p.ultimoContato, ultimoEvento, serial: d.serial, firmware: d.firmware, sistema, leitor: null, relogio: null, alertas: [], recursos: [] };
+  const alerta = (nivel, texto) => r.alertas.push({ nivel, texto });
+
+  if (c?.leitor && c.conectado) {
+    const [usuarios, faces, hora, versao] = await Promise.all([
+      c.leitor.contar('AccessControlCard'), c.leitor.contar('FaceEigenValue'),
+      c.leitor.obterHora().catch(() => null),
+      c.leitor.req('magicBox.cgi?action=getSoftwareVersion').then((t) => parseChaveValor(t).version).catch(() => null),
+    ]);
+    r.leitor = { usuarios, faces };
+    if (versao && versao !== d.firmware) { db.prepare('UPDATE dispositivos SET firmware = ? WHERE id = ?').run(versao, d.id); r.firmware = versao; }
+    if (hora) {
+      const dif = Math.round((new Date(hora.replace(' ', 'T')).getTime() - Date.now()) / 1000);
+      r.relogio = { hora, diferencaSeg: dif };
+      if (Math.abs(dif) > 60) alerta('atencao', `Relógio do leitor ${Math.abs(dif) > 3600 ? 'muito ' : ''}diferente do servidor (${Math.round(Math.abs(dif) / 60)} min). Use "Atualizar hora".`);
+    }
+    if (faces != null && faces < sistema.enviadas) alerta('erro', `O leitor tem ${faces} face(s), mas o sistema enviou ${sistema.enviadas}. Faces podem ter sido apagadas no aparelho: use "Reenviar todos".`);
+    if (usuarios != null && usuarios > sistema.pessoas) alerta('info', `O leitor tem ${usuarios - sistema.pessoas} pessoa(s) a mais que o sistema (cadastradas direto no aparelho ou de outro sistema).`);
+  } else {
+    alerta('erro', p.situacao === 'pausado' ? 'Dispositivo pausado.' : p.situacao === 'licenca_vencida' ? 'Licença vencida ou revogada.' : `Sem comunicação com o leitor${p.erro ? `: ${p.erro}` : ''}.`);
+  }
+  if (sistema.comErro) alerta('atencao', `${sistema.comErro} pessoa(s) com erro de envio (foto recusada ou falha de comunicação). Veja a coluna "Leitor" em Responsáveis/Funcionários.`);
+  if (sistema.pendentes > 0 && r.conectado) alerta('info', `${sistema.pendentes} pessoa(s) aguardando envio (o sistema envia sozinho a cada minuto).`);
+  if (r.conectado && ultimoEvento && Date.now() - new Date(ultimoEvento.replace(' ', 'T')).getTime() > 7 * 86400_000) alerta('info', 'Nenhum acesso registrado neste leitor há mais de 7 dias.');
+
+  const fwData = dataFirmware(r.firmware);
+  r.firmwareData = fwData;
+  if (fwData && d.modelo === 'SS 3531 MF Lite') {
+    r.recursos = RECURSOS_FIRMWARE.map((x) => ({ ...x, disponivel: fwData >= x.minimo }));
+    const faltam = r.recursos.filter((x) => !x.disponivel).length;
+    if (faltam) alerta('info', `Firmware de ${fwData.split('-').reverse().join('/')}: ${faltam} recurso(s) da Intelbras exigem versão mais nova. A atualização é feita pela Intelbras/assistência técnica.`);
+  }
+  if (!r.alertas.length) alerta('ok', 'Tudo certo com este leitor.');
+  return r;
+}
+
+// ---------------- Reset de fábrica ----------------
+/**
+ * Reset de fábrica do leitor (só o licenciador). modo "manter": mantém usuários e faces (type=1);
+ * modo "tudo": apaga todos os dados do aparelho (type=0) e o sistema reenvia todas as pessoas quando ele voltar.
+ * Exige a senha de quem pede e o nome do dispositivo digitado.
+ */
+export async function resetFabrica(id, { modo, senha, confirmacao } = {}, usuario) {
+  const d = obter(Number(id));
+  if (!['tudo', 'manter'].includes(modo)) throw erro('Escolha o tipo de reset');
+  if (String(confirmacao || '').trim().toLowerCase() !== d.nome.trim().toLowerCase()) throw erro(`Digite o nome do dispositivo ("${d.nome}") para confirmar`);
+  const atual = db.prepare('SELECT senha_hash FROM usuarios WHERE id = ?').get(usuario?.id);
+  if (!atual || !conferirSenha(String(senha || ''), atual.senha_hash)) throw erro('Senha incorreta', 403);
+  const c = conexoes.get(d.id);
+  if (!c?.leitor || !c.conectado) throw erro('O dispositivo precisa estar conectado para receber o reset', 409);
+  await c.leitor.resetFabrica(modo === 'manter');
+  const pessoas = modo === 'tudo' ? esquecerEnvios(d.id) : 0;
+  c.reiniciandoAte = Date.now() + 6 * 60_000; c.resetando = true;
+  console.log(`[dispositivo ${d.nome}] reset de fábrica (${modo === 'tudo' ? 'todos os dados' : 'mantendo usuários'}) solicitado por ${usuario?.login || '?'}`);
+  ouvintes.status();
+  return { ok: true, modo, pessoasParaReenviar: pessoas };
 }
 
 export const temDispositivoAtivo = () => idsDispositivosAtivos().length > 0;

@@ -32,31 +32,40 @@ export function parseRegistros(texto) {
 /** Mensagem amigável para falhas de cadastro de face (códigos observados no SS 3531 MF Lite). */
 export function traduzirErroFace(msg) {
   const codigo = /FailCodes":\[(\d+)/.exec(msg)?.[1];
-  // Códigos da tabela "Parâmetros Retornados em Requisições" (docs/intelbras) + observados em campo.
+  // Conferido com "Parâmetros Retornados em Requisições" e "Cadastro de foto duplicado" (docs/intelbras),
+  // alinhando código ↔ identificador (ex.: faceInfoManagerErrorPhotoFormat = 288686086).
   const conhecidos = {
-    286064900: 'imagem inválida ou sem rosto detectável',
-    286064921: 'não foi possível extrair as características do rosto',
-    286064925: 'esta foto já está cadastrada',
-    286064926: 'formato de imagem inválido',
-    288686080: 'a imagem excede o tamanho permitido',
-    288686082: 'não foi possível extrair as características do rosto',
-    288686083: 'esta foto já está cadastrada',
-    288686084: 'limite de fotos do leitor atingido',
-    288686085: 'formato de imagem inválido',
-    288686086: 'nenhum rosto foi detectado na foto',
-    288686087: 'há mais de um rosto na foto',
-    288686088: 'não foi possível abrir a imagem',
-    288686090: 'qualidade da foto abaixo do recomendado',
-    288686091: 'este rosto já está cadastrado para outra pessoa',
-    288686092: 'o rosto não está de frente (ângulo excessivo)',
-    288686093: 'o rosto está muito perto ou muito longe (proporção do rosto na foto fora do limite)',
-    288686094: 'a foto está clara demais (superexposta)',
-    288686095: 'a foto está escura demais (subexposta)',
-    288686096: 'iluminação desigual no rosto',
-    288686097: 'baixa confiança na detecção do rosto',
-    288686098: 'rosto mal alinhado na foto',
-    288686099: 'o rosto está parcialmente coberto (óculos, boné, máscara ou mão)',
-    288686104: 'a foto está incompleta',
+    286064900: 'os dados da foto são inválidos',
+    286064922: 'não foi possível extrair as características do rosto',
+    286064923: 'a imagem excede o tamanho permitido',
+    286064924: 'limite de fotos do leitor atingido',
+    286064925: 'a pessoa não existe no leitor',
+    286064926: 'este rosto já está cadastrado no leitor (foto duplicada — possivelmente de outra pessoa)',
+    286064927: 'formato de imagem inválido (use JPEG)',
+    288686081: 'a imagem excede o tamanho permitido',
+    288686082: 'a pessoa não existe no leitor',
+    288686083: 'não foi possível extrair as características do rosto',
+    288686084: 'esta foto já está cadastrada',
+    288686085: 'limite de fotos do leitor atingido',
+    288686086: 'formato de imagem inválido (use JPEG)',
+    288686087: 'nenhum rosto foi detectado na foto',
+    288686088: 'há mais de um rosto na foto',
+    288686089: 'não foi possível abrir a imagem',
+    288686090: 'qualidade da foto muito baixa',
+    288686091: 'foto não recomendada (baixa confiabilidade do reconhecimento)',
+    288686092: 'este rosto já está cadastrado para outra pessoa',
+    288686093: 'o rosto não está de frente ou está fora de proporção (ângulo excessivo, muito perto ou muito longe)',
+    288686094: 'o rosto está muito perto ou muito longe (deve ocupar entre 1/3 e 2/3 da foto)',
+    288686095: 'a foto está clara demais (rosto superexposto)',
+    288686096: 'a foto está escura demais (rosto subexposto)',
+    288686097: 'iluminação desigual no rosto (metade clara, metade escura)',
+    288686098: 'baixa confiança na detecção do rosto',
+    288686099: 'rosto mal alinhado na foto',
+    288686100: 'o rosto está parcialmente coberto',
+    288686101: 'o rosto está pequeno demais (olhos muito próximos na imagem)',
+    288686103: 'rosto detectado, mas não foi possível extrair as características',
+    288686104: 'rosto recusado por atributos (máscara, óculos, boné/chapéu)',
+    288686105: 'a foto do rosto está incompleta',
   };
   const motivo = conhecidos[codigo] || `o leitor recusou a foto${codigo ? ` (código ${codigo})` : ''}`;
   return `Foto não aceita: ${motivo}. Use foto 3x4 nítida, rosto de frente ocupando cerca de metade da imagem, fundo neutro, sem óculos/boné.`;
@@ -109,6 +118,31 @@ export class LeitorIntelbras {
     const t = (await this.req('magicBox.cgi?action=reboot')).trim();
     if (!/^OK/i.test(t)) throw Object.assign(new Error(`O dispositivo não confirmou a reinicialização: ${t.slice(0, 120)}`), { status: 502 });
     return { ok: true };
+  }
+
+  /**
+   * Reset de fábrica (doc "Reset de Fábrica"): magicBox.cgi?action=resetSystemEx.
+   * manterUsuarios=false → type=0 (limpa TODOS os dados); true → type=1 (mantém usuários e faces).
+   */
+  async resetFabrica(manterUsuarios) {
+    const t = (await this.req(`magicBox.cgi?action=resetSystemEx&type=${manterUsuarios ? 1 : 0}`, { timeoutMs: 20000 })).trim();
+    if (!/^OK/i.test(t)) throw Object.assign(new Error(`O dispositivo não confirmou o reset: ${t.slice(0, 120)}`), { status: 502 });
+    return { ok: true };
+  }
+
+  /** Quantidade de registros de uma tabela do leitor (recordFinder getQuerySize) ou null se não suportado. */
+  async contar(nome) {
+    try { const n = Number(parseChaveValor(await this.req(`recordFinder.cgi?action=getQuerySize&name=${nome}`)).count); return Number.isFinite(n) ? n : null; }
+    catch { return null; }
+  }
+
+  /** Foto do momento da câmera do leitor (doc "Obter Captura de Imagem"): JPEG. */
+  async capturarImagem() {
+    const r = await digestFetch(this.base + 'snapshot.cgi', { ...this.cred, timeoutMs: 10000 });
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (r.status === 401) throw Object.assign(new Error('Usuário/senha do leitor inválidos'), { status: 502 });
+    if (!r.ok || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) throw Object.assign(new Error(`O leitor não retornou imagem (HTTP ${r.status})`), { status: 502 });
+    return buf;
   }
 
   /** Acerta o relógio do leitor se estiver com diferença maior que `toleranciaSeg`. */

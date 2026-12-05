@@ -484,7 +484,7 @@
       ]);
       dadosDispositivos = { dispositivos, modelos, resumo: res };
       const SIT = { conectado: '<span class="selo selo-ok">Conectado</span>', desconectado: '<span class="selo selo-erro">Desconectado</span>',
-        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>', reiniciando: '<span class="selo selo-alerta">Reiniciando…</span>' };
+        pausado: '<span class="selo">Pausado</span>', licenca_vencida: '<span class="selo selo-erro">Licença inativa</span>', reiniciando: '<span class="selo selo-alerta">Reiniciando…</span>', resetando: '<span class="selo selo-alerta">Reset de fábrica…</span>' };
       const SITL = { disponivel: '<span class="selo selo-ok">Disponível</span>', em_uso: '<span class="selo">Em uso</span>', inativa: '<span class="selo selo-erro">Inativa</span>',
         vencida: '<span class="selo selo-erro">Vencida</span>', revogada: '<span class="selo selo-erro">Revogada</span>' };
       // O admin não mostra vencimentos nem datas das licenças (nem para o licenciador): só se a licença está ativa.
@@ -509,11 +509,16 @@
           <td class="esconde-m sub">${d.ultimoContato ? new Date(d.ultimoContato).toLocaleTimeString('pt-BR') : '—'}</td>
           <td class="acoes">
             ${d.situacao === 'licenca_vencida' && gerencia ? `<button class="btn btn-primario" data-acao="renovar" data-id="${d.id}" ${res.disponiveis ? '' : 'disabled title="Insira um token novo"'}>Renovar licença</button>` : ''}
-            ${pode('leitor') && d.conectado && d.situacao !== 'reiniciando' ? `<details class="menu-acoes"><summary class="btn btn-secundario">Ações</summary>
+            ${pode('leitor') || gerencia ? `<details class="menu-acoes"><summary class="btn btn-secundario">Ações</summary>
               <div class="menu-acoes-lista">
+                <button type="button" data-acao="saude-disp" data-id="${d.id}">${icone('saude')} Saúde do leitor</button>
+                ${pode('leitor') && d.situacao === 'conectado' ? `
+                <button type="button" data-acao="camera-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('camera')} Câmera ao vivo</button>
                 <button type="button" data-acao="hora" data-id="${d.id}">${icone('relogio')} Atualizar hora</button>
                 <button type="button" data-acao="recuperar" data-id="${d.id}">${icone('sincronizar')} Buscar acessos</button>
+                <button type="button" data-acao="reenviar-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('upload')} Reenviar todos os cadastros</button>
                 <button type="button" class="perigo" data-acao="reiniciar-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('energia')} Reiniciar dispositivo</button>
+                ${pode('licencas.gerar') ? `<button type="button" class="perigo" data-acao="reset-disp" data-id="${d.id}">${icone('restaurar')} Reset de fábrica…</button>` : ''}` : ''}
               </div></details>` : ''}
             ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
           || vazio(6, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}
@@ -916,6 +921,87 @@
     dlg.showModal();
   }
 
+  /** Janela só de leitura (sem Salvar). aoFechar: chamado quando a janela fecha. */
+  function abrirInfo(html, aoFechar) {
+    const dlg = $('#dlg'), form = $('#dlg-form');
+    form.innerHTML = html + '<div class="rodape"><button type="button" class="btn btn-primario" data-fechar>Fechar</button></div>';
+    form.onsubmit = (e) => e.preventDefault();
+    $('[data-fechar]', form).onclick = () => dlg.close();
+    if (aoFechar) dlg.addEventListener('close', aoFechar, { once: true });
+    dlg.showModal();
+    // Abre no topo (o foco automático iria para o botão Fechar, no fim da janela)
+    const titulo = form.querySelector('h3'); if (titulo) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
+    dlg.scrollTop = 0; form.scrollTop = 0;
+    return form;
+  }
+
+  async function mostrarSaude(id) {
+    const s = await api('GET', `/api/dispositivos/${id}/saude`);
+    const NIVEL = { ok: 'selo-ok', info: '', atencao: 'selo-alerta', erro: 'selo-erro' };
+    const ROT = { ok: 'OK', info: 'Info', atencao: 'Atenção', erro: 'Problema' };
+    const n = (v) => (v == null ? '—' : v);
+    const quando = (v) => (v ? new Date(String(v).replace(' ', 'T')).toLocaleString('pt-BR') : '—');
+    const dif = s.relogio ? Math.abs(s.relogio.diferencaSeg) : null;
+    abrirInfo(`<h3>Saúde do leitor — ${esc(s.nome)}</h3>
+      <div class="saude-alertas">${s.alertas.map((a) => `<div class="saude-alerta"><span class="selo ${NIVEL[a.nivel]}">${ROT[a.nivel]}</span><span>${esc(a.texto)}</span></div>`).join('')}</div>
+      <div class="saude-grade">
+        <div class="cartao"><div class="t-eyebrow">Pessoas no leitor</div><div class="num">${n(s.leitor?.usuarios)}</div><div class="sub">sistema: ${s.sistema.pessoas} (${s.sistema.enviadas} enviadas)</div></div>
+        <div class="cartao"><div class="t-eyebrow">Faces no leitor</div><div class="num">${n(s.leitor?.faces)}</div><div class="sub">${s.sistema.comFoto} com foto no sistema</div></div>
+        <div class="cartao"><div class="t-eyebrow">Envios</div><div class="num">${s.sistema.comErro + s.sistema.pendentes}</div><div class="sub">${s.sistema.comErro} com erro · ${s.sistema.pendentes} pendente(s)</div></div>
+        <div class="cartao"><div class="t-eyebrow">Relógio</div><div class="num">${dif == null ? '—' : dif < 60 ? dif + ' s' : Math.round(dif / 60) + ' min'}</div><div class="sub">diferença para o servidor</div></div>
+      </div>
+      <table class="tabela saude-info">
+        <tr><td>Situação</td><td>${esc({ conectado: 'Conectado', desconectado: 'Desconectado', pausado: 'Pausado', licenca_vencida: 'Licença inativa', reiniciando: 'Reiniciando', resetando: 'Reset de fábrica em andamento' }[s.situacao] || s.situacao)}</td></tr>
+        <tr><td>Modelo / série</td><td>${esc(s.modelo)}${s.serial ? ' · S/N ' + esc(s.serial) : ''}</td></tr>
+        <tr><td>Endereço</td><td>${esc(s.ip)}</td></tr>
+        <tr><td>Firmware</td><td>${esc(s.firmware || '—')}</td></tr>
+        <tr><td>Último contato</td><td>${esc(quando(s.ultimoContato))}</td></tr>
+        <tr><td>Último acesso registrado</td><td>${esc(quando(s.ultimoEvento))}</td></tr>
+      </table>
+      ${s.recursos.length ? `<h4 class="saude-sub">Recursos que dependem do firmware</h4>
+      <ul class="saude-recursos">${s.recursos.map((r) => `<li class="${r.disponivel ? 'ok' : ''}">${icone(r.disponivel ? 'check' : 'alerta')} ${esc(r.nome)} <span class="sub">(a partir de ${r.minimo.split('-').reverse().join('/')})</span></li>`).join('')}</ul>` : ''}`);
+  }
+
+  function mostrarCamera(id, nome) {
+    let timer = null, url = null, ativo = true;
+    const form = abrirInfo(`<h3>Câmera ao vivo — ${esc(nome)}</h3>
+      <div class="camera-ao-vivo"><img alt="Imagem da câmera do leitor" hidden><div class="camera-estado">Conectando à câmera…</div></div>
+      <p class="dica">Imagem atualizada a cada 2 segundos enquanto esta janela estiver aberta. Nada é gravado.</p>`, () => { ativo = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); });
+    const img = $('.camera-ao-vivo img', form), estado = $('.camera-estado', form);
+    const atualizar = async () => {
+      if (!ativo) return;
+      try {
+        const r = await fetch(`/api/leitor/${id}/camera?t=${Date.now()}`, { credentials: 'same-origin' });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao obter a imagem');
+        const novo = URL.createObjectURL(await r.blob());
+        img.src = novo; img.hidden = false; estado.hidden = true;
+        if (url) URL.revokeObjectURL(url); url = novo;
+      } catch (e) { estado.hidden = false; estado.textContent = e.message; }
+      if (ativo) timer = setTimeout(atualizar, 2000);
+    };
+    atualizar();
+  }
+
+  function formResetFabrica(d) {
+    abrirDialogo(`<h3>Reset de fábrica — ${esc(d.nome)}</h3>
+      <div class="aviso-perigo">${icone('alerta')}<div><b>Ação irreversível no aparelho.</b> O leitor volta às configurações de fábrica e fica fora do ar por alguns minutos.
+        Se o reset apagar o IP, o usuário ou a senha do leitor, ele precisará ser configurado de novo no próprio aparelho e em "Editar" aqui no sistema.</div></div>
+      <fieldset class="opcoes-reset">
+        <label><input type="radio" name="modo" value="manter" checked> <b>Manter usuários</b><span class="sub">Restaura as configurações de fábrica mantendo as pessoas e faces cadastradas no leitor.</span></label>
+        <label><input type="radio" name="modo" value="tudo"> <b>Apagar tudo</b><span class="sub">Limpa todos os dados do leitor. Quando ele voltar, o sistema reenvia todas as pessoas automaticamente.</span></label>
+      </fieldset>
+      <p class="dica" style="margin:0">A Intelbras recomenda o firmware mais recente antes do reset. Firmware atual: ${esc(d.firmware || 'desconhecido')}.</p>
+      <div class="linha"><label class="l">Digite o nome do dispositivo<input class="campo" name="confirmacao" required autocomplete="off" placeholder="${esc(d.nome)}"></label>
+      <label class="l">Sua senha<input class="campo" type="password" name="senha" required autocomplete="current-password"></label></div>`,
+      async (f) => {
+        const modo = f.modo.value;
+        if (!confirm(modo === 'tudo' ? 'Confirma APAGAR TODOS os dados do leitor?' : 'Confirma o reset de fábrica mantendo os usuários?')) throw new Error('Reset cancelado');
+        const r = await api('POST', `/api/dispositivos/${d.id}/reset-fabrica`, { modo, senha: f.senha.value, confirmacao: f.confirmacao.value });
+        toast(r.modo === 'tudo' ? `Reset enviado. Quando o leitor voltar, ${r.pessoasParaReenviar} pessoa(s) serão reenviadas.` : 'Reset enviado. O leitor volta em alguns minutos.');
+      },
+      (f) => { const b = $('#f-salvar', f); b.textContent = 'Fazer reset'; b.classList.replace('btn-primario', 'btn-perigo'); });
+  }
+
   const botaoExcluir = (f, msg, url) => {
     $('#f-extra', f).innerHTML = '<button type="button" class="btn btn-perigo" data-del>Excluir</button>';
     $('[data-del]', f).onclick = async () => { if (confirm(msg)) { await api('DELETE', url); $('#dlg').close(); await carregar(); render(); } };
@@ -1260,6 +1346,14 @@
           const dif = r.diferencaSeg ?? 0;
           toast(r.ajustado ? `Hora atualizada (o relógio estava ${dif >= 60 ? Math.round(dif / 60) + ' min' : dif + ' s'} diferente)` : 'Hora do dispositivo já estava correta');
           return render();
+        }
+        case 'saude-disp': return mostrarSaude(id);
+        case 'camera-disp': return mostrarCamera(id, b.dataset.nome);
+        case 'reset-disp': return formResetFabrica(dadosDispositivos.dispositivos.find((d) => d.id === id));
+        case 'reenviar-disp': {
+          if (!confirm(`Reenviar todas as pessoas (dados e fotos) ao dispositivo "${b.dataset.nome}"?\n\nUse após um reset de fábrica ou quando a Saúde do leitor apontar faces faltando. O envio acontece em segundo plano.`)) return;
+          const r = await api('POST', `/api/leitor/${id}/reenviar`);
+          toast(`Reenvio iniciado: ${r.pessoas} pessoa(s)`); await carregar(); return render();
         }
         case 'reiniciar-disp': {
           if (!confirm(`Reiniciar o dispositivo "${b.dataset.nome}"?\n\nEle fica fora do ar por cerca de 1 a 2 minutos: nesse período o reconhecimento facial não funciona. Ao voltar, a hora é acertada e os cadastros pendentes são enviados.`)) return;

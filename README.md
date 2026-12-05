@@ -57,6 +57,10 @@ Aba **Diagnóstico** (permissão Diagnóstico; o licenciador tem acesso):
 - **Ações do dispositivo** (menu **Ações** de cada leitor conectado; permissão "Leitor"):
   - **Atualizar hora:** acerta o relógio do leitor com o do servidor e informa quanto ele estava diferente (o sistema também confere sozinho ao conectar e a cada 6 horas).
   - **Buscar acessos:** traz os acessos guardados no leitor que ainda não chegaram ao sistema.
+  - **Saúde do leitor** (também com o leitor desconectado): situação, último contato e último acesso, diferença do relógio, pessoas e faces **no aparelho** × no sistema (alerta se faltar face no leitor ou houver pessoas cadastradas direto nele), envios com erro/pendentes, firmware e quais recursos da Intelbras ele libera.
+  - **Câmera ao vivo:** imagem da câmera do leitor (`snapshot.cgi`) atualizada a cada 2 s enquanto a janela está aberta; nada é gravado.
+  - **Reenviar todos os cadastros:** marca todas as pessoas como pendentes para aquele leitor e reenvia dados e fotos (após reset ou quando a saúde apontar faces faltando).
+  - **Reset de fábrica…** (só o licenciador): "Manter usuários" (`resetSystemEx&type=1`) ou "Apagar tudo" (`type=0`, o sistema reenvia todas as pessoas quando o leitor voltar). Exige a senha e o nome do dispositivo digitado; a situação fica "Reset de fábrica…". Se o reset apagar IP/usuário/senha do aparelho, configure-o de novo no leitor e em Editar.
   - **Reiniciar dispositivo:** comando oficial `magicBox.cgi?action=reboot`; pede confirmação, a situação fica "Reiniciando…" e o leitor volta em 1 a 2 minutos (ao voltar, a hora é acertada e os cadastros pendentes são enviados). Nesse período o reconhecimento facial não funciona.
 
 **Licenciador (fornecedor):** `http://<servidor>:3000/licenciador`. Tem acesso a tudo (todas as permissões do admin) e gera tokens com vencimento e cliente; os tokens são assinados e valem em qualquer instalação que tenha a mesma chave. No licenciador também ficam:
@@ -107,7 +111,7 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Confirmar entrega | Botão Entregue, observação e desfazer |
 | Cadastros | Responsáveis, alunos e turmas |
 | Histórico | Histórico e exportações |
-| Leitor | Ações dos leitores (atualizar hora, buscar acessos, reiniciar) |
+| Leitor | Ações dos leitores (saúde, câmera ao vivo, atualizar hora, buscar acessos, reenviar, reiniciar) |
 | Dispositivos | Cadastrar dispositivos e inserir tokens de licença |
 | Backup | Configurar e executar backups |
 | Identidade | Identidade visual |

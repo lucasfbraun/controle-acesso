@@ -178,7 +178,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 ### Entregue em 05/12 (rodada 27)
 - [x] **Ações do dispositivo** em Admin → Dispositivos: menu "Ações" por leitor conectado com **Atualizar hora** (mostra quanto o relógio estava diferente), **Buscar acessos** e **Reiniciar dispositivo** (comando oficial `magicBox.cgi?action=reboot`, confirmação, situação "Reiniciando…" até o leitor voltar; permissão "Leitor")
 - [x] Teste F52 com leitor simulado (conexão, hora enviada ao aparelho, reboot recebido, situação, permissões) — 49/49; menu validado nos temas claro e escuro, sem erros de JS/CSP
-- [ ] **Redefinir dispositivo:** aguardando definição (reset de fábrica do aparelho × limpar e reenviar os cadastros) e a página oficial "Reset de Fábrica" (portal Intelbras exige login)
+- [x] **Redefinir dispositivo:** atendido na rodada 29 (reset de fábrica, duas versões)
 - [ ] Em campo: reiniciar o leitor real (192.168.1.201) e conferir a volta automática
 
 ### Entregue em 05/12 (rodada 28)
@@ -188,6 +188,17 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Histórico: coluna Atraso, cartão "Atrasos", filtro "Só responsáveis atrasados" (também no Excel/PDF) e seção **Atrasos de responsáveis** (resumo, ranking por responsável e por aluno, exportação Excel/PDF)
 - [x] Teste F53 (validação, permissões, horário próprio × período, cálculo, filtro, relatório, histórico preservado) — 50/50; telas sem erros de JS/CSP
 - [ ] Em campo: conferir com a escola os horários reais de saída de cada período
+
+### Entregue em 05/12 (rodada 29)
+- [x] Nova documentação Intelbras analisada (43 PDFs): catálogo de endpoints e recursos × firmware em `docs/API-INTELBRAS.md`
+- [x] **Reset de fábrica** (doc oficial `magicBox.cgi?action=resetSystemEx`): "Manter usuários" (type=1) e "Apagar tudo" (type=0, reenvio automático das pessoas); só licenciador, senha + nome do dispositivo
+- [x] **Saúde do leitor**: relógio, firmware e recursos liberados, pessoas/faces no aparelho × sistema, envios com erro/pendentes, alertas
+- [x] **Câmera ao vivo** (`snapshot.cgi`, a cada 2 s, sem gravar) e **Reenviar todos os cadastros**
+- [x] Correção da tradução dos códigos de recusa de foto (tabela estava deslocada uma posição; 286064926 = foto duplicada)
+- [x] Teste F54 (saúde, câmera, reenviar, reset: permissões, senha, confirmação, type=0/1) — 51/51; telas claro/escuro sem erros de JS/CSP
+- [ ] Em campo: validar contagens, câmera e reset (type=1, depois type=0) no leitor real — o PC estava sem cabo na rede do leitor em 05/12
+- [ ] Atualizar o firmware do leitor (atual 2025-06-18) para liberar foto duplicada, distância máxima etc.
+- [x] Item "Redefinir dispositivo" da rodada 27 atendido pelo reset de fábrica
 
 ### Melhorias opcionais (pós-piloto)
 - Importação em lote de alunos e responsáveis (planilha CSV)
@@ -303,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (29) | Reset de fábrica (2 versões), saúde do leitor, câmera ao vivo, reenviar todos (F54); correção dos códigos de recusa de foto; catálogo da nova documentação Intelbras; instalador regenerado. |
 | 05/12/2026 (28) | Atraso do responsável em relação ao horário de saída da turma (F53): horários por período/turma, selo no painel, histórico e relatório de atrasos; instalador regenerado. |
 | 05/12/2026 (27) | Ações do dispositivo: atualizar hora e reiniciar (F52); instalador regenerado. |
 | 04/12/2026 (26) | Qualidade e segurança: CSS/JS fora dos HTML, CSP e cabeçalhos, correções da auditoria (push, backup, login, leitor) (F51); instalador regenerado. |
