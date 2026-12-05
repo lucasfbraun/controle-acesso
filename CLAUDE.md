@@ -2,7 +2,7 @@
 
 - Painel de retirada escolar integrado ao leitor facial Intelbras SS 3531 MF Lite (IP 192.168.1.201 na rede de desenvolvimento).
 - **Sempre atualizar o [CRONOGRAMA.md](CRONOGRAMA.md)** (status das fases, checkboxes e a tabela "Registro de andamento") a cada avanço.
-- **Toda alteração deve ser commitada e enviada** (`git push origin main`).
+- **Toda alteração deve ser commitada e enviada** (`git push origin <branch>`: `main` ou `sipre`, ver seção "Branches" abaixo).
 - Node.js 22 puro, sem dependências npm (requisito de instalação offline). Não adicionar pacotes sem necessidade forte.
 - Credenciais ficam em `config.json` (no .gitignore) — nunca commitar.
 - Documentação oficial da API em `docs/intelbras/*.pdf`; resumo validado em `docs/API-INTELBRAS.md`.
@@ -11,3 +11,20 @@
 - **Segredos de licenciamento (chave HMAC, hash da senha do licenciador) ficam só em `config.json` → `licenca`. Nunca colocar no código nem commitar.**
 - Ao testar com o leitor real em banco temporário, inicie os IDs de pessoas em 90000 (o ID 1 já existe no leitor) e use 192.0.2.x para dispositivo inexistente.
 - **Após QUALQUER alteração, regenerar o instalador** (`npm run instalador:gerar` → `dist/RetiradaEscolar-Instalador-<versão>.exe`) antes de concluir a tarefa. O .exe não vai para o git (dist/ ignorado); o licenciador/backup embutidos vêm de `config.json` → `instalador`.
+
+## Branches e produto SIPRE (ler antes de qualquer alteração)
+
+Há duas linhas do produto no mesmo repositório:
+
+| Branch | Produto | Onde roda |
+|---|---|---|
+| `main` | "Retirada Escolar", marca **Lima e Lima**, Windows (`.exe`) | O **servidor de produção na porta 3000 desta máquina roda a partir desta pasta** — a pasta deve ficar sempre na `main` ao terminar |
+| `sipre` | **SIPRE** (logo/marca própria), **Ubuntu** (pacote `.tar.gz` + serviço systemd), licença Ed25519 presa à máquina/leitor, atualizações assinadas `.sipre` | Máquina Ubuntu da escola (instalada em 05/12/2026; usuário da tela `usuario`; rede 192.168.18.x) |
+
+- Pedidos sobre SIPRE, Linux/Ubuntu, licença Ed25519, `.sipre` ou "a máquina da escola" → trabalhar **na `sipre`**. Melhorias pedidas sem dizer a branch → perguntar ou aplicar nas duas, conforme o caso. Nunca mesclar `sipre` na `main` (marca e licenciamento diferentes) sem pedido explícito.
+- **Fluxo de uma alteração na `sipre`:** `git checkout sipre` → alterar → `npm test` → CRONOGRAMA.md → commit → `git push origin sipre` → `npm run atualizacao:gerar` (→ `dist/SIPRE-Atualizacao-*.sipre`, entregue ao usuário para enviar em Admin → Diagnóstico → Atualizar sistema) → `npm run instalador:linux` → `npm run instalador:gerar` e renomear o .exe para `dist/SIPRE-Instalador-<versão>.exe` → **`git checkout main`** → `npm run instalador:gerar` (repõe o .exe da `main`). Passo a passo para o usuário: `docs/BLINDAGEM.md` §3.
+- **Chaves (só no `config.json` desta máquina, que é a do fornecedor):** `licenca.chavePrivada` assina tokens e pacotes; perdê-la impede atualizar as escolas instaladas, vazá-la permite falsificar. Instaladores/pacotes levam só `licenca.chavePublica` (`tools/embutido.js`). Na varredura de segredos antes do commit, inclua o valor de `chavePrivada`. **Na `main`, nunca rodar `npm run licenca:configurar`** (a versão da `main` reescreve o bloco `licenca` e apaga a chave privada).
+- **Tokens para a escola:** o usuário manda o "código da instalação" (Admin → Dispositivos → Inserir token) e o agente gera na `sipre` com `npm run licenca:token -- --vencimento AAAA-MM-DD --cliente "..." --instalacao XXXX-XXXX-XXXX-XXXX [--serie S/N]`. A escola não gera tokens.
+- **Testar o instalador Linux:** Ubuntu 22.04 com systemd no WSL (`wsl -d Ubuntu -u root -- bash <script>`; o WSL não tem Python/GUI — use porta 80 já aberta e stubs para `gsettings`/`gio`). Extraia `dist/SIPRE-Linux-*.tar.gz` em `/root/...`, instale com `SIPRE_USUARIO_TELA=lucas SIPRE_AUTOLOGIN=n SIPRE_FUSO=manter SIPRE_TIRAR_SUDO=n`, e **limpe ao final** (`desinstalar.sh`, `/opt/sipre`, `/srv/sipre-backup`, usuário/grupos `sipre`/`sipre-backup`, `systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target`).
+- Docs da `sipre`: `docs/INSTALACAO-LINUX.md` (vai no pacote como LEIA-ME), `docs/BLINDAGEM.md` (fornecedor; **não** vai nos pacotes), `instalador/linux/*.sh`, `src/licenca-cripto.js`, `src/atualizacao*.js`, `tools/aplicar-atualizacao.js`.
+- Pendências da máquina da escola: conta administradora `suporte` e retirada do sudo de `usuario` (rodar o instalador de novo), senha de BIOS/GRUB, conferir painel abrindo sozinho após reboot e a 1ª atualização `.sipre`.
