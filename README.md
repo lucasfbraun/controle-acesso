@@ -16,7 +16,7 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 
 **Instalação no Ubuntu (Linux):** `npm run instalador:linux` gera `dist/SIPRE-Linux-<versão>.tar.gz` (offline, com Node.js). Na máquina: `tar -xzf SIPRE-Linux-<versão>.tar.gz && sudo bash SIPRE-<versão>/instalar.sh` — serviço systemd que sobe ao ligar, atalhos de Administração e Painel na Área de Trabalho e painel abrindo sozinho em tela cheia. Guia: [docs/INSTALACAO-LINUX.md](docs/INSTALACAO-LINUX.md).
 
-**Blindagem, licenças e atualizações (fornecedor):** a escola recebe só a **chave pública** Ed25519 — confere tokens e atualizações, não gera. Tokens: `npm run licenca:token -- --vencimento AAAA-MM-DD --instalacao <código> [--serie <S/N>]` (presos à máquina e ao leitor). Melhorias: `npm run atualizacao:gerar` → `.sipre` assinado, enviado em Admin → Diagnóstico → Atualizar sistema (volta sozinho se falhar). Máquina, BIOS, GRUB, Tailscale e contrato: [docs/BLINDAGEM.md](docs/BLINDAGEM.md).
+**Blindagem, licenças e atualizações (fornecedor):** a escola recebe só a **chave pública** Ed25519 — confere tokens e atualizações, não gera. Tokens: `npm run licenca:token -- --vencimento AAAA-MM-DD --instalacao <código> [--serie <S/N>]` (presos à máquina e ao leitor). Melhorias: `npm run atualizacao:gerar` → `.sipre` assinado, enviado em Admin → Diagnóstico → Atualizar sistema (volta sozinho se falhar) — passo a passo em [docs/BLINDAGEM.md §3](docs/BLINDAGEM.md#3-atualizações-mandar-melhorias). Máquina, BIOS, GRUB, Tailscale e contrato: [docs/BLINDAGEM.md](docs/BLINDAGEM.md).
 
 ## Como rodar
 ```bash

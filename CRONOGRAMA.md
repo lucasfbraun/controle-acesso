@@ -332,6 +332,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 05/12/2026 (35) | Branch sipre: fluxo de uma melhoria documentado passo a passo (docs/BLINDAGEM.md §3) e regra no CLAUDE.md de gerar o .sipre a cada alteração na sipre. |
 | 05/12/2026 (34) | Branch sipre: 1º teste na máquina Ubuntu da escola — instalação ok; corrigido "Firefox is already running, but is not responding" (duas aberturas simultâneas do painel): trava flock no abrir-painel.sh e limpeza de trava antiga do perfil; validado no Ubuntu/WSL; pacote de atualização e instalador regenerados. |
 | 05/12/2026 (33) | Branch sipre: "ligar sozinho após queda de energia" passa a opcional na documentação (o requisito é: ligou o PC → serviço no ar e painel aberto no Firefox); instaladores regenerados. |
 | 05/12/2026 (32) | Branch sipre: licença Ed25519 presa à instalação/leitor (F56), atualização por pacote assinado com volta automática (F57), instalador endurecido, guia de blindagem; validado no Ubuntu/WSL; instaladores regenerados. |

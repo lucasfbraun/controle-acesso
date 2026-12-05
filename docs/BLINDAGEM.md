@@ -46,6 +46,23 @@ A instalação da escola **não gera tokens** — o `/licenciador` lá mostra o 
 
 ## 3. Atualizações (mandar melhorias)
 
+### Fluxo de uma melhoria (passo a passo)
+
+| # | Onde | O que fazer |
+|---|---|---|
+| 1 | Seu PC | Alterar o código na branch **`sipre`**, rodar `npm test`, commitar e enviar (`git push origin sipre`) |
+| 2 | Seu PC | `npm run atualizacao:gerar` → `dist/SIPRE-Atualizacao-<versão>-<data>.sipre` (assinado com a sua chave: só funciona gerado no seu PC) |
+| 3 | Transporte | Pendrive, ou acesso remoto (seção 5) para enviar do seu navegador |
+| 4 | Escola | **Admin → Diagnóstico → Atualizar sistema** → escolher o `.sipre` → aguardar ~1 min até **"Aplicada"** |
+| 5 | Escola | Conferir o painel; se aparecer **"Revertida"**, a versão anterior já voltou sozinha — veja `journalctl -u sipre-atualizar` |
+
+- Atualize **fora do horário de saída**: o painel fica ~1 minuto fora do ar (volta sozinho).
+- Cadastros, fotos, histórico, licenças e configurações nunca são tocados. Faça um backup (*Executar agora*) antes, por garantia.
+- Cada pacote precisa ser **mais novo** que o instalado (a data de geração conta); reenviar o mesmo pacote é recusado.
+- **Reinstalar com o `.tar.gz`** só quando mudar o próprio ambiente (versão do Node.js, forma de instalar o serviço) e não der para resolver com o `pos-atualizacao.sh` abaixo. O `instalar.sh` também mantém os dados.
+
+### Como funciona
+
 ```bash
 npm run atualizacao:gerar      # → dist/SIPRE-Atualizacao-<versão>-<data>.sipre (assinado com a chave privada)
 ```
