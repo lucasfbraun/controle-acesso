@@ -171,6 +171,7 @@ src/retencao.js       política de retenção (LGPD)
 src/cripto.js         cifra de dados sensíveis no banco
 tools/supervisor.js   reinicia o servidor se cair (usado pelo serviço)
 tools/servico.js      instala o serviço do Windows
+docs/MANUAL.md        manual do usuário (genérico, sem marca), com sumário
 docs/INSTALACAO.md    guia de instalação
 src/dispositivos.js   cadastro e conexões dos leitores (modelos homologados)
 public/licenciador.html  geração de tokens (fornecedor)

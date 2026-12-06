@@ -314,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 06/12/2026 (31) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário — painel, cadastros, fotos, LGPD, leitores e licenças, histórico/atrasos/exportação, administração, backup, diagnóstico, atualização, segurança, problemas comuns e glossário; também na branch sipre. |
 | 05/12/2026 (30) | Instruções para agentes: seção "Branches e produto SIPRE" no CLAUDE.md (main × sipre, fluxo de alteração na sipre, chaves, tokens, teste no WSL), para qualquer sessão nova saber trabalhar nas duas linhas. |
 | 05/12/2026 (29) | Reset de fábrica (2 versões), saúde do leitor, câmera ao vivo, reenviar todos (F54); correção dos códigos de recusa de foto; catálogo da nova documentação Intelbras; instalador regenerado. |
 | 05/12/2026 (28) | Atraso do responsável em relação ao horário de saída da turma (F53): horários por período/turma, selo no painel, histórico e relatório de atrasos; instalador regenerado. |

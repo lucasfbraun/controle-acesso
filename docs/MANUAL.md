@@ -1,0 +1,408 @@
+# Manual do Usuário — Sistema de Retirada Escolar com Reconhecimento Facial
+
+Este manual explica como usar o sistema no dia a dia da escola: o painel de retirada, os cadastros, os leitores faciais, os relatórios e as rotinas de segurança.
+
+---
+
+## Sumário
+
+1. [Visão geral](#1-visão-geral)
+   1. [Como funciona](#11-como-funciona)
+   2. [Partes do sistema](#12-partes-do-sistema)
+   3. [Perfis de acesso](#13-perfis-de-acesso)
+2. [Primeiros passos](#2-primeiros-passos)
+   1. [Entrar no sistema](#21-entrar-no-sistema)
+   2. [Primeiro acesso e troca de senha](#22-primeiro-acesso-e-troca-de-senha)
+   3. [Esqueci minha senha](#23-esqueci-minha-senha)
+   4. [Tema claro e escuro](#24-tema-claro-e-escuro)
+   5. [Configuração inicial recomendada](#25-configuração-inicial-recomendada)
+3. [Painel de retirada](#3-painel-de-retirada)
+   1. [A tela do painel](#31-a-tela-do-painel)
+   2. [Confirmar uma entrega](#32-confirmar-uma-entrega)
+   3. [Observações e desfazer](#33-observações-e-desfazer)
+   4. [Avisos especiais](#34-avisos-especiais)
+   5. [Som e tela cheia](#35-som-e-tela-cheia)
+4. [Cadastros](#4-cadastros)
+   1. [Turmas e horários de saída](#41-turmas-e-horários-de-saída)
+   2. [Alunos](#42-alunos)
+   3. [Responsáveis](#43-responsáveis)
+   4. [Funcionários](#44-funcionários)
+   5. [Fotos: como tirar uma boa foto](#45-fotos-como-tirar-uma-boa-foto)
+   6. [Inativar, reativar e excluir](#46-inativar-reativar-e-excluir)
+   7. [Termo de consentimento (LGPD)](#47-termo-de-consentimento-lgpd)
+5. [Leitores faciais (Dispositivos)](#5-leitores-faciais-dispositivos)
+   1. [Licenças](#51-licenças)
+   2. [Cadastrar um leitor](#52-cadastrar-um-leitor)
+   3. [Situação do leitor](#53-situação-do-leitor)
+   4. [Ações do leitor](#54-ações-do-leitor)
+   5. [Envio dos cadastros ao leitor](#55-envio-dos-cadastros-ao-leitor)
+6. [Histórico e relatórios](#6-histórico-e-relatórios)
+   1. [Consultar retiradas e acessos](#61-consultar-retiradas-e-acessos)
+   2. [Busca e filtros](#62-busca-e-filtros)
+   3. [Atrasos dos responsáveis](#63-atrasos-dos-responsáveis)
+   4. [Exportar para Excel e PDF](#64-exportar-para-excel-e-pdf)
+7. [Administração](#7-administração)
+   1. [Usuários e perfis](#71-usuários-e-perfis)
+   2. [Identidade visual](#72-identidade-visual)
+   3. [Backup](#73-backup)
+   4. [Retenção de dados](#74-retenção-de-dados)
+   5. [Diagnóstico](#75-diagnóstico)
+   6. [Atualização do sistema](#76-atualização-do-sistema)
+8. [Boas práticas de segurança e privacidade](#8-boas-práticas-de-segurança-e-privacidade)
+9. [Problemas comuns](#9-problemas-comuns)
+10. [Glossário](#10-glossário)
+
+---
+
+## 1. Visão geral
+
+### 1.1 Como funciona
+
+1. O responsável chega à escola e passa pelo **leitor facial**.
+2. O leitor reconhece o rosto e o sistema coloca o responsável na **fila de retirada**, mostrando quais alunos ele pode buscar e de quais turmas.
+3. A equipe da portaria vê a fila no **painel** (normalmente numa TV ou monitor) e chama os alunos.
+4. Ao entregar, a equipe clica em **Entregue**. Fica registrado quem entregou, quando e a quem.
+
+Tudo funciona na rede interna da escola, sem depender de internet.
+
+### 1.2 Partes do sistema
+
+| Parte | Para quê | Quem usa |
+|---|---|---|
+| **Painel de retirada** | Fila de responsáveis aguardando, em tempo real | Portaria |
+| **Administração** | Cadastros, leitores, histórico, relatórios, usuários, backup | Secretaria e administração |
+| **Leitor facial** | Reconhece o rosto dos responsáveis e funcionários | Responsáveis (passam pelo leitor) |
+
+A administração e o painel são abertos pelo navegador (atalhos na Área de Trabalho do computador da escola, ou pelo endereço informado na instalação, de qualquer computador da rede).
+
+### 1.3 Perfis de acesso
+
+Cada pessoa da equipe deve ter **o seu próprio usuário**. O que ela pode fazer depende do perfil:
+
+| Perfil | Pode |
+|---|---|
+| **Portaria** | Ver a fila e confirmar entregas |
+| **Secretaria** | O da portaria + cadastros (turmas, alunos, responsáveis, funcionários) + histórico e relatórios |
+| **Administrador** | Tudo: leitores, usuários, identidade visual, backup e diagnóstico |
+
+Perfis personalizados podem ser criados em **Usuários** (seção [7.1](#71-usuários-e-perfis)).
+
+---
+
+## 2. Primeiros passos
+
+### 2.1 Entrar no sistema
+
+1. Abra a **Administração** ou o **Painel** pelo atalho.
+2. Informe **usuário** e **senha** e clique em **Entrar**.
+3. Para sair, use o botão **Sair** no canto superior direito.
+
+### 2.2 Primeiro acesso e troca de senha
+
+- No primeiro acesso (e sempre que outra pessoa definir a sua senha), o sistema **exige uma senha nova** antes de liberar o restante.
+- Para trocar a sua senha a qualquer momento: clique no seu nome no topo → **Minha conta**.
+
+### 2.3 Esqueci minha senha
+
+Na tela de entrada, clique em **Esqueceu a senha?** e informe o usuário ou e-mail. Se o seu usuário tiver e-mail cadastrado, chega um link válido por **30 minutos**, de uso único. Sem e-mail cadastrado, peça a um administrador para definir uma senha nova.
+
+> A opção só aparece se o envio de e-mail estiver configurado na instalação.
+
+### 2.4 Tema claro e escuro
+
+O botão de tema (meio círculo, no topo) alterna entre **automático** (segue o computador), **claro** e **escuro**. A escolha fica guardada naquele navegador.
+
+### 2.5 Configuração inicial recomendada
+
+Na primeira vez, faça nesta ordem:
+
+1. **Troque a senha** do usuário administrador.
+2. **Dispositivos:** insira a licença e cadastre o leitor (seção [5](#5-leitores-faciais-dispositivos)).
+3. **Identidade visual:** nome da escola, logo e cores.
+4. **Usuários:** um usuário para cada pessoa da equipe.
+5. **Turmas → Alunos → Responsáveis** (nessa ordem).
+6. **Backup:** ative o backup automático e faça um teste.
+
+---
+
+## 3. Painel de retirada
+
+### 3.1 A tela do painel
+
+- **Fila (centro):** cada cartão é um responsável que passou pelo leitor, em **ordem de chegada**, com foto, nome, parentesco, horário de chegada e os **alunos** que ele pode retirar (com a turma).
+- **Contador:** quantos estão aguardando.
+- **Tempo de espera:** fica em destaque conforme a espera aumenta.
+- **Entregues hoje (lateral):** as entregas do dia, com o horário e quem confirmou.
+- **Topo:** situação do servidor e dos leitores, usuário logado e relógio.
+
+A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
+
+### 3.2 Confirmar uma entrega
+
+1. Chame o(s) aluno(s) mostrados no cartão.
+2. Ao entregar, clique em **Entregue**.
+3. O cartão sai da fila e vai para **Entregues hoje**, com o seu nome como responsável pela confirmação.
+
+> Um responsável que passa várias vezes pelo leitor entra **uma vez só** na fila.
+
+### 3.3 Observações e desfazer
+
+- **Observação:** escreva no campo do cartão (ex.: "levou também o irmão", "autorizado por telefone"). Fica gravada no histórico.
+- **Desfazer:** em **Entregues hoje**, clique no botão de voltar ao lado da entrega e confirme. O responsável volta para a fila.
+
+### 3.4 Avisos especiais
+
+| Aviso | Significado | O que fazer |
+|---|---|---|
+| **"Já foi retirado(a) hoje por … às …"** (cartão destacado) | O aluno já foi entregue hoje a outro responsável (ou ao mesmo) | Confira antes de chamar. Se **todos** os alunos já foram retirados, o botão vira **Ciente** e só tira o cartão da fila |
+| Alunos marcados no cartão (parcial) | Alguns alunos do responsável já foram retirados | Entregue só os alunos **não marcados** |
+| **"Atrasado N min"** | O responsável chegou depois do horário de saída da turma, além da tolerância | Apenas informativo; fica registrado no histórico |
+| **"Nenhum aluno vinculado"** | O responsável não tem alunos ligados ao cadastro | Verifique o cadastro com a secretaria |
+
+### 3.5 Som e tela cheia
+
+- Clique em **Ativar som** uma vez: a cada chegada toca um aviso. Depois disso, o som fica lembrado naquele navegador.
+- **Tela cheia:** tecla **F11** (no computador configurado como painel, ele já abre em tela cheia; para sair, **Alt+F4**).
+
+---
+
+## 4. Cadastros
+
+> Permissão necessária: **cadastros** (perfis Secretaria e Administrador).
+
+### 4.1 Turmas e horários de saída
+
+**Turmas → Nova turma:** nome (ex.: "3º ano B") e período (**Manhã**, **Tarde** ou **Integral**).
+
+**Horários de saída:** no topo da tela de Turmas, defina o horário de saída de cada período e a **tolerância** em minutos. Uma turma com horário diferente pode ter um **horário de saída próprio** no seu cadastro. Esses horários são usados para indicar responsáveis **atrasados**.
+
+### 4.2 Alunos
+
+**Alunos → Novo aluno:** nome, turma, foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
+
+### 4.3 Responsáveis
+
+**Responsáveis → Novo responsável:**
+
+- **Nome**, **parentesco** e documento (se desejar).
+- **Foto do rosto** (obrigatória): é ela que vai para o leitor facial — veja a seção [4.5](#45-fotos-como-tirar-uma-boa-foto).
+- **Alunos que pode retirar.**
+- **Leitores:** todos ou só os selecionados (útil quando há mais de uma entrada).
+- **Termo de consentimento** (seção [4.7](#47-termo-de-consentimento-lgpd)).
+
+Depois de salvar, o cadastro é **enviado automaticamente** ao leitor. A coluna **Leitor** mostra a situação: *No leitor*, *Pendente* ou *Erro* (passe o mouse para ver o motivo).
+
+**Testar:** o botão de teste coloca o responsável na fila sem passar pelo leitor — útil para conferir o painel.
+
+### 4.4 Funcionários
+
+Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos.
+
+### 4.5 Fotos: como tirar uma boa foto
+
+A qualidade da foto define se o leitor vai reconhecer a pessoa.
+
+- Rosto **de frente**, olhando para a câmera, **fundo neutro** e bem iluminado.
+- **Sem** óculos escuros, boné, máscara ou cabelo cobrindo o rosto.
+- **Apenas uma pessoa** na foto; rosto ocupando boa parte da imagem (padrão 3x4).
+- Pode **enviar um arquivo** ou usar **Usar câmera → Capturar** (webcam).
+
+O sistema reduz a foto automaticamente (limite de 100 KB). Se o leitor recusar a foto, o motivo aparece na coluna **Leitor** (ex.: "nenhum rosto detectado", "rosto muito perto/longe", "foto escura demais", "rosto já cadastrado para outra pessoa"): tire outra foto seguindo as dicas.
+
+### 4.6 Inativar, reativar e excluir
+
+- **Inativar:** a pessoa continua cadastrada, mas o leitor **nega o acesso** e ela não entra mais na fila. Use quando um responsável deixa de ser autorizado.
+- **Reativar:** volta a valer normalmente.
+- **Excluir:** remove o cadastro e a pessoa do leitor. O histórico já registrado é mantido.
+
+### 4.7 Termo de consentimento (LGPD)
+
+Fotos de rosto são dados pessoais sensíveis. Ao receber o termo assinado, marque **Termo de consentimento assinado** no cadastro (a data fica registrada). Cadastros sem termo mostram o selo **"Sem termo"**.
+
+---
+
+## 5. Leitores faciais (Dispositivos)
+
+> Permissão necessária: **dispositivos** (cadastrar) e **leitor** (operar). Perfil Administrador.
+
+### 5.1 Licenças
+
+Cada leitor precisa de **uma licença**, liberada por um **token** fornecido pelo fornecedor do sistema.
+
+1. **Dispositivos → Inserir token.**
+2. A janela mostra o **código desta instalação**: copie e envie ao fornecedor ao pedir os tokens.
+3. Cole o token recebido e clique em **Inserir**.
+
+Cada token vale para **um leitor** e só pode ser usado uma vez. Quando a licença de um leitor vence, ele deixa de colocar responsáveis na fila: insira o token novo e clique em **Renovar** no dispositivo.
+
+### 5.2 Cadastrar um leitor
+
+1. **Dispositivos → Novo dispositivo.**
+2. Informe **nome** (ex.: "Portão principal"), **modelo**, **endereço IP**, **usuário** e **senha** do leitor, e o local.
+3. Clique em **Testar conexão**. Se der certo, **Salvar**.
+
+Em alguns minutos, todos os cadastros são enviados ao leitor.
+
+### 5.3 Situação do leitor
+
+| Situação | Significado |
+|---|---|
+| **Conectado** | Funcionando normalmente |
+| **Desconectado** | O sistema não está falando com o leitor (rede, energia ou IP) |
+| **Pausado** | Desativado por um administrador |
+| **Licença inativa** | Licença vencida, revogada ou emitida para outra máquina/leitor |
+| **Reiniciando… / Reset de fábrica…** | Ação em andamento; volta sozinho |
+
+A barra no topo mostra quantos leitores estão conectados.
+
+### 5.4 Ações do leitor
+
+No botão **Ações** de cada leitor:
+
+| Ação | Para quê |
+|---|---|
+| **Saúde do leitor** | Diagnóstico: relógio, pessoas e faces no aparelho × no sistema, envios com erro, alertas e recomendações |
+| **Câmera ao vivo** | Ver a imagem da câmera do leitor (atualiza a cada 2 s; nada é gravado) |
+| **Atualizar hora** | Acertar o relógio do leitor com o do sistema |
+| **Buscar acessos** | Trazer reconhecimentos que ficaram só no leitor (ex.: após falta de rede) |
+| **Reenviar todos os cadastros** | Enviar de novo todas as pessoas ao leitor (ex.: quando a Saúde aponta faces faltando) |
+| **Reiniciar dispositivo** | Reiniciar o aparelho; fica fora por cerca de 1 a 2 minutos |
+| **Reset de fábrica** | Restrito ao fornecedor. Volta o leitor às configurações de fábrica |
+
+**Editar** altera os dados do leitor; **Pausar** suspende o uso sem excluir.
+
+### 5.5 Envio dos cadastros ao leitor
+
+O envio é **automático**: ao criar, alterar, inativar ou excluir uma pessoa. Se o leitor estiver fora do ar, o envio fica **pendente** e é feito quando ele voltar (o sistema tenta a cada minuto). Reconhecimentos feitos com o sistema desligado também são recuperados quando ele volta.
+
+---
+
+## 6. Histórico e relatórios
+
+> Permissão necessária: **historico** (perfis Secretaria e Administrador).
+
+### 6.1 Consultar retiradas e acessos
+
+**Histórico** mostra:
+
+- **Retiradas:** quem chegou, quando, quais alunos, se foi entregue, por quem, tempo de espera, atraso e observações.
+- **Acessos:** todos os reconhecimentos dos leitores (responsáveis e funcionários), inclusive acessos negados.
+- **Resumo:** retiradas do período, entregues, aguardando, espera média e atrasos.
+
+### 6.2 Busca e filtros
+
+- **Período** (datas e horários), **turma**, **situação**, **leitor**, **tipo de pessoa**, **quem entregou**, tempo de espera e **só responsáveis atrasados**.
+- A **busca** aceita várias palavras, ignora acentos e maiúsculas e procura em responsável, aluno, turma, documento, observação, leitor e quem entregou. Use **aspas** para buscar uma frase exata.
+
+### 6.3 Atrasos dos responsáveis
+
+A seção **Atrasos** mostra quantas retiradas foram com atraso, a média, e listas **por responsável** (quantas vezes, maior atraso, último) e **por aluno**. O atraso é calculado na chegada, comparando com o horário de saída da turma (seção [4.1](#41-turmas-e-horários-de-saída)).
+
+### 6.4 Exportar para Excel e PDF
+
+Os botões **Excel** e **PDF** exportam exatamente o que está filtrado na tela (retiradas, acessos ou atrasos). O PDF abre a janela de impressão: escolha **Salvar como PDF** ou imprima.
+
+---
+
+## 7. Administração
+
+### 7.1 Usuários e perfis
+
+> Permissão necessária: **usuarios**.
+
+- **Novo usuário:** nome, login, e-mail (opcional, usado no "Esqueceu a senha?"), perfil e senha inicial — a pessoa troca no primeiro acesso.
+- **Desativar** um usuário encerra na hora as sessões abertas dele.
+- **Perfis:** crie perfis com as permissões desejadas. O sistema impede remover o último administrador.
+
+**Permissões disponíveis:** ver a fila; confirmar entregas; cadastros; histórico; operar leitores; cadastrar dispositivos e licenças; backup; diagnóstico; identidade visual; usuários.
+
+### 7.2 Identidade visual
+
+> Permissão necessária: **identidade**.
+
+- **Nome da escola**, **logo** (PNG/SVG com fundo transparente, horizontal, até 100 KB) e **cores** (o contraste do texto é ajustado automaticamente).
+- **Tela de entrada:** logo própria, título, mensagem, cor e imagem de fundo.
+
+As mudanças aparecem na hora em todos os painéis abertos.
+
+### 7.3 Backup
+
+> Permissão necessária: **backup**.
+
+- Ative o **backup automático** (diário, semanal ou a cada X horas), escolha a **pasta** e quantas cópias manter.
+- **Executar agora** faz uma cópia na hora. **Baixar** salva uma cópia no seu computador.
+- O arquivo contém banco, fotos e configurações, **criptografado**: só abre com a **senha de backup** definida na instalação.
+- Guarde cópias **fora do computador da escola** (pendrive, HD externo) com regularidade.
+
+> A restauração de um backup é feita pelo fornecedor/suporte.
+
+### 7.4 Retenção de dados
+
+Em **Backup → Retenção**: por quanto tempo o histórico e as fotos de eventos são guardados. Dados mais antigos são eliminados automaticamente (exigência de privacidade). A política aparece nos relatórios.
+
+### 7.5 Diagnóstico
+
+> Permissão necessária: **diagnostico**.
+
+- **Verificar sistema:** confere banco de dados, leitores, licenças, backup, senhas, LGPD e o serviço, sem alterar nada. Itens em **Atenção** ou **Problema** trazem a orientação.
+- **Executar testes:** roda os testes automáticos num ambiente separado, sem mexer nos dados reais.
+- **Mapa de funcionalidades:** tudo o que o sistema faz e onde fica.
+
+### 7.6 Atualização do sistema
+
+Quando o fornecedor enviar um **pacote de atualização**, em instalações que oferecem essa opção:
+
+1. Faça um backup (**Executar agora**).
+2. **Diagnóstico → Versão e atualização → Atualizar sistema** → escolha o arquivo recebido.
+3. Aguarde cerca de 1 minuto (o painel volta sozinho) até aparecer **Aplicada**.
+
+O sistema só aceita pacotes autênticos do fornecedor, mantém todos os dados e, se a versão nova não iniciar, **volta sozinho** à anterior (aparece **Revertida**). Prefira atualizar fora do horário de saída.
+
+---
+
+## 8. Boas práticas de segurança e privacidade
+
+- **Um usuário por pessoa**, com o perfil mínimo necessário. Nunca compartilhe senhas.
+- **Desative** o usuário de quem saiu da equipe no mesmo dia.
+- **Inative** responsáveis que perderam a autorização — o leitor passa a negar o acesso.
+- Mantenha o **termo de consentimento** de todos os cadastros com foto.
+- Confira o **backup** semanalmente e guarde cópias fora da escola.
+- Não deixe a administração aberta em computadores de uso geral; use **Sair**.
+- O computador do sistema deve ficar ligado durante o horário escolar e na **rede cabeada**.
+
+---
+
+## 9. Problemas comuns
+
+| Sintoma | O que verificar |
+|---|---|
+| Responsável passou no leitor e **não apareceu na fila** | Leitor **Conectado**? Cadastro **No leitor** (não *Pendente*/*Erro*)? Responsável **ativo** e com **alunos vinculados**? Licença do leitor válida? |
+| Leitor **Desconectado** | Energia e cabo de rede do leitor; IP correto em **Editar**; use **Testar conexão** |
+| Cadastro com **Erro** na coluna Leitor | Passe o mouse para ver o motivo; normalmente é a foto — tire outra (seção [4.5](#45-fotos-como-tirar-uma-boa-foto)) |
+| Leitor reconhece mal | Foto de baixa qualidade; iluminação forte atrás da pessoa; use **Saúde do leitor** e **Câmera ao vivo** |
+| Horário errado nos registros | **Ações → Atualizar hora** no leitor; confira o relógio do computador |
+| Painel **sem som** | Clique em **Ativar som**; confira o volume e a saída de áudio (TV/HDMI) |
+| Painel pede login toda hora | Use um usuário de perfil Portaria no painel e não limpe os dados do navegador |
+| "Nenhuma licença disponível" | Insira um token novo em **Dispositivos → Inserir token** |
+| Leitor com **Licença inativa** | Licença vencida ou de outro leitor/máquina: peça um token novo ao fornecedor e clique em **Renovar** |
+| Esqueci a senha do administrador | Outro administrador pode definir uma nova; sem nenhum, contate o suporte |
+
+Se o problema continuar, rode **Diagnóstico → Verificar sistema** e envie ao suporte uma foto da tela.
+
+---
+
+## 10. Glossário
+
+| Termo | Significado |
+|---|---|
+| **Fila de retirada** | Lista de responsáveis reconhecidos aguardando a entrega dos alunos |
+| **Painel** | Tela da fila, geralmente numa TV na portaria |
+| **Leitor / dispositivo** | Aparelho de reconhecimento facial instalado na entrada |
+| **Responsável** | Pessoa autorizada a retirar um ou mais alunos |
+| **Funcionário** | Pessoa com acesso pelo leitor que não entra na fila |
+| **Token** | Código de licença que libera um leitor |
+| **Código da instalação** | Identificação do computador da escola, usada pelo fornecedor para emitir tokens |
+| **Sincronização** | Envio automático dos cadastros e fotos aos leitores |
+| **Tolerância** | Minutos após o horário de saída antes de considerar o responsável atrasado |
+| **Retenção** | Prazo de guarda do histórico e das fotos de eventos |
+| **Backup** | Cópia de segurança criptografada de todos os dados |
