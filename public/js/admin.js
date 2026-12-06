@@ -831,7 +831,7 @@
   async function render() {
     document.querySelectorAll('#abas button').forEach((b) => { b.hidden = !pode(b.dataset.perm); b.classList.toggle('ativo', b.dataset.aba === aba); });
     if (!aba) { $('#conteudo').innerHTML = `<div class="cartao"><h3 class="t-card-title" style="margin:0 0 8px">Sem acesso à administração</h3>
-      <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="/painel.html">painel de retirada</a>.' : ''}</p></div>`; return; }
+      <p class="muted" style="margin:0">Seu perfil (${esc(eu?.perfil)}) não tem permissões nesta área.${pode('painel.ver') ? ' Use o <a href="#" data-acao="abrir-painel">painel de retirada</a>.' : ''}</p></div>`; return; }
     const trocouAba = abaRenderizada !== aba;
     moverIndicador(abaRenderizada === null);
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
@@ -1336,6 +1336,7 @@
     try {
       switch (b.dataset.acao) {
         case 'sair': return sair();
+        case 'abrir-painel': e.preventDefault(); return abrirPainel();
         case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, status: '', resultado: '', tipo: '' }); return render();
         case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
           toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
@@ -1411,6 +1412,23 @@
     finally { b.disabled = false; }
   });
 
+  // Painel de retirada dentro da administração: abre em tela cheia por cima do admin (mesma sessão)
+  // e o botão "Administração" do painel fecha a camada e volta para cá.
+  function abrirPainel() {
+    const tela = $('#painel-tela');
+    if (!tela.hidden) return;
+    tela.innerHTML = '<iframe src="/painel.html?embutido=1" title="Painel de retirada" allow="autoplay; fullscreen"></iframe>';
+    tela.hidden = false; document.body.classList.add('com-painel');
+    if (tela.requestFullscreen) tela.requestFullscreen().catch(() => {});
+    tela.querySelector('iframe').addEventListener('load', (ev) => { try { ev.target.contentWindow.focus(); } catch {} }, { once: true });
+  }
+  function fecharPainel() {
+    const tela = $('#painel-tela');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    tela.innerHTML = ''; tela.hidden = true; document.body.classList.remove('com-painel');
+  }
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'sipre:fechar-painel') fecharPainel(); });
+
   async function iniciar() {
     eu = await api('GET', '/api/eu');
     if (eu.trocarSenha) { $('#login').hidden = true; await exigirTrocaSenha(eu); eu = await api('GET', '/api/eu'); }
@@ -1421,6 +1439,10 @@
     const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];
     const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
     if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
+    $('#btn-painel').hidden = !pode('painel.ver');
+    $('#btn-painel').innerHTML = `${icone('monitor')} Painel de retirada`;
+    // /admin?painel=1 (atalho e inicialização automática): já abre o painel; o parâmetro sai da URL
+    if (new URLSearchParams(location.search).has('painel')) { history.replaceState(null, '', location.pathname); if (pode('painel.ver')) abrirPainel(); }
     await carregar(); render(); status();
     timers.push(setInterval(status, 5000));
     timers.push(setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open && !document.activeElement?.matches('[data-busca]')) { await carregar().catch(() => {}); render(); } }, 10000));

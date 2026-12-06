@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-# Abre a Administração do SIPRE no navegador padrão (janela normal, separada do painel).
-exec xdg-open "${SIPRE_URL:-http://localhost:3000/admin}"
+# Compatibilidade com o atalho antigo "SIPRE - Administração": abre a mesma janela do SIPRE, na administração.
+export SIPRE_URL="${SIPRE_URL:-http://localhost:3000/admin}"
+exec "$(dirname "$(readlink -f "$0")")/abrir-painel.sh"

@@ -29,15 +29,21 @@ test('[F55] instalador Linux: serviço systemd, atalhos, painel automático e pe
   // Atualização mantém dados: só as pastas de programa são apagadas
   assert.match(inst, /for d in src public tools docs linux node \.nova \.anterior; do rm -rf/);
   assert.ok(!/rm -rf[^\n]*\/data/.test(inst), 'nunca apaga data/');
-  // Tela: dois atalhos, autostart do painel e login automático opcional
-  assert.match(inst, /SIPRE - Administração/); assert.match(inst, /SIPRE - Painel de Retirada/);
+  // Tela: um atalho só ("SIPRE": admin com o painel dentro), autostart e login automático opcional
+  assert.ok(inst.includes('atalho x "SIPRE" "$TELA/abrir-painel.sh"')); assert.ok(!inst.includes('atalho x "SIPRE - Administração"'), 'sem o 2º atalho');
+  assert.ok(inst.includes('rm -f "$MESA/sipre-admin.desktop"'), 'remove o atalho antigo');
   assert.match(inst, /\.config\/autostart/); assert.match(inst, /AutomaticLoginEnable=true/);
   assert.match(inst, /systemctl mask sleep\.target/);
   // Todas as perguntas antes de alterar a máquina
   assert.ok(inst.indexOf('perguntar "Ativar login') < inst.indexOf('useradd'), 'perguntas antes das alterações');
 
   const painel = ler('instalador/linux/abrir-painel.sh');
-  assert.match(painel, /--kiosk/); assert.match(painel, /--new-instance --profile/, 'perfil separado do navegador do admin');
+  assert.ok(painel.includes('admin?painel=1'), 'abre a administração já no painel');
+  assert.ok(!/--kiosk/.test(painel), 'janela normal (o admin precisa imprimir/baixar); o painel entra em tela cheia sozinho');
+  assert.match(painel, /allow-trusted-requests-only", false/, 'tela cheia sem clique');
+  assert.match(painel, /--new-instance --profile/, 'perfil próprio do SIPRE');
+  assert.ok(painel.includes('rm -f "$MESA/sipre-admin.desktop"'), 'migra instalações com dois atalhos');
+  assert.match(ler('instalador/linux/abrir-admin.sh'), /abrir-painel\.sh/, 'atalho antigo abre a mesma janela');
   assert.match(painel, /snap\/firefox\/common/, 'perfil acessível ao Firefox Snap');
   assert.match(painel, /media\.autoplay\.default", 0/, 'som liberado');
   assert.match(painel, /resume_from_crash", false/, 'sem "restaurar sessão" após queda de energia');

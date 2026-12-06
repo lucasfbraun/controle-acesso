@@ -1134,9 +1134,9 @@ test('[F51] segurança: CSP, sem script inline, URL malformada, push, login e le
   const r = await fetch(B + '/admin');
   const csp = r.headers.get('content-security-policy') || '';
   assert.match(csp, /script-src 'self'/); assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
-  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /frame-ancestors 'self'/); // só o próprio sistema (painel dentro do admin)
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN');
   for (const pag of ['/admin', '/painel.html', '/licenciador', '/redefinir-senha']) {
     const html = await (await fetch(B + pag)).text();
     assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, `${pag}: sem <script> inline`);

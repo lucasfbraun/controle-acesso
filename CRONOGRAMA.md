@@ -263,6 +263,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Item: foto, nome e parentesco do responsável; foto e turma de cada criança; horário de chegada e tempo de espera
 - [x] **Check manual "Entregue"** na TV + **observação opcional**; lista "Entregues hoje" com desfazer
 - [x] Fila persistente (sobrevive a reinício do servidor e da TV) e zerada a cada dia
+- [x] **Painel dentro da administração** (sipre): botão *Painel de retirada* abre a fila em tela cheia por cima do admin; *Administração* no painel volta. No Ubuntu, um atalho só (**SIPRE**) e uma janela só, que liga já no painel
 - [x] Histórico de retiradas e de acessos com período (de/até, Hoje, 7 dias, Este mês), busca, situação, resultado, **leitor** e **tipo de pessoa**
 - [x] Resumo do período: total, entregues, aguardando, espera média
 - [x] Exportação Excel (.xlsx nativo, validado no Microsoft Excel) e PDF (relatório A4 com logo), respeitando os filtros
@@ -332,6 +333,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 06/12/2026 (39) | Painel de retirada dentro do admin (camada em tela cheia com iframe; frame-ancestors/X-Frame-Options passam a 'self'/SAMEORIGIN). Ubuntu: atalho único SIPRE, Firefox em janela normal com tela cheia automática (sem quiosque, para o admin imprimir/baixar); abrir-painel.sh migra quem tinha dois atalhos. README: link do guia consertado. |
 | 06/12/2026 (38) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário; mesmo arquivo da main; vai nos pacotes. |
 | 05/12/2026 (37) | Branch sipre: docs/GUIA-INSTALACAO.md — passo a passo de instalação no Linux e no Windows, primeiro acesso, licenciamento (emissão, renovação, troca de leitor/computador, revogação, cuidados) e atualizações; fora dos pacotes. |
 | 05/12/2026 (36) | Instruções para agentes: seção "Branches e produto SIPRE" no CLAUDE.md (também na main), para qualquer sessão nova saber trabalhar nas duas linhas. |

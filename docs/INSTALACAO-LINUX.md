@@ -49,8 +49,8 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 | Programa | `/opt/sipre` (do root, legível **só pelo serviço**: o usuário da tela não abre a pasta) com Node.js 22 próprio em `/opt/sipre/node`. Atalhos e scripts da tela em `/usr/local/lib/sipre` |
 | Dados | `/opt/sipre/data` e `/opt/sipre/config.json`, acessíveis **só** pelo usuário de sistema `sipre` |
 | Serviço | `sipre.service` (systemd): sobe ao ligar, mesmo antes de alguém logar; reinicia em 3 s se cair; sem privilégios, sem acesso às pastas pessoais |
-| Atalhos | **SIPRE - Administração** e **SIPRE - Painel de Retirada** na Área de Trabalho e no menu de aplicativos (dá para fixar na barra lateral) |
-| Painel automático | Ao entrar no usuário da tela, o painel abre em **tela cheia** (Firefox em modo quiosque, perfil separado, com som liberado e sem "restaurar sessão"). Espera o servidor subir |
+| Atalho | Um só, **SIPRE**, na Área de Trabalho e no menu de aplicativos (dá para fixar na barra lateral): abre a administração já com o painel de retirada em tela cheia |
+| Painel automático | Ao entrar no usuário da tela, o SIPRE abre no Firefox (perfil próprio, com som liberado e sem "restaurar sessão") com o **painel em tela cheia**. No painel, **Administração** volta para o admin; no admin, **Painel de retirada** reabre o painel. Espera o servidor subir |
 | Tela | Sem bloqueio de tela, sem desligar o monitor, sem suspender, sem balões de notificação por cima do painel |
 | Máquina | Suspensão/hibernação desativadas; relógio sincronizado (NTP); portas 3000/3443 liberadas se o `ufw` estiver ativo |
 | Backup | Pasta `/srv/sipre-backup` (o serviço grava; o usuário da tela, pelo grupo `sipre-backup`, só lê para copiar ao pendrive — os arquivos são criptografados) |
@@ -67,7 +67,8 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 ## 6. Conferência final (depois de `sudo reboot`)
 
 - [ ] A máquina entra sozinha no usuário da tela e o **painel abre em tela cheia**, já logado
-- [ ] Os dois atalhos estão na Área de Trabalho e abrem com dois cliques
+- [ ] O atalho **SIPRE** está na Área de Trabalho e abre com dois cliques
+- [ ] No painel, **Administração** abre o admin; no admin, **Painel de retirada** volta para o painel em tela cheia
 - [ ] `systemctl status sipre` mostra **active (running)**
 - [ ] Admin → Diagnóstico → "Início automático": **Serviço systemd "sipre": ativo**
 - [ ] Admin → Dispositivos mostra o leitor **Conectado** e, ao passar o rosto, o responsável entra na fila com som
@@ -79,8 +80,9 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 
 | Situação | O que fazer |
 |---|---|
-| Sair do painel em tela cheia | **Alt+F4** (para voltar: atalho *SIPRE - Painel de Retirada*) |
-| Abrir a administração com o painel aberto | Tecla **Super** (Windows) → *SIPRE - Administração*, ou Alt+F4 no painel |
+| Ir do painel para a administração | Botão **Administração** no topo do painel |
+| Voltar para o painel | Botão **Painel de retirada** no topo da administração (abre em tela cheia) |
+| Fechar o SIPRE | **Alt+F4** (para abrir de novo: atalho *SIPRE*) |
 | Ver se o serviço está rodando | `systemctl status sipre` |
 | Ver os logs | `journalctl -u sipre -f` (últimas linhas: `journalctl -u sipre -n 100`) |
 | Reiniciar o serviço | `sudo systemctl restart sipre` |

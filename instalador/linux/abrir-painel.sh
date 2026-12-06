@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Abre o Painel de Retirada em tela cheia (modo quiosque), num perfil de navegador só dele.
-# Usado pelo atalho da Área de Trabalho e pela inicialização automática da sessão.
-# Para sair do painel: Alt+F4.
-URL="${SIPRE_URL:-http://localhost:3000/painel.html}"
+# Abre o SIPRE numa janela só (perfil de navegador próprio): a administração com o Painel de Retirada já
+# aberto em tela cheia. No painel, "Administração" volta para o admin; no admin, "Painel de retirada" reabre.
+# Usado pelo atalho da Área de Trabalho e pela inicialização automática da sessão. Para fechar: Alt+F4.
+URL="${SIPRE_URL:-http://localhost:3000/admin?painel=1}"
 PORTA="${SIPRE_PORTA:-3000}"
 
 # Uma abertura por vez: a inicialização automática espera o servidor e o Firefox (snap) demora no 1º início;
@@ -25,9 +25,14 @@ if command -v gsettings >/dev/null; then
   gsettings set org.gnome.desktop.notifications show-banners false 2>/dev/null
   gsettings set com.ubuntu.update-notifier regular-auto-launch-interval 0 2>/dev/null
 fi
-# Atalhos da Área de Trabalho confiáveis (o Ubuntu exige isso para abrir com dois cliques)
 MESA="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
-for f in "$MESA"/sipre-admin.desktop "$MESA"/sipre-painel.desktop; do
+# Versões antigas tinham dois atalhos (Administração e Painel): agora é um só, "SIPRE"
+rm -f "$MESA/sipre-admin.desktop" "$HOME/.local/share/applications/sipre-admin.desktop"
+for f in "$MESA/sipre-painel.desktop" "$HOME/.local/share/applications/sipre-painel.desktop" "$HOME/.config/autostart/sipre-painel.desktop"; do
+  [ -f "$f" ] && grep -q '^Name=SIPRE - Painel' "$f" && sed -i 's/^Name=.*/Name=SIPRE/; s/^Comment=.*/Comment=Painel de retirada e administração/' "$f"
+done
+# Atalho da Área de Trabalho confiável (o Ubuntu exige isso para abrir com dois cliques)
+for f in "$MESA"/sipre-painel.desktop; do
   [ -f "$f" ] && gio set "$f" metadata::trusted true 2>/dev/null
 done
 
@@ -66,11 +71,16 @@ user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
 user_pref("browser.translations.automaticallyPopup", false);
 user_pref("browser.translations.enable", false);
 user_pref("full-screen-api.warning.timeout", 0);
+user_pref("full-screen-api.allow-trusted-requests-only", false);
+user_pref("full-screen-api.transition-duration.enter", "0 0");
+user_pref("full-screen-api.transition-duration.leave", "0 0");
 user_pref("browser.tabs.warnOnClose", false);
 user_pref("signon.rememberSignons", false);
 user_pref("extensions.pocket.enabled", false);
 EOF
-  exec "$FIREFOX" --new-instance --profile "$PERFIL" --kiosk "$URL"
+  # Janela normal (não quiosque): a administração precisa de janela normal (impressão de relatórios, downloads, envio de arquivos);
+  # o painel entra em tela cheia sozinho (preferência allow-trusted-requests-only acima).
+  exec "$FIREFOX" --new-instance --profile "$PERFIL" "$URL"
 fi
 
 for b in chromium chromium-browser google-chrome google-chrome-stable; do
@@ -80,7 +90,7 @@ for b in chromium chromium-browser google-chrome google-chrome-stable; do
     pgrep -u "$(id -u)" -f -- "$PERFIL" >/dev/null && exit 0
     mkdir -p "$PERFIL"
     rm -f "$PERFIL/SingletonLock" "$PERFIL/SingletonSocket" "$PERFIL/SingletonCookie"
-    exec "$b" --user-data-dir="$PERFIL" --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble \
+    exec "$b" --user-data-dir="$PERFIL" --start-maximized --no-first-run --noerrdialogs --disable-session-crashed-bubble \
       --disable-translate --autoplay-policy=no-user-gesture-required --password-store=basic "$URL"
   fi
 done

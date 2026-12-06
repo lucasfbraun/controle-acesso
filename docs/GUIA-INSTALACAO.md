@@ -54,9 +54,9 @@ sudo bash SIPRE-1.0.0/instalar.sh
 Tudo deve terminar com `[ok]` e **"SIPRE instalado"**.
 
 **2.3 Reinicie** — menu do canto superior direito → energia → **Reiniciar** (ou `sudo systemctl reboot -i`).
-Ao voltar, o Ubuntu entra sozinho e o **painel abre em tela cheia** no Firefox. Na Área de Trabalho ficam os atalhos **SIPRE - Administração** e **SIPRE - Painel de Retirada**.
+Ao voltar, o Ubuntu entra sozinho e o **painel abre em tela cheia** no Firefox. Na Área de Trabalho fica o atalho **SIPRE**: uma janela só, com a administração e o painel de retirada dentro dela.
 
-> Sair do painel: **Alt+F4**. Voltar: atalho *SIPRE - Painel de Retirada* (clique **uma vez** e aguarde; o Firefox demora uns segundos na primeira abertura).
+> Do painel para a administração: botão **Administração**; de volta: botão **Painel de retirada** (tela cheia). Fechar: **Alt+F4**; reabrir: atalho *SIPRE* (clique **uma vez** e aguarde; o Firefox demora uns segundos na primeira abertura).
 
 ---
 

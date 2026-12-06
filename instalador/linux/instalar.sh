@@ -264,23 +264,22 @@ Categories=Education;
 StartupNotify=true
 EOF
   }
-  atalho x "SIPRE - Administração" "$TELA/abrir-admin.sh" "Cadastros, dispositivos, histórico e configurações" > /tmp/sipre-admin.desktop
-  atalho x "SIPRE - Painel de Retirada" "$TELA/abrir-painel.sh" "Fila de retirada em tela cheia" > /tmp/sipre-painel.desktop
-  for f in sipre-admin sipre-painel; do
-    install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 755 "/tmp/$f.desktop" "$MESA/$f.desktop"
-    install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 644 "/tmp/$f.desktop" "$APPS/$f.desktop"
-  done
+  # Um atalho só: a administração com o painel de retirada dentro (abre já no painel, em tela cheia)
+  atalho x "SIPRE" "$TELA/abrir-painel.sh" "Painel de retirada e administração" > /tmp/sipre-painel.desktop
+  rm -f "$MESA/sipre-admin.desktop" "$APPS/sipre-admin.desktop"   # atalho antigo
+  install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 755 /tmp/sipre-painel.desktop "$MESA/sipre-painel.desktop"
+  install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 644 /tmp/sipre-painel.desktop "$APPS/sipre-painel.desktop"
   { cat /tmp/sipre-painel.desktop; echo "X-GNOME-Autostart-enabled=true"; echo "X-GNOME-Autostart-Delay=5"; } > /tmp/sipre-painel-auto.desktop
   install -o "$USUARIO_TELA" -g "$USUARIO_TELA" -m 644 /tmp/sipre-painel-auto.desktop "$AUTO/sipre-painel.desktop"
-  rm -f /tmp/sipre-admin.desktop /tmp/sipre-painel.desktop /tmp/sipre-painel-auto.desktop
+  rm -f /tmp/sipre-painel.desktop /tmp/sipre-painel-auto.desktop
   # Marca os atalhos da Área de Trabalho como confiáveis (se o usuário estiver com a sessão aberta agora;
   # senão o abrir-painel.sh faz isso no próximo login).
   if [ -S "/run/user/$UID_TELA/bus" ]; then
-    for f in sipre-admin sipre-painel; do
+    for f in sipre-painel; do
       como env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_TELA/bus" gio set "$MESA/$f.desktop" metadata::trusted true 2>/dev/null || true
     done
   fi
-  ok "Atalhos criados em $MESA e no menu de aplicativos; o painel abre sozinho ao entrar no usuário \"$USUARIO_TELA\"."
+  ok "Atalho \"SIPRE\" criado em $MESA e no menu de aplicativos; o painel abre sozinho ao entrar no usuário \"$USUARIO_TELA\"."
 
   if sim "$AUTOLOGIN"; then
     GDM=/etc/gdm3/custom.conf

@@ -4,6 +4,9 @@
   const elementos = new Map(); // id -> elemento do item
   let audio = null, primeiraCarga = true;
   let eu = null, fonte = null;
+  // Aberto dentro da administração (iframe): "Administração" fecha a camada; fora dela, abre /admin
+  const embutido = window.parent !== window;
+  const temAdmin = () => !!eu && eu.permissoes.some((p) => !p.startsWith('painel.') && p !== 'licencas.tokens');
   const podeEntregar = () => !!eu && eu.permissoes.includes('painel.entregar');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,9 +225,14 @@
   }
 
   function mostrarUsuario() {
-    document.getElementById('usuario').innerHTML = `${icone('usuario')}<span>${esc(eu.nome)}</span>
-      <button class="btn btn-terciario" id="btn-sair" title="Sair">${icone('sair')} Sair</button>`;
-    document.getElementById('btn-sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); };
+    const voltar = embutido || temAdmin()
+      ? `<button class="btn btn-secundario" id="btn-voltar-admin" title="Voltar à administração">${icone('voltar')} Administração</button>` : '';
+    document.getElementById('usuario').innerHTML = `${icone('usuario')}<span>${esc(eu.nome)}</span>${voltar}
+      ${embutido ? '' : `<button class="btn btn-terciario" id="btn-sair" title="Sair">${icone('sair')} Sair</button>`}`;
+    const bv = document.getElementById('btn-voltar-admin');
+    if (bv) bv.onclick = () => (embutido ? window.parent.postMessage('sipre:fechar-painel', location.origin) : location.assign('/admin'));
+    const bs = document.getElementById('btn-sair');
+    if (bs) bs.onclick = async () => { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); mostrarLogin(); };
     document.body.classList.toggle('so-leitura', !podeEntregar());
   }
 

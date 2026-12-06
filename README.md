@@ -14,8 +14,7 @@ Andamento do projeto: veja [CRONOGRAMA.md](CRONOGRAMA.md). Notas técnicas da AP
 
 **Instalação na escola:** gere o instalador com `npm run instalador:gerar` e leve o único arquivo `dist\RetiradaEscolar-Instalador-<versão>.exe` para a máquina nova (inclui o Node.js; funciona sem internet). Para o .exe já levar o licenciador e as chaves de backup, rode antes `npm run instalador:configurar -- <login> <senha> <chave> <senhaBackup>` (dados só no seu `config.json`; guarde esse .exe como uma senha). O instalador é regenerado a cada alteração do sistema. Alternativa: dê dois cliques em `instalar.bat` (instalação em um passo) ou siga o [guia de instalação](docs/INSTALACAO.md). `iniciar-servidor.bat` / `parar-servidor.bat` controlam o servidor; os atalhos de inicialização e da área de trabalho são criados pelo instalador.
 
-**Instalação no Ubuntu (Linux):** `npm run instalador:linux` gera `dist/SIPRE-Linux-<versão>.tar.gz` (offline, com Node.js). Na máquina: `tar -xzf SIPRE-Linux-<versão>.tar.gz && sudo bash SIPRE-<versão>/instalar.sh` — serviço systemd que sobe ao ligar, atalhos de Administração e Painel na Área de Trabalho e painel abrindo sozinho em tela cheia. Guia: [docs/INSTALACAO-LINUX.md](docs/INSTALACAO-LINUX.md). Passo a passo resumido (Linux e Windows) com licenciamento: [docs/MANUAL.md        manual do usuário (genérico, sem marca), com sumário
-docs/GUIA-INSTALACAO.md](docs/GUIA-INSTALACAO.md).
+**Instalação no Ubuntu (Linux):** `npm run instalador:linux` gera `dist/SIPRE-Linux-<versão>.tar.gz` (offline, com Node.js). Na máquina: `tar -xzf SIPRE-Linux-<versão>.tar.gz && sudo bash SIPRE-<versão>/instalar.sh` — serviço systemd que sobe ao ligar, um atalho **SIPRE** na Área de Trabalho (administração com o painel de retirada dentro) e o painel abrindo sozinho em tela cheia. Guia: [docs/INSTALACAO-LINUX.md](docs/INSTALACAO-LINUX.md). Passo a passo resumido (Linux e Windows) com licenciamento: [docs/GUIA-INSTALACAO.md](docs/GUIA-INSTALACAO.md).
 
 **Blindagem, licenças e atualizações (fornecedor):** a escola recebe só a **chave pública** Ed25519 — confere tokens e atualizações, não gera. Tokens: `npm run licenca:token -- --vencimento AAAA-MM-DD --instalacao <código> [--serie <S/N>]` (presos à máquina e ao leitor). Melhorias: `npm run atualizacao:gerar` → `.sipre` assinado, enviado em Admin → Diagnóstico → Atualizar sistema (volta sozinho se falhar) — passo a passo em [docs/BLINDAGEM.md §3](docs/BLINDAGEM.md#3-atualizações-mandar-melhorias). Máquina, BIOS, GRUB, Tailscale e contrato: [docs/BLINDAGEM.md](docs/BLINDAGEM.md).
 
@@ -24,7 +23,7 @@ docs/GUIA-INSTALACAO.md](docs/GUIA-INSTALACAO.md).
 copy config.example.json config.json   # ajuste a senha inicial do admin
 npm start
 ```
-- **Painel (TV):** `http://<ip-do-pc>:3000/painel.html` — abra em tela cheia (F11) e clique em "Ativar som"
+- **Painel (TV):** botão **Painel de retirada** no topo da administração (abre em tela cheia; **Administração** volta) ou direto em `http://<ip-do-pc>:3000/painel.html`. Clique em "Ativar som" na primeira vez
 - **Administração:** `http://localhost:3000/admin`
 - **Primeiro acesso:** usuário `admin` com a senha de `config.json` → `admin.senha`; a troca da senha é exigida no primeiro login
 - **Esqueceu a senha?** nas telas de login do admin e do painel (aparece quando o e-mail/SMTP está configurado no licenciador): link de uso único por e-mail, válido por 30 minutos, para usuários com e-mail cadastrado
@@ -177,6 +176,7 @@ src/cripto.js         cifra de dados sensíveis no banco
 tools/supervisor.js   reinicia o servidor se cair (usado pelo serviço)
 tools/servico.js      instala o serviço do Windows
 docs/INSTALACAO.md    guia de instalação (Windows)
+docs/MANUAL.md        manual do usuário (genérico, sem marca), com sumário
 docs/GUIA-INSTALACAO.md  passo a passo Linux + Windows e licenciamento (fornecedor; não vai nos pacotes)
 docs/INSTALACAO-LINUX.md  guia de instalação no Ubuntu
 docs/BLINDAGEM.md     chaves, licenças, atualizações assinadas e proteção da máquina (fornecedor; não vai nos pacotes)

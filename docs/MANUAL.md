@@ -69,11 +69,11 @@ Tudo funciona na rede interna da escola, sem depender de internet.
 
 | Parte | Para quê | Quem usa |
 |---|---|---|
-| **Painel de retirada** | Fila de responsáveis aguardando, em tempo real | Portaria |
+| **Painel de retirada** | Fila de responsáveis aguardando, em tempo real (abre de dentro da administração, em tela cheia) | Portaria |
 | **Administração** | Cadastros, leitores, histórico, relatórios, usuários, backup | Secretaria e administração |
 | **Leitor facial** | Reconhece o rosto dos responsáveis e funcionários | Responsáveis (passam pelo leitor) |
 
-A administração e o painel são abertos pelo navegador (atalhos na Área de Trabalho do computador da escola, ou pelo endereço informado na instalação, de qualquer computador da rede).
+A administração e o painel são abertos pelo navegador (atalho na Área de Trabalho do computador da escola, ou pelo endereço informado na instalação, de qualquer computador da rede). O painel fica **dentro da administração**: botão **Painel de retirada** no topo para abrir a fila em tela cheia e botão **Administração** no painel para voltar.
 
 ### 1.3 Perfis de acesso
 
@@ -93,7 +93,7 @@ Perfis personalizados podem ser criados em **Usuários** (seção [7.1](#71-usu�
 
 ### 2.1 Entrar no sistema
 
-1. Abra a **Administração** ou o **Painel** pelo atalho.
+1. Abra o sistema pelo atalho (ou pelo endereço da instalação).
 2. Informe **usuário** e **senha** e clique em **Entrar**.
 3. Para sair, use o botão **Sair** no canto superior direito.
 
@@ -133,7 +133,9 @@ Na primeira vez, faça nesta ordem:
 - **Contador:** quantos estão aguardando.
 - **Tempo de espera:** fica em destaque conforme a espera aumenta.
 - **Entregues hoje (lateral):** as entregas do dia, com o horário e quem confirmou.
-- **Topo:** situação do servidor e dos leitores, usuário logado e relógio.
+- **Topo:** situação do servidor e dos leitores, usuário logado, botão **Administração** (volta para a administração) e relógio.
+
+**Abrir o painel:** na administração, clique em **Painel de retirada** (topo da tela). A fila abre em tela cheia. Para voltar, clique em **Administração** no painel. No computador da escola, o sistema já liga com o painel aberto.
 
 A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
@@ -162,7 +164,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 ### 3.5 Som e tela cheia
 
 - Clique em **Ativar som** uma vez: a cada chegada toca um aviso. Depois disso, o som fica lembrado naquele navegador.
-- **Tela cheia:** tecla **F11** (no computador configurado como painel, ele já abre em tela cheia; para sair, **Alt+F4**).
+- **Tela cheia:** o painel aberto pela administração já entra em tela cheia. Se sair dela (tecla **Esc**), continue usando normalmente ou clique em **Administração** e depois em **Painel de retirada** de novo.
 
 ---
 
