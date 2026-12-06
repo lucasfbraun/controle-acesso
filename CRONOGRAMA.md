@@ -332,6 +332,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 06/12/2026 (38) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário; mesmo arquivo da main; vai nos pacotes. |
 | 05/12/2026 (37) | Branch sipre: docs/GUIA-INSTALACAO.md — passo a passo de instalação no Linux e no Windows, primeiro acesso, licenciamento (emissão, renovação, troca de leitor/computador, revogação, cuidados) e atualizações; fora dos pacotes. |
 | 05/12/2026 (36) | Instruções para agentes: seção "Branches e produto SIPRE" no CLAUDE.md (também na main), para qualquer sessão nova saber trabalhar nas duas linhas. |
 | 05/12/2026 (35) | Branch sipre: fluxo de uma melhoria documentado passo a passo (docs/BLINDAGEM.md §3) e regra no CLAUDE.md de gerar o .sipre a cada alteração na sipre. |
