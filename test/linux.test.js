@@ -38,7 +38,7 @@ test('[F55] instalador Linux: serviço systemd, atalhos, painel automático e pe
   assert.ok(inst.indexOf('perguntar "Ativar login') < inst.indexOf('useradd'), 'perguntas antes das alterações');
 
   const painel = ler('instalador/linux/abrir-painel.sh');
-  assert.ok(painel.includes('admin?painel=1'), 'abre a administração já no painel');
+  assert.ok(painel.includes('admin?painel=1&cheia=1'), 'abre a administração já no painel, em tela cheia');
   assert.ok(!/--kiosk/.test(painel), 'janela normal (o admin precisa imprimir/baixar); o painel entra em tela cheia sozinho');
   assert.match(painel, /allow-trusted-requests-only", false/, 'tela cheia sem clique');
   assert.match(painel, /--new-instance --profile/, 'perfil próprio do SIPRE');

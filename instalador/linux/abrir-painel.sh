@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Abre o SIPRE numa janela só (perfil de navegador próprio): a administração com o Painel de Retirada já
-# aberto em tela cheia. No painel, "Administração" volta para o admin; no admin, "Painel de retirada" reabre.
+# aberto, tudo em tela cheia (admin e painel). No painel, "Administração" volta para o admin; no admin, "Painel de retirada" reabre.
 # Usado pelo atalho da Área de Trabalho e pela inicialização automática da sessão. Para fechar: Alt+F4.
-URL="${SIPRE_URL:-http://localhost:3000/admin?painel=1}"
+URL="${SIPRE_URL:-http://localhost:3000/admin?painel=1&cheia=1}"
 PORTA="${SIPRE_PORTA:-3000}"
 
 # Uma abertura por vez: a inicialização automática espera o servidor e o Firefox (snap) demora no 1º início;

@@ -50,7 +50,7 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 | Dados | `/opt/sipre/data` e `/opt/sipre/config.json`, acessíveis **só** pelo usuário de sistema `sipre` |
 | Serviço | `sipre.service` (systemd): sobe ao ligar, mesmo antes de alguém logar; reinicia em 3 s se cair; sem privilégios, sem acesso às pastas pessoais |
 | Atalho | Um só, **SIPRE**, na Área de Trabalho e no menu de aplicativos (dá para fixar na barra lateral): abre a administração já com o painel de retirada em tela cheia |
-| Painel automático | Ao entrar no usuário da tela, o SIPRE abre no Firefox (perfil próprio, com som liberado e sem "restaurar sessão") com o **painel em tela cheia**. No painel, **Administração** volta para o admin; no admin, **Painel de retirada** reabre o painel. Espera o servidor subir |
+| Painel automático | Ao entrar no usuário da tela, o SIPRE abre no Firefox (perfil próprio, com som liberado e sem "restaurar sessão") com o **painel em tela cheia** (a administração também fica em tela cheia). No painel, **Administração** volta para o admin; no admin, **Painel de retirada** reabre o painel. Espera o servidor subir |
 | Tela | Sem bloqueio de tela, sem desligar o monitor, sem suspender, sem balões de notificação por cima do painel |
 | Máquina | Suspensão/hibernação desativadas; relógio sincronizado (NTP); portas 3000/3443 liberadas se o `ufw` estiver ativo |
 | Backup | Pasta `/srv/sipre-backup` (o serviço grava; o usuário da tela, pelo grupo `sipre-backup`, só lê para copiar ao pendrive — os arquivos são criptografados) |
@@ -82,6 +82,7 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 |---|---|
 | Ir do painel para a administração | Botão **Administração** no topo do painel |
 | Voltar para o painel | Botão **Painel de retirada** no topo da administração (abre em tela cheia) |
+| Sair / voltar à tela cheia | **Esc** sai; o botão de tela cheia (ao lado do tema, no topo do admin) volta |
 | Fechar o SIPRE | **Alt+F4** (para abrir de novo: atalho *SIPRE*) |
 | Ver se o serviço está rodando | `systemctl status sipre` |
 | Ver os logs | `journalctl -u sipre -f` (últimas linhas: `journalctl -u sipre -n 100`) |

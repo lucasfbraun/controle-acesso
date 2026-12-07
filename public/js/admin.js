@@ -1337,6 +1337,7 @@
       switch (b.dataset.acao) {
         case 'sair': return sair();
         case 'abrir-painel': e.preventDefault(); return abrirPainel();
+        case 'tela-cheia': return document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : telaCheia();
         case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, status: '', resultado: '', tipo: '' }); return render();
         case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
           toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
@@ -1414,17 +1415,35 @@
 
   // Painel de retirada dentro da administração: abre em tela cheia por cima do admin (mesma sessão)
   // e o botão "Administração" do painel fecha a camada e volta para cá.
+  // Tela cheia vale para a página inteira (admin e painel): voltar do painel mantém o admin em tela cheia.
+  // Na janela do SIPRE (?cheia=1, atalho do Ubuntu) ela é retomada ao voltar de outra aba (ex.: relatório PDF).
+  const MODO_CHEIA = 'sipre-tela-cheia';
+  if (new URLSearchParams(location.search).has('cheia')) { try { sessionStorage.setItem(MODO_CHEIA, '1'); } catch {} }
+  const janelaSipre = () => { try { return sessionStorage.getItem(MODO_CHEIA) === '1'; } catch { return false; } };
+  function telaCheia() {
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
+  function botaoTelaCheia() {
+    const b = $('#btn-tela-cheia'); if (!b) return;
+    const cheia = !!document.fullscreenElement;
+    b.innerHTML = icone(cheia ? 'sairTelaCheia' : 'telaCheia');
+    b.title = cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia'; b.setAttribute('aria-label', b.title);
+  }
+  document.addEventListener('fullscreenchange', botaoTelaCheia);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && janelaSipre()) setTimeout(telaCheia, 300); });
+  botaoTelaCheia();
+
   function abrirPainel() {
     const tela = $('#painel-tela');
     if (!tela.hidden) return;
     tela.innerHTML = '<iframe src="/painel.html?embutido=1" title="Painel de retirada" allow="autoplay; fullscreen"></iframe>';
     tela.hidden = false; document.body.classList.add('com-painel');
-    if (tela.requestFullscreen) tela.requestFullscreen().catch(() => {});
+    telaCheia();
     tela.querySelector('iframe').addEventListener('load', (ev) => { try { ev.target.contentWindow.focus(); } catch {} }, { once: true });
   }
   function fecharPainel() {
     const tela = $('#painel-tela');
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     tela.innerHTML = ''; tela.hidden = true; document.body.classList.remove('com-painel');
   }
   window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'sipre:fechar-painel') fecharPainel(); });
@@ -1442,7 +1461,10 @@
     $('#btn-painel').hidden = !pode('painel.ver');
     $('#btn-painel').innerHTML = `${icone('monitor')} Painel de retirada`;
     // /admin?painel=1 (atalho e inicialização automática): já abre o painel; o parâmetro sai da URL
-    if (new URLSearchParams(location.search).has('painel')) { history.replaceState(null, '', location.pathname); if (pode('painel.ver')) abrirPainel(); }
+    const params = new URLSearchParams(location.search);
+    if (params.has('painel') || params.has('cheia')) history.replaceState(null, '', location.pathname);
+    if (janelaSipre()) telaCheia();
+    if (params.has('painel') && pode('painel.ver')) abrirPainel();
     await carregar(); render(); status();
     timers.push(setInterval(status, 5000));
     timers.push(setInterval(async () => { if (aba === 'responsaveis' && !$('#dlg').open && !document.activeElement?.matches('[data-busca]')) { await carregar().catch(() => {}); render(); } }, 10000));
