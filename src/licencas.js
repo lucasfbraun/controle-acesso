@@ -24,7 +24,8 @@ const LICENCIADOR = config.licenca?.licenciadorSenhaHash ? {
   senhaHash: config.licenca.licenciadorSenhaHash,
 } : null;
 export const PERM_LICENCIADOR = 'licencas.gerar';
-// Gerador de tokens: usuário criado pelo licenciador que SÓ gera tokens (não revoga, não importa, não vê a escola).
+// Gerador de tokens: usuário criado pelo licenciador com acesso total à administração da escola + gerar tokens
+// (não revoga, não importa backup pelo licenciador, não configura e-mail, não redefine o banco, não cria outros geradores).
 export const PERM_GERAR_TOKENS = 'licencas.tokens';
 const PERFIL_GERADOR = 'Gerador de tokens';
 // O licenciador tem acesso a tudo: todas as permissões da escola + licenciamento.
@@ -106,11 +107,11 @@ export function garantirLicenciador() {
       .run(LICENCIADOR.nome, LICENCIADOR.login, LICENCIADOR.senhaHash, perfil.id);
   }
 }
-/** Perfil oculto dos geradores de tokens (só a permissão de gerar). */
+/** Perfil oculto dos geradores de tokens: todas as permissões da escola + gerar tokens (redefinido a cada início). */
 function perfilGerador() {
   let p = db.prepare('SELECT id FROM perfis WHERE nome = ? AND oculto = 1').get(PERFIL_GERADOR);
   if (!p) p = { id: Number(db.prepare('INSERT INTO perfis (nome, permissoes, oculto) VALUES (?, ?, 1)').run(PERFIL_GERADOR, '[]').lastInsertRowid) };
-  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([PERM_GERAR_TOKENS]), p.id);
+  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...Object.keys(PERMISSOES), PERM_GERAR_TOKENS]), p.id);
   return p;
 }
 garantirLicenciador();

@@ -315,7 +315,7 @@ rota('GET', '/api/leitor/:id/camera', async (req, p, res) => {
   res.end(buf);
   return undefined;
 });
-rota('POST', '/api/dispositivos/:id/reset-fabrica', async (req, p) => resetFabrica(p.id, await lerJson(req), req.usuario), { perm: PERM_LICENCIADOR });
+rota('POST', '/api/dispositivos/:id/reset-fabrica', async (req, p) => resetFabrica(p.id, await lerJson(req), req.usuario), { perm: `${PERM_LICENCIADOR}|${PERM_GERAR_TOKENS}` }); // licenciador ou gerador de tokens
 
 // --- Dispositivos e licenças (escola)
 rota('GET', '/api/modelos', () => MODELOS_HOMOLOGADOS, { perm: 'dispositivos' });
@@ -391,7 +391,7 @@ rota('POST', '/api/licenciador/importar', rotaImportar, { perm: PERM_LICENCIADOR
 rota('GET', '/api/licenciador/backups', () => ({ pasta: obterConfigBackup().pasta, backups: listarBackups() }), { perm: PERM_LICENCIADOR });
 
 // --- Licenciador (acesso oculto)
-// Gerar tokens: licenciador ou gerador de tokens (o gerador só faz isto e só vê os próprios tokens).
+// Gerar tokens: licenciador ou gerador de tokens (o gerador também administra a escola, mas só vê os próprios tokens).
 const PERM_TOKENS = `${PERM_LICENCIADOR}|${PERM_GERAR_TOKENS}`;
 rota('POST', '/api/licenciador/tokens', async (req) => gerarTokens(await lerJson(req), req.usuario), { perm: PERM_TOKENS });
 rota('GET', '/api/licenciador/tokens', (req) => listarTokensGerados(req.usuario), { perm: PERM_TOKENS });

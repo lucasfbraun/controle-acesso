@@ -160,7 +160,7 @@
     $('#tela-login').hidden = true; $('#app').hidden = false;
     document.querySelectorAll('[data-so-licenciador]').forEach((s) => { s.hidden = !principal; });
     $('.topo h1').textContent = principal ? 'Licenciamento de dispositivos' : 'Geração de tokens';
-    $('.topo .usuario').innerHTML = `${botaoTema()} ${principal ? '<a class="btn btn-terciario" href="/admin">Administração</a>' : ''} ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
+    $('.topo .usuario').innerHTML = `${botaoTema()} ${principal || eu.permissoes.some((p) => !p.startsWith('licencas.')) ? '<a class="btn btn-terciario" href="/admin">Administração</a>' : ''} ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
     $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); mostrarLogin(); };
     const f = $('#form-gerar');
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }

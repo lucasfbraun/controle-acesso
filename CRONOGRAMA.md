@@ -121,7 +121,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - validado com capturas do painel, admin, janela de edição, licenciador e login nos dois temas
 
 ### Entregue em 29/11 (rodada 18)
-- [x] **Geradores de tokens** (F45): o licenciador cria acessos que só geram tokens de dispositivo
+- [x] **Geradores de tokens** (F45): o licenciador cria acessos com administração completa da escola (todas as funcionalidades, inclusive reset de fábrica do leitor) que também geram tokens de dispositivo
   - não revogam, não importam backup, não configuram e-mail, não veem licenças nem dados da escola (todas as rotas da escola respondem 403; o admin redireciona para a tela de tokens)
   - cada gerador vê só os tokens que gerou; o licenciador vê todos, com "gerado por"
   - licenciador cria, inativa (derruba a sessão), redefine senha e exclui; senha inicial trocada no 1º acesso; ocultos para a escola
@@ -314,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 07/12/2026 (32) | Geradores de tokens (cadastrados no licenciador) passam a ter acesso total ao admin: todas as permissões da escola + gerar tokens + reset de fábrica do leitor; botões "Administração"/"Licenciamento" para ir e voltar. Continuam exclusivos do licenciador: revogar tokens, ver licenças/vencimentos, SMTP, importar backup pelo licenciador, redefinir o banco e cadastrar geradores. Teste F45 atualizado. |
 | 06/12/2026 (31) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário — painel, cadastros, fotos, LGPD, leitores e licenças, histórico/atrasos/exportação, administração, backup, diagnóstico, atualização, segurança, problemas comuns e glossário; também na branch sipre. |
 | 05/12/2026 (30) | Instruções para agentes: seção "Branches e produto SIPRE" no CLAUDE.md (main × sipre, fluxo de alteração na sipre, chaves, tokens, teste no WSL), para qualquer sessão nova saber trabalhar nas duas linhas. |
 | 05/12/2026 (29) | Reset de fábrica (2 versões), saúde do leitor, câmera ao vivo, reenviar todos (F54); correção dos códigos de recusa de foto; catálogo da nova documentação Intelbras; instalador regenerado. |
