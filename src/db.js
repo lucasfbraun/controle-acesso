@@ -94,6 +94,16 @@ db.exec(`
   if (!cols.includes('consentimento_em')) db.exec('ALTER TABLE responsaveis ADD COLUMN consentimento_em TEXT');
 }
 
+// Migração: horários próprios de entrada e saída do aluno (saída vazia = a da turma) e do funcionário (jornada).
+{
+  const a = db.prepare('PRAGMA table_info(alunos)').all().map((c) => c.name);
+  if (!a.includes('horario_entrada')) db.exec('ALTER TABLE alunos ADD COLUMN horario_entrada TEXT');
+  if (!a.includes('horario_saida')) db.exec('ALTER TABLE alunos ADD COLUMN horario_saida TEXT');
+  const r = db.prepare('PRAGMA table_info(responsaveis)').all().map((c) => c.name);
+  if (!r.includes('horario_entrada')) db.exec('ALTER TABLE responsaveis ADD COLUMN horario_entrada TEXT');
+  if (!r.includes('horario_saida')) db.exec('ALTER TABLE responsaveis ADD COLUMN horario_saida TEXT');
+}
+
 // Migração: horário de saída próprio da turma (vazio = padrão do período) e atraso gravado na chegada.
 {
   const t = db.prepare('PRAGMA table_info(turmas)').all().map((c) => c.name);

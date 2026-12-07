@@ -37,10 +37,11 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    4. [Ações do leitor](#54-ações-do-leitor)
    5. [Envio dos cadastros ao leitor](#55-envio-dos-cadastros-ao-leitor)
 6. [Histórico e relatórios](#6-histórico-e-relatórios)
-   1. [Consultar retiradas e acessos](#61-consultar-retiradas-e-acessos)
+   1. [Histórico de alunos: retiradas e acessos](#61-histórico-de-alunos-retiradas-e-acessos)
    2. [Busca e filtros](#62-busca-e-filtros)
    3. [Atrasos dos responsáveis](#63-atrasos-dos-responsáveis)
-   4. [Exportar para Excel e PDF](#64-exportar-para-excel-e-pdf)
+   4. [Histórico de funcionários: frequência](#64-histórico-de-funcionários-frequência)
+   5. [Exportar para Excel e PDF](#65-exportar-para-excel-e-pdf)
 7. [Administração](#7-administração)
    1. [Usuários e perfis](#71-usuários-e-perfis)
    2. [Identidade visual](#72-identidade-visual)
@@ -180,7 +181,9 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
 ### 4.2 Alunos
 
-**Alunos → Novo aluno:** nome, turma, foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
+**Alunos → Novo aluno:** nome, turma, **horário de entrada e de saída**, foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
+
+**Horários do aluno:** deixe a saída vazia para usar a da turma. Preencha quando o aluno sai num horário diferente da turma (ex.: sai mais cedo às sextas). É esse horário que define se o responsável chegou **atrasado**. A coluna **Horário** da lista mostra a entrada e a saída (ou a da turma).
 
 ### 4.3 Responsáveis
 
@@ -198,7 +201,7 @@ Depois de salvar, o cadastro é **enviado automaticamente** ao leitor. A coluna 
 
 ### 4.4 Funcionários
 
-Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos.
+Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos, com o **horário de entrada e de saída** (jornada). A jornada é usada no **Histórico de funcionários** (seção [6.4](#64-histórico-de-funcionários-frequência)) para apontar atrasos e saídas antecipadas.
 
 ### 4.5 Fotos: como tirar uma boa foto
 
@@ -283,26 +286,46 @@ O envio é **automático**: ao criar, alterar, inativar ou excluir uma pessoa. S
 
 > Permissão necessária: **historico** (perfis Secretaria e Administrador).
 
-### 6.1 Consultar retiradas e acessos
+O histórico fica em duas abas: **Histórico alunos** (retiradas e passagens dos responsáveis) e **Histórico funcionários** (frequência da equipe).
 
-**Histórico** mostra:
+### 6.1 Histórico de alunos: retiradas e acessos
+
+**Histórico alunos** mostra:
 
 - **Retiradas:** quem chegou, quando, quais alunos, se foi entregue, por quem, tempo de espera, atraso e observações.
-- **Acessos:** todos os reconhecimentos dos leitores (responsáveis e funcionários), inclusive acessos negados.
+- **Acessos:** os reconhecimentos dos leitores de **responsáveis** e de pessoas **não identificadas**, inclusive acessos negados (os funcionários ficam na outra aba).
 - **Resumo:** retiradas do período, entregues, aguardando, espera média e atrasos.
 
 ### 6.2 Busca e filtros
 
-- **Período** (datas e horários), **turma**, **situação**, **leitor**, **tipo de pessoa**, **quem entregou**, tempo de espera e **só responsáveis atrasados**.
+- **Período** (datas e horários), **turma**, **situação**, **leitor**, **tipo de pessoa** (responsáveis ou não identificados), **quem entregou**, tempo de espera e **só responsáveis atrasados**.
 - A **busca** aceita várias palavras, ignora acentos e maiúsculas e procura em responsável, aluno, turma, documento, observação, leitor e quem entregou. Use **aspas** para buscar uma frase exata.
 
 ### 6.3 Atrasos dos responsáveis
 
-A seção **Atrasos** mostra quantas retiradas foram com atraso, a média, e listas **por responsável** (quantas vezes, maior atraso, último) e **por aluno**. O atraso é calculado na chegada, comparando com o horário de saída da turma (seção [4.1](#41-turmas-e-horários-de-saída)).
+A seção **Atrasos** mostra quantas retiradas foram com atraso, a média, e listas **por responsável** (quantas vezes, maior atraso, último) e **por aluno**. O atraso é calculado na chegada, comparando com o horário de saída do aluno ou, se ele não tiver, o da turma (seções [4.1](#41-turmas-e-horários-de-saída) e [4.2](#42-alunos)).
 
-### 6.4 Exportar para Excel e PDF
+### 6.4 Histórico de funcionários: frequência
 
-Os botões **Excel** e **PDF** exportam exatamente o que está filtrado na tela (retiradas, acessos ou atrasos). O PDF abre a janela de impressão: escolha **Salvar como PDF** ou imprima.
+**Histórico funcionários** mostra, por dia e por funcionário:
+
+- **Entrada:** a 1ª passagem liberada no leitor naquele dia. **Saída:** a última.
+- **Situação**, comparando com o horário do cadastro (com a mesma tolerância dos horários de saída):
+  - **No horário**;
+  - **Atraso de N min** (entrou depois do horário);
+  - **Saída N min antes** (saiu antes do horário);
+  - **Sem registro de saída** (passou uma vez só no dia);
+  - **Em expediente** (hoje, ainda antes do horário de saída);
+  - **Sem horário cadastrado** (funcionário sem jornada no cadastro).
+- **Resumo:** funcionários, dias registrados, atrasos na entrada, saídas antecipadas e dias sem saída.
+- **Só dias com ocorrência:** mostra apenas atrasos, saídas antecipadas e dias sem saída.
+- **Passagens no leitor:** a lista de todas as passagens dos funcionários, inclusive as negadas.
+
+> A frequência é calculada com o horário atual do cadastro: se a jornada mudar, os dias anteriores passam a ser comparados com o horário novo. Dias sem nenhuma passagem (faltas) não aparecem.
+
+### 6.5 Exportar para Excel e PDF
+
+Os botões **Excel** e **PDF** exportam exatamente o que está filtrado na tela (retiradas, acessos, atrasos, frequência ou passagens de funcionários). O PDF abre a janela de impressão: escolha **Salvar como PDF** ou imprima.
 
 ---
 
@@ -405,6 +428,7 @@ Se o problema continuar, rode **Diagnóstico → Verificar sistema** e envie ao 
 | **Token** | Código de licença que libera um leitor |
 | **Código da instalação** | Identificação do computador da escola, usada pelo fornecedor para emitir tokens |
 | **Sincronização** | Envio automático dos cadastros e fotos aos leitores |
-| **Tolerância** | Minutos após o horário de saída antes de considerar o responsável atrasado |
+| **Tolerância** | Minutos após o horário de saída antes de considerar o responsável atrasado (vale também para a entrada e a saída dos funcionários) |
+| **Jornada** | Horário de entrada e de saída do funcionário, usado no Histórico de funcionários |
 | **Retenção** | Prazo de guarda do histórico e das fotos de eventos |
 | **Backup** | Cópia de segurança criptografada de todos os dados |

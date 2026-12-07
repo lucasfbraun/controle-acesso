@@ -8,7 +8,7 @@
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#38c808', corDestaque: '#38c808', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '' };
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '' };
   let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
   let verificacaoAtual = null;
@@ -20,6 +20,18 @@
   const MOTIVOS = { 16: 'não autorizado', 17: 'credencial cancelada', 18: 'sem permissão nesta porta', 19: 'modo de abertura incorreto' };
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
     turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
+  const queryFunc = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
+    atrasados: filtros.ocorrencias ? '1' : '' }).toString();
+  const tipoAcessosAlunos = () => filtros.tipo || 'nao_funcionario'; // aba de alunos: responsáveis e não identificados (sem funcionários)
+  let historicoFunc = { fr: null, ev: [] };
+  const hhmmTxt = (h) => h || '—';
+  const faixaHorario = (ent, sai, saiPadrao) => {
+    const s = sai ? esc(sai) : saiPadrao ? `${esc(saiPadrao)} <span class="sub">(turma)</span>` : '';
+    if (!ent && !s) return '<span class="sub">—</span>';
+    if (!ent) return `<span class="sub">saída</span> ${s}`;
+    if (!s) return `<span class="sub">entrada</span> ${esc(ent)}`;
+    return `${esc(ent)} – ${s}`;
+  };
   const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}${filtros.atrasados ? '&atrasados=1' : ''}`;
 
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
@@ -70,8 +82,11 @@
   async function baixarExcel(tipo) {
     const qs = tipo === 'retiradas' ? queryRetiradas()
       : tipo === 'atrasos' ? `${queryHistorico()}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}`
-      : `${queryHistorico()}&resultado=${filtros.resultado}&tipo=${filtros.tipo}`;
-    const r = await fetch(`/api/relatorio/${tipo}.xlsx?${qs}`, { credentials: 'same-origin' });
+      : tipo === 'frequencia' ? queryFunc()
+      : tipo === 'acessos-func' ? `${queryFunc().replace(/&atrasados=1?/, '')}&resultado=${filtros.resultadoF}&tipo=funcionario`
+      : `${queryHistorico()}&resultado=${filtros.resultado}&tipo=${tipoAcessosAlunos()}`;
+    const rel = tipo === 'acessos-func' ? 'acessos' : tipo;
+    const r = await fetch(`/api/relatorio/${rel}.xlsx?${qs}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
     const url = URL.createObjectURL(await r.blob());
@@ -103,6 +118,18 @@
         <div><span>Percentual</span><b>${a.resumo.percentual ?? 0}%</b></div><div><span>Atraso médio</span><b>${a.resumo.mediaMin == null ? '—' : a.resumo.mediaMin + ' min'}</b></div></div>`;
       cab = ['Responsável', 'Alunos (turma)', 'Atrasos', 'Retiradas', 'Atraso médio', 'Maior atraso', 'Último atraso'];
       linhas = a.responsaveis.map((x) => [`${x.responsavel}${x.parentesco ? ' (' + x.parentesco + ')' : ''}`, x.alunos || '—', x.vezes, x.retiradas, `${x.media} min`, `${x.maior} min`, fmtD(x.ultima)]);
+    } else if (tipo === 'frequencia') {
+      const fr = historicoFunc.fr || { resumo: {}, dias: [] };
+      titulo = 'Frequência de funcionários';
+      resumo = `<div class="resumo"><div><span>Funcionários</span><b>${fr.resumo.funcionarios ?? 0}</b></div><div><span>Dias registrados</span><b>${fr.resumo.registros ?? 0}</b></div>
+        <div><span>Atrasos na entrada</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Saídas antecipadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
+      cab = ['Data', 'Funcionário', 'Cargo', 'Entrada prevista', 'Entrada', 'Saída prevista', 'Saída', 'Passagens', 'Situação'];
+      linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada, hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
+    } else if (tipo === 'acessos-func') {
+      titulo = 'Acessos de funcionários no leitor facial';
+      cab = ['Data', 'Hora', 'Funcionário', 'Cargo', 'Resultado', 'Leitor'];
+      linhas = historicoFunc.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''), e.cargo || '',
+        e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
     } else {
       titulo = 'Relatório de acessos no leitor facial';
       cab = ['Data', 'Hora', 'Pessoa', 'Tipo', 'Resultado', 'Leitor'];
@@ -114,9 +141,9 @@
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
-      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.atrasados && 'só atrasados', tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.atrasados && 'só atrasados', tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
-      @page { size: A4 ${tipo === 'acessos' ? 'portrait' : 'landscape'}; margin: 14mm; }
+      @page { size: A4 ${tipo === 'acessos' || tipo === 'acessos-func' ? 'portrait' : 'landscape'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
       header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #d3cec6; padding-bottom: 10px; margin-bottom: 14px; }
       header img { height: 34px; } header strong { font-size: 16px; font-weight: 600; }
@@ -327,14 +354,14 @@
       return `<div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
         <button class="btn btn-primario" data-acao="novo-func">Novo funcionário</button></div>
         <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
-        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th>Horário</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
         ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
           <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
-          <td>${esc(r.cargo || '—')}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
+          <td>${esc(r.cargo || '—')}</td><td>${faixaHorario(r.horario_entrada, r.horario_saida)}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
           <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
             ${botaoAtivo(r, 'funcionarios')}
-            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum funcionário cadastrado.')}
-        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
+            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(7, 'Nenhum funcionário cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
         </table>`;
     },
     alunos() {
@@ -344,12 +371,12 @@
           <select class="campo" data-busca-turma="tab-alunos" style="max-width:200px"><option value="">Todas as turmas</option><option value="0" ${filtros.alunosTurma === '0' ? 'selected' : ''}>Sem turma</option>
             ${dados.turmas.map((t) => `<option value="${t.id}" ${filtros.alunosTurma === String(t.id) ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>
           <button class="btn btn-primario" data-acao="novo-aluno">Novo aluno</button></div>
-        <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Responsáveis</th><th></th></tr>
+        <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Horário</th><th>Responsáveis</th><th></th></tr>
         ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}">
-          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}</td><td>${esc(a.turma || '—')}</td>
+          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}</td><td>${esc(a.turma || '—')}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
           <td>${resps(a).map((r) => `<span class="selo">${esc(r.nome)}</span>`).join('') || '<span class="sub">Nenhum</span>'}</td>
-          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhum aluno cadastrado.')}
-        <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhum aluno encontrado.</td></tr>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum aluno cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum aluno encontrado.</td></tr>
         </table>`;
     },
     async turmas() {
@@ -380,7 +407,7 @@
       const qs = queryHistorico();
       const [ret, ev] = await Promise.all([
         api('GET', `/api/retiradas?${queryRetiradas()}`),
-        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${filtros.tipo}&limite=5000`),
+        api('GET', `/api/eventos?${qs}&resultado=${filtros.resultado}&tipo=${tipoAcessosAlunos()}&limite=5000`),
       ]);
       const [opcoes, atr] = await Promise.all([api('GET', '/api/historico/opcoes'),
         api('GET', `/api/atrasos?${qs}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}`).catch(() => null)]);
@@ -393,7 +420,7 @@
       const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
       const multiDia = filtros.inicio !== filtros.fim;
       const antesDoLimite = retencaoAtual && filtros.inicio < retencaoAtual.limiteHistorico;
-      return `<div class="barra"><h2>Histórico</h2></div>
+      return `<div class="barra"><h2>Histórico de alunos e responsáveis</h2></div>
         ${retencaoAtual ? `<div class="aviso-lgpd">${icone('alerta')}<div><b>Política de retenção (LGPD).</b> ${esc(retencaoAtual.texto.replace(/^Política de retenção \(LGPD\): (.)/, (m, c) => c.toUpperCase()))}
           ${antesDoLimite ? `<div style="color:var(--alerta);margin-top:4px">O período escolhido começa antes de ${retencaoAtual.limiteHistorico.split('-').reverse().join('/')}: registros anteriores a essa data já foram eliminados.</div>` : ''}</div></div>` : ''}
         <form class="cartao filtros" id="form-filtros">
@@ -455,10 +482,9 @@
         ${atr ? blocoAtrasos(atr) : ''}
 
         <div class="secao">
-          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Acessos no leitor</h3>
-            <select class="campo" id="f-tipo" style="max-width:190px"><option value="">Responsáveis e funcionários</option>
+          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Acessos de responsáveis no leitor</h3>
+            <select class="campo" id="f-tipo" style="max-width:230px"><option value="">Responsáveis e não identificados</option>
               <option value="responsavel" ${filtros.tipo === 'responsavel' ? 'selected' : ''}>Só responsáveis</option>
-              <option value="funcionario" ${filtros.tipo === 'funcionario' ? 'selected' : ''}>Só funcionários</option>
               <option value="nao_identificado" ${filtros.tipo === 'nao_identificado' ? 'selected' : ''}>Não identificados</option></select>
             <select class="campo" id="f-resultado" style="max-width:170px"><option value="">Todos</option>
               <option value="liberado" ${filtros.resultado === 'liberado' ? 'selected' : ''}>Liberados</option>
@@ -473,6 +499,72 @@
             <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(5, 'Nenhum acesso no período.')}
           </table>
           ${ev.length >= 5000 ? '<p class="dica" style="color:var(--alerta)">Mostrando os 5000 mais recentes (limite da tela e das exportações). Refine o período ou os filtros.</p>' : ''}
+        </div>`;
+    },
+    async histfunc() {
+      const qf = queryFunc();
+      const [fr, ev, opcoes] = await Promise.all([
+        api('GET', `/api/frequencia?${qf}`),
+        api('GET', `/api/eventos?${qf.replace(/&atrasados=1?/, '')}&resultado=${filtros.resultadoF}&tipo=funcionario&limite=5000`),
+        api('GET', '/api/historico/opcoes'),
+      ]);
+      retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
+      historicoFunc = { fr, ev };
+      const r = fr.resumo;
+      const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+      const selo = (d) => d.ocorrencia ? `<span class="selo selo-alerta">${esc(d.situacao)}</span>`
+        : d.situacao === 'No horário' ? '<span class="selo selo-ok">No horário</span>' : d.em_expediente ? '<span class="selo">Em expediente</span>' : `<span class="sub">${esc(d.situacao)}</span>`;
+      return `<div class="barra"><h2>Histórico de funcionários</h2></div>
+        ${retencaoAtual ? `<div class="aviso-lgpd">${icone('alerta')}<div><b>Política de retenção (LGPD).</b> ${esc(retencaoAtual.texto.replace(/^Política de retenção \(LGPD\): (.)/, (m, c) => c.toUpperCase()))}</div></div>` : ''}
+        <form class="cartao filtros" id="form-func">
+          <label class="l">De<input class="campo" type="date" name="inicio" value="${filtros.inicio}"></label>
+          <label class="l">Até<input class="campo" type="date" name="fim" value="${filtros.fim}"></label>
+          <div class="atalhos"><span class="dica">Atalhos</span><div>
+            <button type="button" class="btn btn-terciario" data-periodo="hoje">Hoje</button>
+            <button type="button" class="btn btn-terciario" data-periodo="7">7 dias</button>
+            <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
+          <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
+            ${opcoes.leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+          <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Funcionário, cargo, documento…" value="${esc(filtros.busca)}"></label>
+          <button class="btn btn-primario">Filtrar</button>
+          <label class="check-atraso"><input type="checkbox" name="ocorrencias" ${filtros.ocorrencias ? 'checked' : ''}> Só dias com ocorrência (atraso, saída antecipada ou sem saída)</label>
+        </form>
+
+        <div class="secao">
+          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Frequência</h3>
+            <button class="btn btn-secundario" data-exportar="frequencia" data-formato="xlsx">${icone('planilha')} Excel</button>
+            <button class="btn btn-secundario" data-exportar="frequencia" data-formato="pdf">${icone('documento')} PDF</button></div>
+          <p class="dica" style="margin:0 0 var(--s-sm)">Entrada = 1ª passagem liberada no dia; saída = última. Comparadas ao horário do cadastro do funcionário, com tolerância de ${fr.toleranciaMin} min (Turmas → Horários de saída).</p>
+          <div class="resumo">
+            <div class="cartao"><div class="t-eyebrow">Funcionários</div><div class="num">${r.funcionarios}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Dias registrados</div><div class="num">${r.registros}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Atrasos na entrada</div><div class="num">${r.atrasos}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Saídas antecipadas</div><div class="num">${r.antecipadas}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Sem saída</div><div class="num">${r.semSaida}</div></div>
+          </div>
+          <table class="tabela"><tr><th>Data</th><th>Funcionário</th><th>Entrada</th><th>Saída</th><th class="esconde-m">Passagens</th><th>Situação</th></tr>
+          ${fr.dias.map((d) => `<tr><td>${fmtD(d.dia)}</td>
+            <td><span class="nome-linha">${esc(d.funcionario)}</span>${d.cargo ? `<div class="sub">${esc(d.cargo)}</div>` : ''}</td>
+            <td>${esc(d.entrada)}${d.horario_entrada ? ` <span class="sub">prev. ${esc(d.horario_entrada)}</span>` : ''}</td>
+            <td>${d.saida ? esc(d.saida) : '—'}${d.horario_saida ? ` <span class="sub">prev. ${esc(d.horario_saida)}</span>` : ''}</td>
+            <td class="esconde-m">${d.passagens}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias ? 'Nenhuma ocorrência no período.' : 'Nenhuma passagem de funcionário no período.')}
+          </table>
+        </div>
+
+        <div class="secao">
+          <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Passagens no leitor</h3>
+            <select class="campo" id="f-resultado-func" style="max-width:170px"><option value="">Todos</option>
+              <option value="liberado" ${filtros.resultadoF === 'liberado' ? 'selected' : ''}>Liberados</option>
+              <option value="negado" ${filtros.resultadoF === 'negado' ? 'selected' : ''}>Negados</option></select>
+            <button class="btn btn-secundario" data-exportar="acessos-func" data-formato="xlsx">${icone('planilha')} Excel</button>
+            <button class="btn btn-secundario" data-exportar="acessos-func" data-formato="pdf">${icone('documento')} PDF</button>
+            ${pode('leitor') ? '<button class="btn btn-terciario" data-acao="recuperar">Buscar nos dispositivos</button>' : ''}</div>
+          <table class="tabela"><tr><th>Data/hora</th><th>Funcionário</th><th>Resultado</th><th class="esconde-m">Leitor</th></tr>
+          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''))}${e.cargo ? `<div class="sub">${esc(e.cargo)}</div>` : ''}</td>
+            <td>${e.liberado ? '<span class="selo selo-ok">Liberado</span>' : `<span class="selo selo-erro">Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
+            <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(4, 'Nenhuma passagem no período.')}
+          </table>
+          ${ev.length >= 5000 ? '<p class="dica" style="color:var(--alerta)">Mostrando as 5000 mais recentes. Refine o período ou os filtros.</p>' : ''}
         </div>`;
     },
     async leitor() {
@@ -903,6 +995,24 @@
       $('#f-status').onchange = (e) => { filtros.status = e.target.value; render(); };
       $('#f-resultado').onchange = (e) => { filtros.resultado = e.target.value; render(); };
     }
+    const fu = $('#form-func');
+    if (fu) {
+      const ler = () => { filtros.inicio = fu.inicio.value || hojeISO(); filtros.fim = fu.fim.value || filtros.inicio; filtros.busca = fu.busca.value.trim();
+        filtros.dispositivo = fu.dispositivo.value; filtros.ocorrencias = fu.ocorrencias.checked; };
+      fu.onsubmit = (e) => { e.preventDefault(); ler(); render(); };
+      fu.dispositivo.onchange = () => fu.requestSubmit();
+      fu.ocorrencias.onchange = () => fu.requestSubmit();
+      fu.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
+        ler();
+        const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
+        filtros.fim = iso(hoje);
+        filtros.inicio = b.dataset.periodo === 'hoje' ? iso(hoje)
+          : b.dataset.periodo === '7' ? iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6))
+          : iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+        render();
+      });
+      $('#f-resultado-func').onchange = (e) => { filtros.resultadoF = e.target.value; render(); };
+    }
   }
 
   // -------- Formulários --------
@@ -1058,6 +1168,9 @@
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
       <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
       <label class="l">Turma<select class="campo" name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
+      <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" value="${esc(a.horario_entrada || '')}"></label>
+      <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" value="${esc(a.horario_saida || '')}"></label></div>
+      <p class="dica" style="margin:-4px 0 0">Saída vazia = a da turma${a.saida_turma ? ` (${esc(a.saida_turma)})` : ''}. A saída vale para identificar responsáveis atrasados.</p>
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
       <div class="l">Responsáveis que podem retirar
         ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
@@ -1066,7 +1179,7 @@
           .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
           || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
       async (f, ctx) => {
-        const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(),
+        const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(), horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
           responsaveis: [...f.querySelectorAll('[name=resps]:checked')].map((i) => Number(i.value)) };
         a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c);
         toast(c.responsaveis.length ? `Aluno salvo · ${c.responsaveis.length} responsável(is) pode(m) retirar` : 'Aluno salvo · nenhum responsável vinculado');
@@ -1109,12 +1222,16 @@
       <datalist id="cargos"><option>Professor(a)<option>Coordenação<option>Direção<option>Secretaria<option>Portaria<option>Limpeza<option>Cozinha<option>Manutenção</datalist>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" value="${esc(r.horario_entrada || '')}"></label>
+      <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" value="${esc(r.horario_saida || '')}"></label></div>
+      <p class="dica" style="margin:-4px 0 0">Jornada usada no Histórico de funcionários (atraso na entrada e saída antecipada).</p>
       <div class="l">Foto do rosto <span class="dica">Enviada aos leitores</span><div id="f-foto"></div></div>
       ${blocoDispositivos(r)}
       ${campoConsentimento(r)}
       ${campoAtivo(r)}`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+          horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
           ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
         if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
@@ -1325,6 +1442,12 @@
           turmaH: ff.turmaH.value, entreguePor: ff.entreguePor.value, horaInicio: ff.horaInicio.value, horaFim: ff.horaFim.value, esperaMin: ff.esperaMin.value });
         if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
       }
+      const fu = $('#form-func');
+      if (fu) {
+        const antes = JSON.stringify(filtros);
+        Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked });
+        if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
+      }
       if (ex.dataset.formato === 'pdf') return gerarPdf(ex.dataset.exportar);
       ex.disabled = true;
       try { await baixarExcel(ex.dataset.exportar); toast('Planilha gerada'); } catch (err) { toast('Erro: ' + err.message); } finally { ex.disabled = false; }
@@ -1468,7 +1591,7 @@
     if (eu.permissoes.length && eu.permissoes.every((p) => p === 'licencas.tokens')) return location.replace('/licenciador');
     if (pode('usuarios')) permissoesDisp = await api('GET', '/api/permissoes');
     $('#login').hidden = true; $('#app').hidden = false;
-    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];
+    const ordem = ['responsaveis', 'funcionarios', 'alunos', 'turmas', 'eventos', 'histfunc', 'leitor', 'identidade', 'usuarios', 'backup', 'diagnostico'];
     const permDe = (a) => document.querySelector(`#abas [data-aba="${a}"]`).dataset.perm;
     if (!aba || !pode(permDe(aba))) aba = ordem.find((a) => pode(permDe(a))) || null;
     $('#btn-painel').hidden = !pode('painel.ver');

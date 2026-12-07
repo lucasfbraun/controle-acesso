@@ -906,6 +906,67 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   for (const r of [respA, respB]) await adm('DELETE', `/api/responsaveis/${r}`);
 });
 
+test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de funcionários', async () => {
+  await adm('PUT', '/api/horarios', { toleranciaMin: 10 });
+  // Funcionário: jornada no cadastro (normaliza e valida)
+  assert.equal((await adm('POST', '/api/funcionarios', { nome: 'Func Hora Ruim', foto: FOTO, horario_entrada: '25:00' })).status, 400, 'hora inválida');
+  const fA = (await adm('POST', '/api/funcionarios', { nome: 'Func Jornada', cargo: 'Secretaria', foto: FOTO, horario_entrada: '7:00', horario_saida: '17:00' })).corpo.id;
+  const fB = (await adm('POST', '/api/funcionarios', { nome: 'Func Uma Passagem', cargo: 'Portaria', foto: FOTO, horario_entrada: '07:00', horario_saida: '17:00' })).corpo.id;
+  const lista = (await adm('GET', '/api/funcionarios')).corpo;
+  assert.equal(lista.find((f) => f.id === fA).horario_entrada, '07:00');
+  assert.equal(lista.find((f) => f.id === fA).horario_saida, '17:00');
+  // Editar sem mandar os horários mantém os atuais
+  await adm('PUT', `/api/funcionarios/${fA}`, { nome: 'Func Jornada', cargo: 'Secretaria' });
+  assert.equal((await adm('GET', '/api/funcionarios')).corpo.find((f) => f.id === fA).horario_saida, '17:00', 'mantém a jornada');
+
+  // Passagens de hoje: A entra 07:25 (atraso 25), passa 12:00, sai 16:30 (30 min antes); B só passa 06:55
+  const hoje = new Date();
+  const utc = (h, m) => Math.floor(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), h, m).getTime() / 1000);
+  const passar = (id, h, m) => fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: utc(h, m), UserID: String(id), Status: 1, Method: 15, ErrorCode: 0 } }] }) });
+  // B: ontem, uma passagem só (dia encerrado = sem registro de saída)
+  for (const [id, h, m] of [[fA, 7, 25], [fA, 12, 0], [fA, 16, 30]]) assert.equal((await passar(id, h, m)).status, 200);
+  assert.equal((await fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: utc(6, 55) - 86400, UserID: String(fB), Status: 1, Method: 15, ErrorCode: 0 } }] }) })).status, 200);
+
+  const dia = hoje.toLocaleDateString('sv-SE');
+  const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1).toLocaleDateString('sv-SE');
+  const fr = (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}`)).corpo;
+  const a = fr.dias.find((d) => d.id === fA), b = fr.dias.find((d) => d.id === fB);
+  assert.equal(a.entrada, '07:25'); assert.equal(a.saida, '16:30'); assert.equal(a.passagens, 3);
+  assert.equal(a.atraso_entrada_min, 25, 'atraso na entrada'); assert.equal(a.saida_antecipada_min, 30, 'saída antecipada');
+  assert.match(a.situacao, /Atraso de 25 min/); assert.match(a.situacao, /Saída 30 min antes/);
+  assert.equal(b.saida, null, 'uma passagem: sem saída'); assert.equal(b.atraso_entrada_min, 0, 'entrou antes do horário');
+  assert.equal(b.situacao, 'Sem registro de saída');
+  assert.ok(fr.resumo.atrasos >= 1 && fr.resumo.antecipadas >= 1 && fr.resumo.semSaida >= 1 && fr.resumo.funcionarios >= 2);
+  const so = (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}&atrasados=1`)).corpo;
+  assert.ok(so.dias.every((d) => d.ocorrencia), 'só ocorrências');
+  assert.equal((await adm('GET', `/api/frequencia?inicio=${dia}&busca=jornada`)).corpo.dias.length, 1, 'busca');
+  assert.equal((await port('GET', '/api/frequencia')).status, 403, 'portaria não vê');
+  const x = await adm('GET', `/api/relatorio/frequencia.xlsx?inicio=${dia}`);
+  assert.equal(x.status, 200); assert.equal(x.corpo.subarray(0, 2).toString(), 'PK');
+
+  // Histórico de alunos/responsáveis não mostra funcionários
+  const acessos = (await adm('GET', `/api/eventos?inicio=${dia}&tipo=nao_funcionario`)).corpo;
+  assert.ok(acessos.length >= 1 && !acessos.some((e) => e.tipo_pessoa === 'funcionario'), 'sem funcionários');
+  assert.ok((await adm('GET', `/api/eventos?inicio=${dia}&tipo=funcionario`)).corpo.some((e) => e.responsavel === 'Func Jornada'));
+
+  // Aluno: horário próprio de saída vale antes do da turma no atraso do responsável
+  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Cedo', periodo: 'Manhã', horario_saida: '00:00' })).corpo.id;
+  assert.equal((await adm('POST', '/api/alunos', { nome: 'Aluno Hora Ruim', turma_id: turma, horario_saida: '7h' })).status, 400);
+  const al = (await adm('POST', '/api/alunos', { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '7:10', horario_saida: '23:59' })).corpo.id;
+  const alGet = (await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al);
+  assert.equal(alGet.horario_entrada, '07:10'); assert.equal(alGet.horario_saida, '23:59'); assert.equal(alGet.saida_turma, '00:00');
+  await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma });
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al).horario_saida, '23:59', 'editar sem horários mantém');
+  const resp = (await adm('POST', '/api/responsaveis', { nome: 'Resp Saída Própria', parentesco: 'Tia', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  await adm('POST', `/api/simular/${resp}`);
+  const item = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === resp);
+  assert.equal(item.saida_prevista, '23:59', 'usa a saída do aluno, não a da turma (00:00)');
+  assert.equal(item.atraso_min, 0);
+  await port('POST', `/api/fila/${item.id}/entregar`, {});
+});
+
 test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado)', async () => {
   const chamadas = [];
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);

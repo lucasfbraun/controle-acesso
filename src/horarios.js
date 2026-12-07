@@ -46,10 +46,16 @@ export function saidaDaTurma(turma, h = obterHorarios()) {
   return turma.horario_saida || h[PERIODOS[turma.periodo]] || null;
 }
 
-const minutosDoDia = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/** Horário de saída efetivo de um aluno: o próprio, senão o da turma (null = sem horário). */
+export function saidaDoAluno(aluno, turma, h = obterHorarios()) {
+  return aluno?.horario_saida || saidaDaTurma(turma, h);
+}
+
+export const minutosDoDia = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /**
- * Atraso do responsável em relação ao horário de saída dos alunos que ele retira.
+ * Atraso do responsável em relação ao horário de saída dos alunos que ele retira
+ * (saída própria do aluno; sem ela, a da turma).
  * Com alunos de turmas diferentes, vale o maior atraso (a criança que esperou mais).
  * @param {number} responsavelId
  * @param {string} chegada "AAAA-MM-DD HH:MM:SS" (hora local)
@@ -57,13 +63,13 @@ const minutosDoDia = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice
  */
 export function calcularAtraso(responsavelId, chegada) {
   const h = obterHorarios();
-  const turmas = db.prepare(`SELECT DISTINCT t.periodo, t.horario_saida
+  const alunos = db.prepare(`SELECT DISTINCT a.horario_saida AS aluno_saida, t.id AS turma_id, t.periodo, t.horario_saida
       FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1
-      JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ?`).all(responsavelId);
+      LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ?`).all(responsavelId);
   const chegou = minutosDoDia(String(chegada).slice(11, 16));
   let pior = null;
-  for (const t of turmas) {
-    const saida = saidaDaTurma(t, h);
+  for (const x of alunos) {
+    const saida = saidaDoAluno({ horario_saida: x.aluno_saida }, x.turma_id ? x : null, h);
     if (!saida) continue;
     const min = chegou - minutosDoDia(saida);
     if (!pior || min > pior.min) pior = { min, saida };

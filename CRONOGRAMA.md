@@ -266,6 +266,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] **Painel dentro da administração** (sipre): botão *Painel de retirada* abre a fila em tela cheia por cima do admin; *Administração* no painel volta. No Ubuntu, um atalho só (**SIPRE**) e uma janela só, que liga já no painel. Admin também em tela cheia (botão no topo; volta sozinha ao retornar de outra aba)
 - [x] Histórico de retiradas e de acessos com período (de/até, Hoje, 7 dias, Este mês), busca, situação, resultado, **leitor** e **tipo de pessoa**
 - [x] Resumo do período: total, entregues, aguardando, espera média
+- [x] **Histórico em duas abas** (sipre): alunos/responsáveis e funcionários; **frequência diária** dos funcionários com a jornada do cadastro; horários de entrada/saída no aluno e no funcionário
 - [x] Exportação Excel (.xlsx nativo, validado no Microsoft Excel) e PDF (relatório A4 com logo), respeitando os filtros
 
 ### Fase 4b — Identidade visual — concluída
@@ -333,6 +334,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 07/12/2026 (42) | Horários de entrada e saída no cadastro do aluno (saída própria vale antes da turma no atraso do responsável) e do funcionário (jornada). Histórico separado em duas abas: alunos/responsáveis e funcionários. Frequência diária dos funcionários (1ª passagem = entrada, última = saída; atraso, saída antecipada, sem saída, em expediente), resumo, filtro de ocorrências, Excel/PDF. Teste F58. |
 | 06/12/2026 (41) | Tela cheia da janela do SIPRE mais firme: ao abrir, tenta até a janela ganhar foco (o Firefox recusa antes); após Esc/F11, o próximo clique (admin ou painel) volta à tela cheia. |
 | 06/12/2026 (40) | Admin em tela cheia como o painel: a tela cheia passa a ser da página inteira (voltar do painel mantém); botão de tela cheia no topo; janela do SIPRE (?cheia=1) entra em tela cheia ao abrir e ao voltar de outra aba (ex.: relatório PDF). |
 | 06/12/2026 (39) | Painel de retirada dentro do admin (camada em tela cheia com iframe; frame-ancestors/X-Frame-Options passam a 'self'/SAMEORIGIN). Ubuntu: atalho único SIPRE, Firefox em janela normal com tela cheia automática (sem quiosque, para o admin imprimir/baixar); abrir-painel.sh migra quem tinha dois atalhos. README: link do guia consertado. |

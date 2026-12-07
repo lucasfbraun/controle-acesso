@@ -10,7 +10,7 @@ import { db } from './db.js';
 import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, totalPaineis, montarRetirada,
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
-import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, exportarXlsx, opcoesHistorico } from './relatorios.js';
+import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico } from './relatorios.js';
 import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora } from './horarios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
@@ -146,8 +146,20 @@ rota('GET', '/api/horarios', () => obterHorarios(), { perm: 'cadastros|historico
 rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), { perm: 'cadastros' });
 
 // --- Alunos
-rota('GET', '/api/alunos', () => db.prepare(`SELECT a.*, t.nome AS turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
-                                             WHERE a.ativo = 1 ORDER BY a.nome`).all());
+rota('GET', '/api/alunos', () => {
+  const h = obterHorarios();
+  return db.prepare(`SELECT a.*, t.nome AS turma, t.periodo AS turma_periodo, t.horario_saida AS turma_saida FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
+                      WHERE a.ativo = 1 ORDER BY a.nome`).all()
+    .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a,
+      saida_turma: a.turma_id ? saidaDaTurma({ periodo: turma_periodo, horario_saida: turma_saida }, h) : null }));
+});
+/** Horários próprios (entrada/saída) vindos do formulário; undefined = manter os atuais. */
+function lerHorariosPessoa(dados, atual = {}) {
+  return {
+    entrada: dados.horario_entrada === undefined ? (atual.horario_entrada ?? null) : lerHora(dados.horario_entrada, 'Horário de entrada'),
+    saida: dados.horario_saida === undefined ? (atual.horario_saida ?? null) : lerHora(dados.horario_saida, 'Horário de saída'),
+  };
+}
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
 function gravarResponsaveisDoAluno(alunoId, responsaveis) {
   if (!Array.isArray(responsaveis)) return;
@@ -160,23 +172,27 @@ function gravarResponsaveisDoAluno(alunoId, responsaveis) {
   for (const id of ids) ins.run(id, alunoId);
 }
 rota('POST', '/api/alunos', async (req) => {
-  const { nome, turma_id, foto, responsaveis } = await lerJson(req);
+  const dados = await lerJson(req);
+  const { nome, turma_id, foto, responsaveis } = dados;
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  const hr = lerHorariosPessoa(dados);
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
-  const r = db.prepare('INSERT INTO alunos (nome, turma_id, foto) VALUES (?, ?, ?)').run(nome.trim(), turma_id || null, arq);
+  const r = db.prepare('INSERT INTO alunos (nome, turma_id, foto, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?)').run(nome.trim(), turma_id || null, arq, hr.entrada, hr.saida);
   const id = Number(r.lastInsertRowid);
   gravarResponsaveisDoAluno(id, responsaveis);
   transmitirFila();
   return { id };
 });
 rota('PUT', '/api/alunos/:id', async (req, p) => {
-  const { nome, turma_id, foto, responsaveis } = await lerJson(req);
-  const atual = db.prepare('SELECT foto FROM alunos WHERE id = ?').get(p.id);
+  const dados = await lerJson(req);
+  const { nome, turma_id, foto, responsaveis } = dados;
+  const atual = db.prepare('SELECT foto, horario_entrada, horario_saida FROM alunos WHERE id = ?').get(p.id);
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  const hr = lerHorariosPessoa(dados, atual);
   let arq = atual.foto;
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
-  db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ? WHERE id = ?').run(nome.trim(), turma_id || null, arq, p.id);
+  db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), turma_id || null, arq, hr.entrada, hr.saida, p.id);
   gravarResponsaveisDoAluno(Number(p.id), responsaveis);
   transmitirFila(); // painéis abertos mostram foto, turma e vínculos novos na hora
   return { ok: true };
@@ -231,14 +247,16 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   });
 
   rota('POST', `/api/${rotaBase}`, async (req) => {
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = await lerJson(req);
+    const dados = await lerJson(req);
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = dados;
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     if (!foto) throw erro400('A foto do rosto é obrigatória (usada no reconhecimento facial)');
+    const hr = tipo === 'funcionario' ? lerHorariosPessoa(dados) : { entrada: null, saida: null };
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
     const f = salvarFoto(foto, prefixoFoto);
-    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm);
+    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
     const id = Number(r.lastInsertRowid);
     if (tipo === 'responsavel') { gravarVinculos(id, alunos); transmitirFila(); }
     agendarSync(id);
@@ -246,15 +264,17 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   });
 
   rota('PUT', `/api/${rotaBase}/:id`, async (req, p) => {
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = await lerJson(req);
+    const dados = await lerJson(req);
+    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = dados;
     const atual = obter(p.id);
+    const hr = tipo === 'funcionario' ? lerHorariosPessoa(dados, atual) : { entrada: atual.horario_entrada, saida: atual.horario_saida };
     const consentimentoEm = consentimento === undefined ? atual.consentimento_em : consentimento ? (atual.consentimento_em || agoraLocal()) : null;
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
-    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, sync_status = 'pendente' WHERE id = ?")
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, p.id);
+    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, horario_entrada = ?, horario_saida = ?, sync_status = 'pendente' WHERE id = ?")
+      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);
     if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
     if (tipo === 'responsavel') transmitirFila(); // painéis abertos mostram os alunos vinculados na hora
     agendarSync(Number(p.id));
@@ -295,6 +315,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
 // --- Eventos / status
 rota('GET', '/api/eventos', (req) => consultarAcessos(lerFiltros(req.url)));
 rota('GET', '/api/atrasos', (req) => consultarAtrasos(lerFiltros(req.url)), { perm: 'historico' });
+rota('GET', '/api/frequencia', (req) => consultarFrequencia(lerFiltros(req.url)), { perm: 'historico' });
 rota('GET', '/api/relatorio/:tipo', (req, p, res) => {
   const tipo = p.tipo.replace(/\.xlsx$/, '');
   const { nome, buffer } = exportarXlsx(tipo, lerFiltros(req.url), obterIdentidade().nomeEscola, textoPolitica());

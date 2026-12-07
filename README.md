@@ -86,7 +86,8 @@ Sem essa configuração a instalação não valida tokens nem tem acesso de lice
 - **Funcionários** são cadastrados nos leitores (facial) mas **não entram na fila**.
 - **Inativar**: a pessoa continua no leitor com validade vencida, então o leitor nega o acesso; reativar devolve o acesso sem reenviar a foto.
 - **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
-- No Histórico, os acessos podem ser filtrados por responsáveis, funcionários, ambos ou não identificados, e por leitor.
+- **Horários de entrada e saída**: no aluno (a saída própria vale antes da da turma no atraso do responsável) e no funcionário (jornada).
+- O histórico tem duas abas: **Histórico alunos** (retiradas e acessos de responsáveis/não identificados) e **Histórico funcionários** (frequência diária: 1ª passagem = entrada, última = saída, com atraso na entrada, saída antecipada, sem saída e "em expediente"; passagens no leitor; Excel/PDF).
 
 ## LGPD
 - **Retenção:** acessos e retiradas são mantidos por 12 meses e fotos registradas pelos leitores por 30 dias (configurável em Admin → Backup → Retenção de dados); depois são eliminados automaticamente. A política aparece no Histórico, no Excel e no PDF.
@@ -114,7 +115,7 @@ Aba **Usuários** do admin. Cada usuário tem um perfil, e o perfil define as pe
 | Ver fila | Painel da TV |
 | Confirmar entrega | Botão Entregue, observação e desfazer |
 | Cadastros | Responsáveis, alunos e turmas |
-| Histórico | Histórico e exportações |
+| Histórico alunos / Histórico funcionários | Histórico, frequência e exportações |
 | Leitor | Ações dos leitores (saúde, câmera ao vivo, atualizar hora, buscar acessos, reenviar, reiniciar) |
 | Dispositivos | Cadastrar dispositivos e inserir tokens de licença |
 | Backup | Configurar e executar backups |
