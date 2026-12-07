@@ -33,9 +33,11 @@ const LICENCIADOR = config.licenca?.licenciadorSenhaHash ? {
   senhaHash: config.licenca.licenciadorSenhaHash,
 } : null;
 export const PERM_LICENCIADOR = 'licencas.gerar';
-// Gerador de tokens: usuário criado pelo licenciador com acesso total à administração da escola + gerar tokens
-// (não revoga, não importa backup pelo licenciador, não configura e-mail, não redefine o banco, não cria outros geradores).
-export const PERM_GERAR_TOKENS = 'licencas.tokens';
+// Usuários de acesso total (perfil interno "Gerador de tokens", nome mantido por compatibilidade): criados pelo
+// licenciador, administram a escola por completo (+ reset de fábrica), mas NÃO geram tokens nem entram no licenciamento.
+export const PERM_GERAR_TOKENS = 'licencas.tokens'; // legado: ninguém mais recebe (só o licenciador gera tokens)
+// Permissão interna dos usuários de acesso total (reset de fábrica do leitor); a escola não consegue concedê-la.
+export const PERM_SUPORTE = 'licencas.suporte';
 const PERFIL_GERADOR = 'Gerador de tokens';
 // O licenciador tem acesso a tudo: todas as permissões da escola + licenciamento.
 const PERMISSOES_LICENCIADOR = () => JSON.stringify([...Object.keys(PERMISSOES), PERM_LICENCIADOR, PERM_GERAR_TOKENS]);
@@ -119,11 +121,11 @@ export function garantirLicenciador() {
       .run(LICENCIADOR.nome, LICENCIADOR.login, LICENCIADOR.senhaHash, perfil.id);
   }
 }
-/** Perfil oculto dos geradores de tokens: todas as permissões da escola + gerar tokens (redefinido a cada início). */
+/** Perfil oculto dos usuários de acesso total: todas as permissões da escola + suporte (redefinido a cada início). */
 function perfilGerador() {
   let p = db.prepare('SELECT id FROM perfis WHERE nome = ? AND oculto = 1').get(PERFIL_GERADOR);
   if (!p) p = { id: Number(db.prepare('INSERT INTO perfis (nome, permissoes, oculto) VALUES (?, ?, 1)').run(PERFIL_GERADOR, '[]').lastInsertRowid) };
-  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...Object.keys(PERMISSOES), PERM_GERAR_TOKENS]), p.id);
+  db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...Object.keys(PERMISSOES), PERM_SUPORTE]), p.id);
   return p;
 }
 garantirLicenciador();
