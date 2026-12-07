@@ -46,14 +46,14 @@
     </section>
 
     <section class="cartao" data-so-licenciador hidden>
-      <h2>Geradores de tokens</h2>
-      <p class="aviso" style="margin-top:-8px">Acessos com <b>acesso total à administração da escola</b> (todas as funcionalidades) que também <b>geram tokens</b> de dispositivo.
-        Não revogam, não importam backup por aqui, não configuram e-mail, não redefinem o banco nem criam outros geradores. Cada um vê apenas os tokens que gerou. A senha inicial é trocada no primeiro acesso.</p>
+      <h2>Usuários com acesso total</h2>
+      <p class="aviso" style="margin-top:-8px">Usuários do fornecedor com <b>acesso total à administração da escola</b> (todas as funcionalidades, inclusive reset de fábrica do leitor).
+        <b>Não geram tokens</b> e não entram no licenciamento. Não aparecem na lista de usuários da escola. Entram pelo login normal do sistema; a senha inicial é trocada no primeiro acesso.</p>
       <form class="smtp" id="form-gerador" style="margin-bottom:var(--s-lg)">
         <label>Nome<input class="campo" name="nome" maxlength="80" required placeholder="Ex.: Revenda Sul"></label>
         <label>Login<input class="campo" name="login" maxlength="60" required autocomplete="off" placeholder="ex.: revenda.sul"></label>
         <label>Senha inicial <span class="dica">mín. 8</span><input class="campo" type="password" name="senha" minlength="8" required autocomplete="new-password"></label>
-        <div class="acoes-form"><span class="erro-txt" id="gerador-erro"></span><button class="btn btn-primario">Criar gerador</button></div>
+        <div class="acoes-form"><span class="erro-txt" id="gerador-erro"></span><button class="btn btn-primario">Criar usuário</button></div>
       </form>
       <table class="tabela" id="geradores"></table>
     </section>
@@ -129,7 +129,7 @@
       <div class="redef-grade">
         <div><h3>Será apagado</h3><ul id="redef-apagar"><li>Carregando…</li></ul></div>
         <div><h3>Será mantido</h3><ul>
-          <li>Licenciador e geradores de tokens</li><li>Licenças e tokens (um token usado não volta a valer)</li>
+          <li>Licenciador e usuários com acesso total</li><li>Licenças e tokens (um token usado não volta a valer)</li>
           <li>Identidade visual, e-mail (SMTP), backup e retenção</li><li>Dispositivos cadastrados <span class="aviso">(a não ser que marque abaixo)</span></li></ul></div>
       </div>
       <p class="aviso">Depois, a escola entra com o usuário <b>admin</b> e a senha inicial do <code>config.json</code> (troca exigida no primeiro acesso).

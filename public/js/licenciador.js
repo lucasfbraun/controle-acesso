@@ -36,22 +36,22 @@
       || vazioTd(principal ? 6 : 5, 'Nenhum token gerado ainda.'));
   }
 
-  // ---------- Geradores de tokens ----------
+  // ---------- Usuários de acesso total (rotas /geradores por compatibilidade) ----------
   async function geradores() {
     const lista = await api('GET', '/api/licenciador/geradores');
-    $('#geradores').innerHTML = `<tr><th>Nome</th><th>Login</th><th>Situação</th><th>Tokens gerados</th><th>Último acesso</th><th></th></tr>`
+    $('#geradores').innerHTML = `<tr><th>Nome</th><th>Login</th><th>Situação</th><th>Último acesso</th><th></th></tr>`
       + (lista.map((g) => `<tr><td><b style="font-weight:600">${esc(g.nome)}</b></td><td>${esc(g.login)}</td>
           <td>${g.ativo ? '<span class="selo selo-ok">Ativo</span>' : '<span class="selo selo-erro">Inativo</span>'}</td>
-          <td>${g.tokens}</td><td class="sub">${esc(g.ultimo_acesso || 'Nunca')}</td>
+          <td class="sub">${esc(g.ultimo_acesso || 'Nunca')}</td>
           <td class="acoes"><button class="btn btn-secundario" data-ger-ativo="${g.id}" data-ativo="${g.ativo}">${g.ativo ? 'Inativar' : 'Ativar'}</button>
             <button class="btn btn-secundario" data-ger-senha="${g.id}">Nova senha</button>
             <button class="btn btn-perigo" data-ger-excluir="${g.id}" data-nome="${esc(g.nome)}">Excluir</button></td></tr>`).join('')
-      || vazioTd(6, 'Nenhum gerador de tokens cadastrado.'));
+      || vazioTd(5, 'Nenhum usuário de acesso total cadastrado.'));
     window._geradores = lista;
   }
   $('#form-gerador').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target; $('#gerador-erro').textContent = '';
-    try { await api('POST', '/api/licenciador/geradores', { nome: f.nome.value, login: f.login.value, senha: f.senha.value }); f.reset(); toast('Gerador criado'); geradores(); }
+    try { await api('POST', '/api/licenciador/geradores', { nome: f.nome.value, login: f.login.value, senha: f.senha.value }); f.reset(); toast('Usuário criado'); geradores(); }
     catch (err) { $('#gerador-erro').textContent = err.message; }
   };
   document.addEventListener('click', async (e) => {
@@ -61,7 +61,7 @@
       if (g('[data-ger-ativo]')) {
         const b = g('[data-ger-ativo]'), x = dados(b.dataset.gerAtivo);
         await api('PUT', `/api/licenciador/geradores/${x.id}`, { nome: x.nome, login: x.login, ativo: !x.ativo });
-        toast(x.ativo ? 'Gerador inativado (sessões encerradas)' : 'Gerador ativado'); geradores();
+        toast(x.ativo ? 'Usuário inativado (sessões encerradas)' : 'Usuário ativado'); geradores();
       } else if (g('[data-ger-senha]')) {
         const x = dados(g('[data-ger-senha]').dataset.gerSenha);
         const senha = prompt(`Nova senha para ${x.nome} (mín. 8 caracteres). Ele troca no próximo acesso:`);
@@ -70,8 +70,8 @@
         toast('Senha redefinida');
       } else if (g('[data-ger-excluir]')) {
         const b = g('[data-ger-excluir]');
-        if (!confirm(`Excluir o gerador ${b.dataset.nome}? Os tokens que ele gerou continuam válidos.`)) return;
-        await api('DELETE', `/api/licenciador/geradores/${b.dataset.gerExcluir}`); toast('Gerador excluído'); geradores();
+        if (!confirm(`Excluir o usuário ${b.dataset.nome}?`)) return;
+        await api('DELETE', `/api/licenciador/geradores/${b.dataset.gerExcluir}`); toast('Usuário excluído'); geradores();
       }
     } catch (err) { toast(err.message); }
   });
@@ -160,7 +160,7 @@
     $('#tela-login').hidden = true; $('#app').hidden = false;
     document.querySelectorAll('[data-so-licenciador]').forEach((s) => { s.hidden = !principal; });
     $('.topo h1').textContent = principal ? 'Licenciamento de dispositivos' : 'Geração de tokens';
-    $('.topo .usuario').innerHTML = `${botaoTema()} ${principal || eu.permissoes.some((p) => !p.startsWith('licencas.')) ? '<a class="btn btn-terciario" href="/admin">Administração</a>' : ''} ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
+    $('.topo .usuario').innerHTML = `${botaoTema()} ${principal ? '<a class="btn btn-terciario" href="/admin">Administração</a>' : ''} ${icone('usuario')} ${esc(eu.nome)} <button class="btn btn-terciario" id="sair">${icone('sair')} Sair</button>`;
     $('#sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); mostrarLogin(); };
     const f = $('#form-gerar');
     if (!f.vencimento.value) { const d = new Date(); d.setFullYear(d.getFullYear() + 1); f.vencimento.value = d.toLocaleDateString('sv-SE'); }
