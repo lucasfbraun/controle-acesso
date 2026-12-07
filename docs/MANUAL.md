@@ -164,7 +164,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 ### 3.5 Som e tela cheia
 
 - Clique em **Ativar som** uma vez: a cada chegada toca um aviso. Depois disso, o som fica lembrado naquele navegador.
-- **Tela cheia:** o painel aberto pela administração já entra em tela cheia, e a administração continua em tela cheia ao voltar. Se sair dela (tecla **Esc**), use o botão de **tela cheia** no topo da administração (ao lado do botão de tema).
+- **Tela cheia:** o painel aberto pela administração já entra em tela cheia, e a administração continua em tela cheia ao voltar. Se sair dela (tecla **Esc** ou **F11**), no computador da escola basta clicar na tela que ela volta; em outros computadores, use o botão de **tela cheia** no topo da administração (ao lado do botão de tema).
 
 ---
 

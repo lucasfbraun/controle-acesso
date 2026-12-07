@@ -1432,6 +1432,15 @@
   }
   document.addEventListener('fullscreenchange', botaoTelaCheia);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && janelaSipre()) setTimeout(telaCheia, 300); });
+  // Janela do SIPRE: o Firefox recusa a tela cheia enquanto a janela ainda não tem foco (logo ao abrir) —
+  // tenta de novo até conseguir, ao ganhar foco e a cada clique (admin ou painel), mesmo após Esc/F11.
+  if (janelaSipre()) {
+    let tentativas = 0;
+    const insistir = setInterval(() => { if (document.fullscreenElement || ++tentativas > 60) return clearInterval(insistir); telaCheia(); }, 1000);
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) clearInterval(insistir); });
+    window.addEventListener('focus', () => setTimeout(telaCheia, 200));
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#btn-tela-cheia')) telaCheia(); }, true);
+  }
   botaoTelaCheia();
 
   function abrirPainel() {
@@ -1446,7 +1455,11 @@
     const tela = $('#painel-tela');
     tela.innerHTML = ''; tela.hidden = true; document.body.classList.remove('com-painel');
   }
-  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'sipre:fechar-painel') fecharPainel(); });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin) return;
+    if (e.data === 'sipre:fechar-painel') fecharPainel();
+    if (e.data === 'sipre:clique' && janelaSipre()) telaCheia(); // clique dentro do painel: volta à tela cheia
+  });
 
   async function iniciar() {
     eu = await api('GET', '/api/eu');

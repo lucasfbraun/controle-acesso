@@ -82,7 +82,7 @@ Ao final, **reinicie** (`sudo reboot`) e confira que tudo sobe sozinho (seção 
 |---|---|
 | Ir do painel para a administração | Botão **Administração** no topo do painel |
 | Voltar para o painel | Botão **Painel de retirada** no topo da administração (abre em tela cheia) |
-| Sair / voltar à tela cheia | **Esc** sai; o botão de tela cheia (ao lado do tema, no topo do admin) volta |
+| Sair / voltar à tela cheia | **Esc** ou **F11** saem; o próximo clique na tela volta à tela cheia (ou use o botão ao lado do tema, no topo do admin) |
 | Fechar o SIPRE | **Alt+F4** (para abrir de novo: atalho *SIPRE*) |
 | Ver se o serviço está rodando | `systemctl status sipre` |
 | Ver os logs | `journalctl -u sipre -f` (últimas linhas: `journalctl -u sipre -n 100`) |

@@ -6,6 +6,8 @@
   let eu = null, fonte = null;
   // Aberto dentro da administração (iframe): "Administração" fecha a camada; fora dela, abre /admin
   const embutido = window.parent !== window;
+  // Dentro do admin: avisa cada clique para a janela do SIPRE voltar à tela cheia (se alguém saiu com Esc/F11)
+  if (embutido) document.addEventListener('pointerdown', () => window.parent.postMessage('sipre:clique', location.origin), true);
   const temAdmin = () => !!eu && eu.permissoes.some((p) => !p.startsWith('painel.') && p !== 'licencas.tokens');
   const podeEntregar = () => !!eu && eu.permissoes.includes('painel.entregar');
 

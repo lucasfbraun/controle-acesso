@@ -333,6 +333,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 06/12/2026 (41) | Tela cheia da janela do SIPRE mais firme: ao abrir, tenta até a janela ganhar foco (o Firefox recusa antes); após Esc/F11, o próximo clique (admin ou painel) volta à tela cheia. |
 | 06/12/2026 (40) | Admin em tela cheia como o painel: a tela cheia passa a ser da página inteira (voltar do painel mantém); botão de tela cheia no topo; janela do SIPRE (?cheia=1) entra em tela cheia ao abrir e ao voltar de outra aba (ex.: relatório PDF). |
 | 06/12/2026 (39) | Painel de retirada dentro do admin (camada em tela cheia com iframe; frame-ancestors/X-Frame-Options passam a 'self'/SAMEORIGIN). Ubuntu: atalho único SIPRE, Firefox em janela normal com tela cheia automática (sem quiosque, para o admin imprimir/baixar); abrir-painel.sh migra quem tinha dois atalhos. README: link do guia consertado. |
 | 06/12/2026 (38) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário; mesmo arquivo da main; vai nos pacotes. |
