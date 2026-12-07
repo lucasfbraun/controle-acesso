@@ -121,7 +121,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
   - validado com capturas do painel, admin, janela de edição, licenciador e login nos dois temas
 
 ### Entregue em 29/11 (rodada 18)
-- [x] **Geradores de tokens** (F45): o licenciador cria acessos que só geram tokens de dispositivo
+- [x] **Geradores de tokens** (F45): o licenciador cria acessos com administração completa da escola (todas as funcionalidades, inclusive reset de fábrica do leitor) que também geram tokens de dispositivo
   - não revogam, não importam backup, não configuram e-mail, não veem licenças nem dados da escola (todas as rotas da escola respondem 403; o admin redireciona para a tela de tokens)
   - cada gerador vê só os tokens que gerou; o licenciador vê todos, com "gerado por"
   - licenciador cria, inativa (derruba a sessão), redefine senha e exclui; senha inicial trocada no 1º acesso; ocultos para a escola
@@ -334,6 +334,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 07/12/2026 (43) | Geradores de tokens (cadastrados no licenciador) passam a ter acesso total ao admin: todas as permissões da escola + gerar tokens + reset de fábrica do leitor; botões "Administração"/"Licenciamento" para ir e voltar. Continuam exclusivos do licenciador: revogar tokens, ver licenças/vencimentos, SMTP, importar backup pelo licenciador, redefinir o banco e cadastrar geradores. Teste F45 atualizado. |
 | 07/12/2026 (42) | Horários de entrada e saída no cadastro do aluno (saída própria vale antes da turma no atraso do responsável) e do funcionário (jornada). Histórico separado em duas abas: alunos/responsáveis e funcionários. Frequência diária dos funcionários (1ª passagem = entrada, última = saída; atraso, saída antecipada, sem saída, em expediente), resumo, filtro de ocorrências, Excel/PDF. Teste F58. |
 | 06/12/2026 (41) | Tela cheia da janela do SIPRE mais firme: ao abrir, tenta até a janela ganhar foco (o Firefox recusa antes); após Esc/F11, o próximo clique (admin ou painel) volta à tela cheia. |
 | 06/12/2026 (40) | Admin em tela cheia como o painel: a tela cheia passa a ser da página inteira (voltar do painel mantém); botão de tela cheia no topo; janela do SIPRE (?cheia=1) entra em tela cheia ao abrir e ao voltar de outra aba (ex.: relatório PDF). |

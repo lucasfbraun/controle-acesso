@@ -316,7 +316,7 @@
       $('#status').innerHTML = `<span title="${esc(l.dispositivos.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join('\n'))}"><span class="ponto ${l.ativos && l.conectados === l.ativos ? 'ok' : ''}"></span>${l.total ? `Leitores ${l.conectados}/${l.ativos}` : 'Nenhum leitor'}</span>
         <span class="extra">${s.pendentes ? `${s.pendentes} para sincronizar` : 'Sincronizado'}</span>
         <span class="extra">${s.paineis} painel(is)</span>
-        ${pode('licencas.gerar') ? `<a class="btn btn-terciario" href="/licenciador" title="Gerar tokens de licença">Licenciamento</a>` : ''}
+        ${pode('licencas.gerar') || pode('licencas.tokens') ? `<a class="btn btn-terciario" href="/licenciador" title="Gerar tokens de licença">Licenciamento</a>` : ''}
         <button class="btn btn-terciario" data-acao="minha-conta" title="Minha conta: ${esc(eu?.nome || '')}">${icone('usuario')} <span class="nome-usuario">${esc(eu?.nome || '')}</span></button>
         <button class="btn btn-terciario btn-icone" data-acao="sair" title="Sair" aria-label="Sair">${icone('sair')}</button>`;
     } catch { $('#status').innerHTML = '<span><span class="ponto"></span>Servidor offline</span>'; }
@@ -610,7 +610,7 @@
                 <button type="button" data-acao="recuperar" data-id="${d.id}">${icone('sincronizar')} Buscar acessos</button>
                 <button type="button" data-acao="reenviar-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('upload')} Reenviar todos os cadastros</button>
                 <button type="button" class="perigo" data-acao="reiniciar-disp" data-id="${d.id}" data-nome="${esc(d.nome)}">${icone('energia')} Reiniciar dispositivo</button>
-                ${pode('licencas.gerar') ? `<button type="button" class="perigo" data-acao="reset-disp" data-id="${d.id}">${icone('restaurar')} Reset de fábrica…</button>` : ''}` : ''}
+                ${pode('licencas.gerar') || pode('licencas.tokens') ? `<button type="button" class="perigo" data-acao="reset-disp" data-id="${d.id}">${icone('restaurar')} Reset de fábrica…</button>` : ''}` : ''}
               </div></details>` : ''}
             ${gerencia ? `<button class="btn btn-secundario" data-acao="edit-dispositivo" data-id="${d.id}">Editar</button>` : ''}</td></tr>`).join('')
           || vazio(6, res.disponiveis ? 'Nenhum dispositivo cadastrado. Clique em "Novo dispositivo".' : 'Nenhum dispositivo cadastrado. Insira um token de licença para começar.')}

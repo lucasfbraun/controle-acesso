@@ -692,7 +692,7 @@ test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async
   }
 });
 
-test('[F45] gerador de tokens: só gera tokens, nada mais', async () => {
+test('[F45] gerador de tokens: administração completa da escola + gerar tokens', async () => {
   assert.equal((await adm('POST', '/api/licenciador/geradores', { nome: 'X', login: 'x.gen', senha: 'senha-gerador-1' })).status, 403, 'escola não cria gerador');
   assert.equal((await lic('POST', '/api/licenciador/geradores', { nome: 'Revenda', login: 'licenciador', senha: 'senha-gerador-1' })).status, 400, 'login do licenciador');
   assert.equal((await lic('POST', '/api/licenciador/geradores', { nome: 'Revenda', login: 'rev.sul', senha: 'curta' })).status, 400, 'senha curta');
@@ -705,7 +705,9 @@ test('[F45] gerador de tokens: só gera tokens, nada mais', async () => {
   assert.equal((await gen('POST', '/api/login', { login: 'rev.sul', senha: 'senha-gerador-1' })).status, 200);
   const eu = (await gen('GET', '/api/eu')).corpo;
   assert.equal(eu.trocarSenha, true, 'troca a senha no primeiro acesso');
-  assert.deepEqual(eu.permissoes, ['licencas.tokens']);
+  assert.ok(eu.permissoes.includes('licencas.tokens') && !eu.permissoes.includes('licencas.gerar'), 'gera tokens, mas não é licenciador');
+  const daEscola = (await lic('GET', '/api/perfis')).corpo.find((p) => p.nome === 'Administrador').permissoes;
+  for (const p of daEscola) assert.ok(eu.permissoes.includes(p), `tem a permissão da escola ${p}`);
   assert.equal((await gen('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).status, 403, 'antes de trocar a senha');
   assert.equal((await gen('POST', '/api/eu/senha', { atual: 'senha-gerador-1', nova: 'senha-gerador-2' })).status, 200);
 
@@ -718,19 +720,25 @@ test('[F45] gerador de tokens: só gera tokens, nada mais', async () => {
   assert.ok(todos.length > 2, 'licenciador vê todos');
   assert.equal(todos.find((x) => x.id === tk.corpo[0].id).gerado_por_nome, 'Revenda Sul (rev.sul)', 'registra quem gerou');
 
-  // Nada além de gerar tokens
-  const bloqueadas = [['POST', '/api/licenciador/revogar', { id: tk.corpo[0].id }], ['GET', '/api/licenciador/licencas'], ['GET', '/api/licenciador/smtp'],
-    ['GET', '/api/licenciador/geradores'], ['POST', '/api/licenciador/importar'], ['GET', '/api/licenciador/backups'], ['GET', '/api/responsaveis'],
-    ['GET', '/api/usuarios'], ['GET', '/api/dispositivos/0'], ['GET', '/api/licencas'], ['GET', '/api/fila'], ['GET', '/api/backup'], ['GET', '/api/diagnostico/rotas'],
-    ['PUT', '/api/identidade', { nomeEscola: 'x' }], ['POST', '/api/licencas', { token: tk.corpo[1].token }]];
-  for (const [m, url, corpo] of bloqueadas) {
-    const s = (await gen(m, url, corpo)).status;
-    assert.ok(s === 403 || s === 404, `${m} ${url} bloqueado (veio ${s})`);
+  // Administração da escola: tudo liberado
+  for (const url of ['/api/responsaveis', '/api/usuarios', '/api/perfis', '/api/licencas', '/api/fila', '/api/dispositivos', '/api/turmas', '/api/alunos', '/api/diagnostico/rotas']) {
+    assert.equal((await gen('GET', url)).status, 200, `GET ${url} liberado para o gerador`);
+  }
+  assert.ok(!(await gen('GET', '/api/usuarios')).corpo.some((u) => u.login === 'rev.sul' || u.login === 'licenciador'), 'acessos ocultos continuam ocultos');
+  assert.equal((await gen('POST', '/api/dispositivos/999999/reset-fabrica', { modo: 'manter', senha: 'senha-gerador-2', confirmacao: 'x' })).status, 404, 'reset de fábrica liberado (dispositivo inexistente → 404, não 403)');
+  assert.equal((await adm('POST', '/api/dispositivos/999999/reset-fabrica', { modo: 'manter', senha: 'x', confirmacao: 'x' })).status, 403, 'admin da escola continua sem reset');
+  // Funções exclusivas do licenciador continuam fechadas
+  const soLicenciador = [['POST', '/api/licenciador/revogar', { id: tk.corpo[0].id }], ['GET', '/api/licenciador/licencas'], ['GET', '/api/licenciador/smtp'],
+    ['GET', '/api/licenciador/geradores'], ['POST', '/api/licenciador/geradores', { nome: 'Y', login: 'y.gen', senha: 'senha-gerador-9' }],
+    ['POST', '/api/licenciador/importar'], ['GET', '/api/licenciador/backups'], ['GET', '/api/licenciador/redefinir']];
+  for (const [m, url, corpo] of soLicenciador) {
+    const st = (await gen(m, url, corpo)).status;
+    assert.ok(st === 403 || st === 404, `${m} ${url} só do licenciador (veio ${st})`);
   }
   assert.equal((await gen('GET', '/api/licenciador/tokens')).status, 200);
-  // Varredura: nenhuma rota GET (fora tokens e o próprio usuário) responde ao gerador
+  // Varredura: das rotas GET do licenciador, só a de tokens responde ao gerador
   const rotasTodas = (await lic('GET', '/api/diagnostico/rotas')).corpo;
-  for (const r of rotasTodas.filter((x) => x.metodo === 'GET' && !x.publica && !x.rota.includes(':') && !['/api/eu', '/api/licenciador/tokens'].includes(x.rota))) {
+  for (const r of rotasTodas.filter((x) => x.metodo === 'GET' && !x.publica && !x.rota.includes(':') && x.rota.startsWith('/api/licenciador') && x.rota !== '/api/licenciador/tokens')) {
     assert.equal((await gen('GET', r.rota)).status, 403, `GET ${r.rota} fechado para o gerador`);
   }
 
@@ -1011,7 +1019,7 @@ test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábric
     const re = await adm('POST', `/api/leitor/${dispId}/reenviar`);
     assert.equal(re.status, 200); assert.ok(re.corpo.pessoas >= 1);
 
-    // Reset de fábrica: só o licenciador, com senha e nome digitado
+    // Reset de fábrica: só o licenciador (e geradores de tokens, ver F45), com senha e nome digitado
     const url = `/api/dispositivos/${dispId}/reset-fabrica`;
     assert.equal((await adm('POST', url, { modo: 'manter', senha: 'x', confirmacao: 'Leitor Saude' })).status, 403, 'admin da escola não faz reset');
     assert.equal((await lic('POST', url, { modo: 'manter', senha: SENHA_LIC, confirmacao: 'outro' })).status, 400, 'nome errado');
