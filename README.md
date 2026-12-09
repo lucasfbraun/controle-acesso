@@ -122,7 +122,7 @@ Cada usuário pode ter um **e-mail** (opcional), usado no "Esqueceu a senha?".
 Perfis padrão: **Administrador** (tudo), **Secretaria** (cadastros, histórico e painel) e **Portaria** (ver fila e confirmar entrega). A TV também exige login, e cada entrega registra **quem confirmou**.
 
 ## Identidade visual
-Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: botões e etiqueta da turma; destaque: contador e chegada nova; **menu da administração**: cor da fonte e do passar o mouse, separadas para o modo claro e o escuro, vazio = padrão do tema, com prévia e aviso de pouco contraste). Os painéis abertos atualizam na hora.
+Na aba **Identidade visual** do admin: nome da escola, logo e cores (primária: botões e etiqueta da turma; destaque: contador e chegada nova; **menu da administração**: cor da fonte e do passar o mouse, separadas para o modo claro e o escuro, vazio = padrão do tema; e **cores por item**: fonte e fundo de cada aba, normal e ao passar o mouse, separadas por modo; com prévia e aviso de pouco contraste). Os painéis abertos atualizam na hora.
 
 **Logo recomendada:** SVG ou PNG com fundo transparente, horizontal ~4:1 (ex.: 800 × 200 px), mínimo 400 × 100 px, até 100 KB, legível sobre fundo claro. Exibida com 48 px de altura no painel e 36 px no admin.
 

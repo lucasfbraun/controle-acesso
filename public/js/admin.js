@@ -689,6 +689,11 @@
             ${[['Claro', 'Modo claro'], ['Escuro', 'Modo escuro']].map(([m, rot]) => `<div class="linha">
               ${[['menuCor' + m, 'Fonte', rot], ['menuHover' + m, 'Passar o mouse', rot]].map(([k, t, r]) => `<label class="l">${t} · ${r}<div class="cor"><input type="color" name="${k}" value="${i[k] || CORES_MENU_PADRAO[k]}"><input class="campo" data-hex="${k}" value="${i[k] || ''}" maxlength="7" placeholder="padrão ${CORES_MENU_PADRAO[k]}"></div></label>`).join('')}
             </div>`).join('')}
+            <div class="l">Cores por item do menu <span class="dica">Fonte e fundo de cada aba, normal e ao passar o mouse (também a aba aberta). Sem cor de mouse = a cor normal do item; sem cor nenhuma = cor geral acima. Clique no quadrado para escolher; × volta ao padrão.</span>
+              <div class="mi-topo"><div class="mi-modos"><button type="button" data-mi-modo="claro" class="ativo">Modo claro</button><button type="button" data-mi-modo="escuro">Modo escuro</button></div>
+                <button type="button" class="btn btn-terciario" id="mi-copiar">Copiar do modo escuro</button></div>
+              <div id="mi-editor"></div>
+            </div>
 
             <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Tela de login</h3><span class="dica">Vale para o login da administração e do painel da TV.</span></div>
             <div class="linha">
@@ -739,19 +744,60 @@
   const FUNDO_MENU = { Claro: '#e9ebe8', Escuro: '#252527' };
   const luminancia = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrasteEntre = (a, b) => { const [x, y] = [luminancia(a), luminancia(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  // Cores por item do menu: propriedade → [rótulo, variável CSS usada em admin.css]
+  const PROPS_ITEM = [['cor', 'Fonte', '--mi-cor'], ['fundo', 'Fundo', '--mi-fundo'], ['corHover', 'Fonte (mouse)', '--mi-cor-h'], ['fundoHover', 'Fundo (mouse)', '--mi-fundo-h']];
+  let miModo = 'claro';
+  const itensMenu = () => [...document.querySelectorAll('#abas button[data-aba]')].map((b) => [b.dataset.aba, b.textContent.trim()]);
+  const corItem = (aba, modo, p) => identForm?.menuItens?.[aba]?.[modo]?.[p] || null;
+  /** Cores que o item terá no modo M ('Claro'/'Escuro'): as próprias ou as gerais. fundo null = fundo do menu. */
+  function coresEfetivas(aba, M) {
+    const modo = M.toLowerCase();
+    const fundo = corItem(aba, modo, 'fundo');
+    return { cor: corItem(aba, modo, 'cor') || identForm['menuCor' + M] || CORES_MENU_PADRAO['menuCor' + M], fundo,
+      corHover: corItem(aba, modo, 'corHover') || corItem(aba, modo, 'cor') || identForm['menuHover' + M] || CORES_MENU_PADRAO['menuHover' + M], fundoHover: corItem(aba, modo, 'fundoHover') || fundo };
+  }
+  function definirCorItem(aba, p, valor) {
+    const m = identForm.menuItens;
+    if (valor) { ((m[aba] ??= {})[miModo] ??= {})[p] = valor; return; }
+    if (!m[aba]?.[miModo]) return;
+    delete m[aba][miModo][p];
+    if (!Object.keys(m[aba][miModo]).length) delete m[aba][miModo];
+    if (!Object.keys(m[aba]).length) delete m[aba];
+  }
+  function editorItens() {
+    const el = $('#mi-editor'); if (!el || !identForm) return;
+    const M = miModo === 'claro' ? 'Claro' : 'Escuro';
+    document.querySelectorAll('[data-mi-modo]').forEach((b) => b.classList.toggle('ativo', b.dataset.miModo === miModo));
+    $('#mi-copiar').textContent = `Copiar do modo ${miModo === 'claro' ? 'escuro' : 'claro'}`;
+    el.innerHTML = `<table class="mi-tabela"><thead><tr><th>Item</th>${PROPS_ITEM.map(([, t]) => `<th>${t}</th>`).join('')}<th></th></tr></thead><tbody>${itensMenu().map(([aba, rot]) => {
+      const ef = coresEfetivas(aba, M);
+      const mostra = { cor: ef.cor, fundo: ef.fundo || FUNDO_MENU[M], corHover: ef.corHover, fundoHover: ef.fundoHover || FUNDO_MENU[M] };
+      return `<tr data-mi="${esc(aba)}"><td>${esc(rot)}</td>${PROPS_ITEM.map(([p, t]) => { const v = corItem(aba, miModo, p);
+        return `<td><span class="mi-cel${v ? '' : ' vazio'}"><input type="color" data-mi-prop="${p}" value="${v || mostra[p]}" title="${t} · ${esc(rot)}${v ? '' : ' (padrão)'}"><button type="button" data-mi-x="${p}" title="Voltar ao padrão" ${v ? '' : 'hidden'}>×</button></span></td>`; }).join('')}
+        <td><button type="button" data-mi-limpar title="Tirar todas as cores deste item neste modo" ${identForm.menuItens[aba]?.[miModo] ? '' : 'hidden'}>Limpar</button></td></tr>`;
+    }).join('')}</tbody></table>`;
+  }
   function previaMenu() {
     const el = $('#previa-menu'); if (!el || !identForm) return;
-    el.innerHTML = ['Claro', 'Escuro'].map((m) => {
-      const texto = identForm['menuCor' + m] || CORES_MENU_PADRAO['menuCor' + m], hover = identForm['menuHover' + m] || CORES_MENU_PADRAO['menuHover' + m];
-      const ruins = [['fonte', texto], ['passar o mouse', hover]].filter(([, c]) => contrasteEntre(c, FUNDO_MENU[m]) < 3).map(([n]) => n);
-      return `<div class="pm pm-${m.toLowerCase()}" style="--pm-texto:${texto};--pm-hover:${hover}"><span class="pm-rotulo">Modo ${m.toLowerCase()}</span>
-        <div class="pm-abas"><span class="pm-ativo">Responsáveis</span><span>Alunos</span><span class="pm-hover" title="Simula o mouse por cima">Turmas</span></div>
-        ${ruins.length ? `<span class="pm-aviso">Pouco contraste: ${ruins.join(' e ')} difícil de ler neste modo.</span>` : ''}</div>`;
+    el.innerHTML = ['Claro', 'Escuro'].map((M) => {
+      const modo = M.toLowerCase(), ruins = [];
+      const texto = identForm['menuCor' + M] || CORES_MENU_PADRAO['menuCor' + M], hover = identForm['menuHover' + M] || CORES_MENU_PADRAO['menuHover' + M];
+      const abas = itensMenu().map(([aba, rot]) => {
+        const ef = coresEfetivas(aba, M);
+        if (contrasteEntre(ef.cor, ef.fundo || FUNDO_MENU[M]) < 3 || contrasteEntre(ef.corHover, ef.fundoHover || FUNDO_MENU[M]) < 3) ruins.push(rot);
+        const vars = PROPS_ITEM.filter(([p]) => corItem(aba, modo, p)).map(([p, , v]) => `${v}:${corItem(aba, modo, p)}`).join(';');
+        return `<span class="${aba === 'identidade' ? 'pm-ativo' : ''}" style="${vars}">${esc(rot)}</span>`;
+      }).join('');
+      return `<div class="pm pm-${modo}" style="--pm-texto:${texto};--pm-hover:${hover}"><span class="pm-rotulo">Modo ${modo} · passe o mouse nos itens</span>
+        <div class="pm-abas">${abas}</div>
+        ${ruins.length ? `<span class="pm-aviso">Pouco contraste (difícil de ler): ${esc(ruins.join(', '))}.</span>` : ''}</div>`;
     }).join('');
   }
+
   function montarIdentidade() {
     const f = $('#form-ident'); if (!f) return;
     identForm = { ...identidade, logoNovo: null, removerLogo: false, loginLogoNovo: null, removerLoginLogo: false, loginFundoNovo: null, removerLoginFundo: false };
+    identForm.menuItens = JSON.parse(JSON.stringify(identidade.menuItens || {}));
     const previa = () => {
       const contraste = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); const L = 0.2126 * r + 0.7152 * g + 0.0722 * b; return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#fff' : '#111'; };
       const logoSrc = identForm.logoNovo || (!identForm.removerLogo && identidade.logo ? '/marca/' + encodeURIComponent(identidade.logo) : null);
@@ -775,11 +821,11 @@
         <div class="pl-campo"></div><div class="pl-campo"></div><div class="pl-botao" style="background:${identForm.corPrimaria}"></div></div>`;
     };
     const syncCor = (nome, valor) => {
-      if (nome in CORES_MENU_PADRAO && valor === '') { identForm[nome] = null; f[nome].value = CORES_MENU_PADRAO[nome]; $(`[data-hex=${nome}]`, f).value = ''; previaMenu(); return; }
+      if (nome in CORES_MENU_PADRAO && valor === '') { identForm[nome] = null; f[nome].value = CORES_MENU_PADRAO[nome]; $(`[data-hex=${nome}]`, f).value = ''; previaMenu(); editorItens(); return; }
       if (!/^#[0-9a-f]{6}$/i.test(valor)) return;
       identForm[nome] = valor.toLowerCase();
       f[nome].value = identForm[nome]; $(`[data-hex=${nome}]`, f).value = identForm[nome];
-      previa(); previaMenu();
+      previa(); previaMenu(); if (nome in CORES_MENU_PADRAO) editorItens();
     };
     for (const nome of ['corPrimaria', 'corDestaque', 'loginCorFundo', ...Object.keys(CORES_MENU_PADRAO)]) {
       f[nome].oninput = () => syncCor(nome, f[nome].value);
@@ -810,19 +856,45 @@
       $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
     };
     $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
-    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#38c808'); syncCor('corDestaque', '#38c808'); syncCor('loginCorFundo', '#f4f6f3'); for (const k of Object.keys(CORES_MENU_PADRAO)) syncCor(k, ''); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#38c808'); syncCor('corDestaque', '#38c808'); syncCor('loginCorFundo', '#f4f6f3'); for (const k of Object.keys(CORES_MENU_PADRAO)) syncCor(k, ''); identForm.menuItens = {}; editorItens(); previaMenu(); };
     f.onsubmit = async (e) => {
       e.preventDefault(); $('#ident-erro').textContent = '';
       try {
         identidade = await api('PUT', '/api/identidade', { nomeEscola: f.nomeEscola.value, corPrimaria: identForm.corPrimaria, corDestaque: identForm.corDestaque,
           logo: identForm.logoNovo || undefined, removerLogo: identForm.removerLogo,
           loginTitulo: f.loginTitulo.value, loginMensagem: f.loginMensagem.value, loginCorFundo: identForm.loginCorFundo,
-          ...Object.fromEntries(Object.keys(CORES_MENU_PADRAO).map((k) => [k, identForm[k] || ''])),
+          ...Object.fromEntries(Object.keys(CORES_MENU_PADRAO).map((k) => [k, identForm[k] || ''])), menuItens: identForm.menuItens,
           loginLogoNovo: identForm.loginLogoNovo || undefined, removerLoginLogo: identForm.removerLoginLogo,
           loginFundoNovo: identForm.loginFundoNovo || undefined, removerLoginFundo: identForm.removerLoginFundo });
         aplicarMarca(identidade, 'Administração'); toast('Identidade salva. Os painéis abertos já foram atualizados.'); render();
       } catch (err) { $('#ident-erro').textContent = err.message; }
     };
+    // Editor de cores por item: escolher (sem redesenhar, para não fechar o seletor), × volta ao padrão, Limpar, modo e copiar
+    const editor = $('#mi-editor');
+    editor.oninput = (e) => {
+      const i = e.target.closest('[data-mi-prop]'); if (!i) return;
+      definirCorItem(i.closest('[data-mi]').dataset.mi, i.dataset.miProp, i.value.toLowerCase());
+      i.parentElement.classList.remove('vazio'); i.parentElement.querySelector('[data-mi-x]').hidden = false;
+      i.closest('tr').querySelector('[data-mi-limpar]').hidden = false; previaMenu();
+    };
+    editor.onclick = (e) => {
+      const tr = e.target.closest('[data-mi]'); if (!tr) return;
+      const x = e.target.closest('[data-mi-x]');
+      if (x) definirCorItem(tr.dataset.mi, x.dataset.miX, null);
+      else if (e.target.closest('[data-mi-limpar]')) for (const [p] of PROPS_ITEM) definirCorItem(tr.dataset.mi, p, null);
+      else return;
+      editorItens(); previaMenu();
+    };
+    document.querySelectorAll('[data-mi-modo]').forEach((b) => { b.onclick = () => { miModo = b.dataset.miModo; editorItens(); }; });
+    $('#mi-copiar').onclick = () => {
+      const outro = miModo === 'claro' ? 'escuro' : 'claro';
+      for (const [aba, m] of Object.entries(identForm.menuItens)) {
+        if (m[outro]) m[miModo] = { ...m[outro] }; else delete m[miModo];
+        if (!Object.keys(m).length) delete identForm.menuItens[aba];
+      }
+      editorItens(); previaMenu();
+    };
+    miModo = 'claro'; editorItens();
     previa(); previaMenu();
   }
 

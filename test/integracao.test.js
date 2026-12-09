@@ -336,7 +336,19 @@ test('[F23] [F24] identidade visual e tela de login', async () => {
   const ident = (await anon('GET', '/api/identidade')).corpo;
   assert.equal(ident.menuCorClaro, null); assert.equal(ident.menuHoverClaro, null); assert.equal(ident.menuCorEscuro, null);
   const adminCss = await (await fetch(B + '/css/admin.css')).text();
-  assert.match(adminCss, /nav button:hover \{ color: var\(--menu-hover/, 'menu usa as variáveis');
+  assert.match(adminCss, /nav button:hover \{ color: var\(--mi-cor-h, var\(--mi-cor, var\(--menu-hover/, 'menu usa as variáveis (mouse do item, fonte do item, geral)');
+  // Cores por item do menu: fonte/fundo normal e ao passar o mouse, separadas por modo
+  assert.equal((await adm('PUT', '/api/identidade', { menuItens: { 'a"b': { claro: { cor: '#111111' } } } })).status, 400, 'item inválido');
+  assert.equal((await adm('PUT', '/api/identidade', { menuItens: { alunos: { claro: { cor: 'azul' } } } })).status, 400, 'cor inválida');
+  await adm('PUT', '/api/identidade', { menuItens: { alunos: { claro: { cor: '#111111', fundo: '#FFEEAA', corHover: '' }, escuro: { fundoHover: '#222222' } }, turmas: { claro: {} } } });
+  const salvoItens = (await anon('GET', '/api/identidade')).corpo.menuItens;
+  assert.deepEqual(salvoItens, { alunos: { claro: { cor: '#111111', fundo: '#ffeeaa' }, escuro: { fundoHover: '#222222' } } }, 'só guarda o que tem cor');
+  const cssItens = await (await fetch(B + '/identidade.css')).text();
+  assert.match(cssItens, /nav button\[data-aba="alunos"\] \{ --mi-cor: #111111; --mi-fundo: #ffeeaa; --mi-cor-h: initial; --mi-fundo-h: initial; \}/);
+  assert.match(cssItens, /:root\[data-tema="escuro"\] nav button\[data-aba="alunos"\] \{ --mi-cor: initial; --mi-fundo: initial; --mi-cor-h: initial; --mi-fundo-h: #222222; \}/, 'escuro não herda o claro');
+  assert.doesNotMatch(cssItens, /data-aba="turmas"/);
+  await adm('PUT', '/api/identidade', { menuItens: {} });
+  assert.doesNotMatch(await (await fetch(B + '/identidade.css')).text(), /data-aba=/, 'limpar remove as cores dos itens');
 });
 
 test('[F14] [F15] [F31] licenças, tokens e dispositivos', async () => {
