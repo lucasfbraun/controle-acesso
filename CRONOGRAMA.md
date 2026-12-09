@@ -334,6 +334,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 09/12/2026 (45) | Cadastros sem memória: o navegador não sugere mais nomes, documentos, telefones etc. digitados antes nem preenche senhas salvas fora do login (`public/js/sem-memoria.js` em todas as páginas, inclusive formulários montados depois). Conferido em navegador em todas as abas e formulários "Novo". |
 | 07/12/2026 (44) | Usuários criados pelo licenciador deixam de gerar tokens: só administração completa da escola + reset de fábrica (permissão interna `licencas.suporte`, que a escola não concede). Seção renomeada para "Usuários com acesso total"; entram pelo login normal. Teste F45 atualizado. |
 | 07/12/2026 (43) | Geradores de tokens (cadastrados no licenciador) passam a ter acesso total ao admin: todas as permissões da escola + gerar tokens + reset de fábrica do leitor; botões "Administração"/"Licenciamento" para ir e voltar. Continuam exclusivos do licenciador: revogar tokens, ver licenças/vencimentos, SMTP, importar backup pelo licenciador, redefinir o banco e cadastrar geradores. Teste F45 atualizado. |
 | 07/12/2026 (42) | Horários de entrada e saída no cadastro do aluno (saída própria vale antes da turma no atraso do responsável) e do funcionário (jornada). Histórico separado em duas abas: alunos/responsáveis e funcionários. Frequência diária dos funcionários (1ª passagem = entrada, última = saída; atraso, saída antecipada, sem saída, em expediente), resumo, filtro de ocorrências, Excel/PDF. Teste F58. |

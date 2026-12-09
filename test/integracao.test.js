@@ -692,6 +692,15 @@ test('[F44] modo escuro: script de tema no <head> e paleta escura no CSS', async
   }
 });
 
+test('cadastros sem memória: o navegador não sugere dados digitados antes', async () => {
+  const js = await (await fetch(B + '/js/sem-memoria.js')).text();
+  assert.match(js, /'autocomplete', 'off'/); assert.match(js, /new-password/); assert.match(js, /MutationObserver/);
+  for (const pag of ['/admin', '/painel.html', '/licenciador', '/redefinir-senha']) {
+    const html = await (await fetch(B + pag)).text();
+    assert.ok(html.includes('<script src="/js/sem-memoria.js"></script>'), `${pag}: carrega sem-memoria.js`);
+  }
+});
+
 test('[F45] usuários de acesso total: administração completa da escola, sem gerar tokens', async () => {
   assert.equal((await adm('POST', '/api/licenciador/geradores', { nome: 'X', login: 'x.gen', senha: 'senha-gerador-1' })).status, 403, 'escola não cria');
   assert.equal((await lic('POST', '/api/licenciador/geradores', { nome: 'Suporte', login: 'licenciador', senha: 'senha-gerador-1' })).status, 400, 'login do licenciador');

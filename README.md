@@ -190,6 +190,7 @@ docs/intelbras/       documentação oficial (PDF)
 ```
 
 ## Segurança do código
+- **Cadastros sem memória:** nenhum campo deixa o navegador sugerir dados digitados antes (nomes, documentos, telefones) nem preencher senhas salvas fora das telas de login (`public/js/sem-memoria.js`). Sugestões gravadas antes desta versão somem ao limpar os "dados de formulário" do navegador.
 - **Sem JavaScript inline:** os HTML não têm `<script>` embutido nem atributos `on...=`; todo o comportamento fica em `public/js/` e os estilos em `public/css/`. Fotos que não carregam são trocadas por um marcador por um listener central (`data-fallback`).
 - **Cabeçalhos em todas as respostas:** CSP (`script-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` e `Permissions-Policy` (câmera só no próprio site). Assim, uma falha de escape não vira código executável. Mantenha o padrão: nada de `onclick=`, `<script>` inline ou recursos de outros sites.
 - **Login:** limite de tentativas (8 por login+IP e 30 por IP em 15 min), mesmo custo de tempo para login inexistente, cookie `HttpOnly`/`SameSite=Strict` (+ `Secure` no HTTPS); trocar a senha encerra as outras sessões.
