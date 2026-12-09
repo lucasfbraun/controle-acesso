@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **54 funcionalidades**, 51 testes.
+Total: **54 funcionalidades**, 52 testes.
 
 ## Acesso
 
@@ -41,7 +41,6 @@ Total: **54 funcionalidades**, 51 testes.
 | F17 | **Leitura de reconhecimentos** — Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification). | Automática | `—` | receptor push de eventos (/notification)<br>parser de registros do recordFinder |
 | F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio |
 | F41 | **Revogação de licenças** — O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita. | /licenciador → Revogar licenças | `licencas.gerar` | escola não vê vencimento; licenciador revoga e desfaz |
-| F45 | **Usuários com acesso total** — O licenciador cria usuários ocultos com acesso total à administração da escola (todas as funcionalidades, inclusive reset de fábrica do leitor). Não geram tokens nem acessam o licenciamento; não aparecem na lista de usuários da escola. Ativar, inativar, nova senha e excluir. | /licenciador → Usuários com acesso total | `licencas.gerar` | usuários de acesso total: administração completa da escola, sem gerar tokens |
 | F54 | **Saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica** — Saúde: relógio, firmware e recursos liberados, pessoas/faces no aparelho × sistema e alertas; câmera ao vivo (snapshot.cgi, sem gravar); reenviar todos os cadastros; reset de fábrica mantendo usuários (type=1) ou apagando tudo (type=0), só licenciador e usuários com acesso total, com senha e nome digitado. | Admin → Dispositivos → Ações | `leitor` | saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado) |
 | F52 | **Ações do dispositivo: atualizar hora e reiniciar** — Menu Ações por leitor conectado: atualizar hora (informa a diferença), buscar acessos e reiniciar (magicBox.cgi?action=reboot, com confirmação e situação "Reiniciando…" até o leitor voltar). | Admin → Dispositivos → Ações | `leitor` | operações do dispositivo: atualizar hora e reiniciar (leitor simulado) |
 
@@ -68,7 +67,7 @@ Total: **54 funcionalidades**, 51 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
-| F23 | **Identidade visual** — Nome da escola, logo e cores com contraste automático. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
+| F23 | **Identidade visual** — Nome da escola, logo e cores com contraste automático; cor da fonte e do passar o mouse do menu do admin, para o modo claro e o escuro. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F24 | **Tela de login personalizada** — Logo, título, mensagem, cor e imagem de fundo do login. | Admin → Identidade visual | `identidade` | identidade visual e tela de login |
 | F44 | **Modo escuro** — Automático (segue o sistema), claro ou escuro; lembrado por navegador; sem piscar ao abrir; logos ganham placa clara no escuro. | Botão de tema no cabeçalho (painel, admin e licenciador) | `—` | modo escuro: script de tema no <head> e paleta escura no CSS |
 | F49 | **Paleta e logo Lima e Lima** — Verde da logo (#38c808) em todos os botões (texto escuro) e destaques, links em verde mais fechado, neutros esverdeados e preto da logo no escuro; mantém fonte, raios e estilo Apple. Logo Lima e Lima nos cabeçalhos e logins (versões para claro e escuro); cores azuis padrão antigas migram sozinhas. | Painel, admin, licenciador e telas de login | `—` | paleta e logo Lima e Lima no painel, admin e licenciador |
@@ -101,15 +100,16 @@ Total: **54 funcionalidades**, 51 testes.
 | F43 | **E-mail (SMTP / Brevo)** — Configuração SMTP com padrões do Brevo (smtp-relay.brevo.com, 587 STARTTLS / 465 SSL), chave cifrada e envio de teste. | /licenciador → E-mail (SMTP) | `licencas.gerar` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |
 
+## Licenciador
+
+| Código | Funcionalidade | Onde | Permissão | Testes |
+|---|---|---|---|---|
+| F45 | **Usuários com acesso total** — O licenciador cria usuários ocultos com acesso total à administração da escola (todas as funcionalidades, inclusive reset de fábrica do leitor). Não geram tokens nem acessam o licenciamento; não aparecem na lista de usuários da escola. Ativar, inativar, nova senha e excluir. | /licenciador → Usuários com acesso total | `licencas.gerar` | usuários de acesso total: administração completa da escola, sem gerar tokens |
+| F50 | **Redefinir banco de dados** — Apaga usuários da escola, perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos e histórico; recria o admin inicial (troca obrigatória). Mantém licenciador, geradores, licenças/tokens, revogações, identidade, e-mail, backup e retenção (dispositivos opcionalmente). Senha do licenciador + frase REDEFINIR, backup de segurança antes, remoção nos leitores conectados. | Licenciador → Redefinir banco de dados | `licenciador` | licenciador redefine o banco de dados (escola volta ao estado de instalação nova) |
+| F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |
+
 ## Segurança
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
 | F51 | **CSP e endurecimento** — Sem JavaScript inline (CSS/JS em public/css e public/js); CSP script-src self e cabeçalhos de segurança; limite de tentativas de login; push só de leitores cadastrados; teste de leitor não envia senha a outro IP; backup só em disco local, nomes validados e sem acessos de licenciamento; erros internos genéricos. | Todas as páginas e a API | `—` | backup forjado não concede acesso de licenciamento<br>segurança: CSP, sem script inline, URL malformada, push, login e leitor |
-
-## Licenciador
-
-| Código | Funcionalidade | Onde | Permissão | Testes |
-|---|---|---|---|---|
-| F50 | **Redefinir banco de dados** — Apaga usuários da escola, perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos e histórico; recria o admin inicial (troca obrigatória). Mantém licenciador, geradores, licenças/tokens, revogações, identidade, e-mail, backup e retenção (dispositivos opcionalmente). Senha do licenciador + frase REDEFINIR, backup de segurança antes, remoção nos leitores conectados. | Licenciador → Redefinir banco de dados | `licenciador` | licenciador redefine o banco de dados (escola volta ao estado de instalação nova) |
-| F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |

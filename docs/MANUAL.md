@@ -321,6 +321,7 @@ Os botões **Excel** e **PDF** exportam exatamente o que está filtrado na tela 
 > Permissão necessária: **identidade**.
 
 - **Nome da escola**, **logo** (PNG/SVG com fundo transparente, horizontal, até 100 KB) e **cores** (o contraste do texto é ajustado automaticamente).
+- **Menu da administração:** cor da fonte das abas e cor ao **passar o mouse** (também usada na aba aberta), uma para o **modo claro** e outra para o **modo escuro**. Campo em branco = cor padrão. A prévia mostra o menu nos dois modos e avisa quando a cor fica difícil de ler. **Restaurar cores padrão** volta todas as cores ao original.
 - **Tela de entrada:** logo própria, título, mensagem, cor e imagem de fundo.
 
 As mudanças aparecem na hora em todos os painéis abertos.
