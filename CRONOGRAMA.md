@@ -314,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 09/12/2026 (34) | Cadastros sem memória: o navegador não sugere mais nomes, documentos, telefones etc. digitados antes nem preenche senhas salvas fora do login (`public/js/sem-memoria.js` em todas as páginas, inclusive formulários montados depois). Conferido em navegador em todas as abas e formulários "Novo". |
 | 07/12/2026 (33) | Usuários criados pelo licenciador deixam de gerar tokens: só administração completa da escola + reset de fábrica (permissão interna `licencas.suporte`, que a escola não concede). Seção renomeada para "Usuários com acesso total"; entram pelo login normal. Teste F45 atualizado. |
 | 07/12/2026 (32) | Geradores de tokens (cadastrados no licenciador) passam a ter acesso total ao admin: todas as permissões da escola + gerar tokens + reset de fábrica do leitor; botões "Administração"/"Licenciamento" para ir e voltar. Continuam exclusivos do licenciador: revogar tokens, ver licenças/vencimentos, SMTP, importar backup pelo licenciador, redefinir o banco e cadastrar geradores. Teste F45 atualizado. |
 | 06/12/2026 (31) | docs/MANUAL.md: manual do usuário genérico (sem marca), com sumário — painel, cadastros, fotos, LGPD, leitores e licenças, histórico/atrasos/exportação, administração, backup, diagnóstico, atualização, segurança, problemas comuns e glossário; também na branch sipre. |
