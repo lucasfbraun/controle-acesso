@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
-import { calcularAtraso } from './horarios.js';
+import { calcularSituacao } from './horarios.js';
 
 // ---------------- Hub SSE ----------------
 const clientes = new Set();
@@ -47,7 +47,7 @@ export function montarRetirada(responsavelId) {
 // A fila é do dia: itens "aguardando" de hoje + entregues de hoje (para desfazer).
 export function listarFila() {
   const itens = db.prepare(`
-    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.status, f.entregue_em, f.observacao, f.entregue_por_nome, d.nome AS dispositivo
+    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.movimento, f.situacao, f.diferenca_min, f.horario_previsto, f.status, f.entregue_em, f.observacao, f.entregue_por_nome, d.nome AS dispositivo
       FROM fila_retirada f
  LEFT JOIN eventos e ON e.id = f.evento_id
  LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
@@ -57,7 +57,7 @@ export function listarFila() {
   // Alunos já retirados hoje (por qualquer responsável): vale só para o dia corrente.
   const retirados = new Map();
   for (const f of itens) {
-    if (f.status !== 'entregue') continue;
+    if (f.status !== 'entregue' || f.movimento === 'entrega') continue; // entrega da manhã não conta como retirada
     const r = montarRetirada(f.responsavel_id);
     if (!r) continue;
     for (const c of r.criancas) {
@@ -81,16 +81,21 @@ export function listarFila() {
 
 export const transmitirFila = () => transmitir('fila', listarFila());
 
-/** Coloca o responsável na fila (se já estiver aguardando hoje, não duplica). */
+/**
+ * Coloca o responsável na fila com a situação em relação ao horário dos alunos (entrega/retirada,
+ * adiantado/no horário/atrasado). Não duplica: se ele já estiver aguardando hoje no MESMO movimento,
+ * reaproveita o item (uma entrega pendente de manhã não impede a retirada da tarde).
+ */
 export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
-  const ja = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
-                          AND date(chegada) = date('now','localtime')`).get(responsavelId);
-  if (ja) return { id: ja.id, novo: false };
   const pad = (n) => String(n).padStart(2, '0');
   const chegada = `${quando.getFullYear()}-${pad(quando.getMonth() + 1)}-${pad(quando.getDate())} ${pad(quando.getHours())}:${pad(quando.getMinutes())}:${pad(quando.getSeconds())}`;
-  const a = calcularAtraso(responsavelId, chegada);
-  const r = db.prepare('INSERT INTO fila_retirada (responsavel_id, evento_id, chegada, atraso_min, saida_prevista) VALUES (?, ?, ?, ?, ?)')
-    .run(responsavelId, eventoId, chegada, a?.atraso_min ?? null, a?.saida_prevista ?? null);
+  const s = calcularSituacao(responsavelId, chegada);
+  const ja = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
+                          AND date(chegada) = date('now','localtime') AND COALESCE(movimento, 'retirada') = ?`).get(responsavelId, s?.movimento || 'retirada');
+  if (ja) return { id: ja.id, novo: false };
+  const r = db.prepare(`INSERT INTO fila_retirada (responsavel_id, evento_id, chegada, atraso_min, saida_prevista, movimento, situacao, diferenca_min, horario_previsto)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(responsavelId, eventoId, chegada, s?.atraso_min ?? null, s?.saida_prevista ?? null, s?.movimento ?? null, s?.situacao ?? null, s?.diferenca_min ?? null, s?.previsto ?? null);
   return { id: Number(r.lastInsertRowid), novo: true };
 }
 

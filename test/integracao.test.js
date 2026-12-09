@@ -855,10 +855,12 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   // Horários por período: validação e permissão
   assert.equal((await adm('PUT', '/api/horarios', { manha: '25:00' })).status, 400, 'hora inválida');
   assert.equal((await adm('PUT', '/api/horarios', { toleranciaMin: 500 })).status, 400, 'tolerância fora do limite');
+  assert.equal((await adm('PUT', '/api/horarios', { toleranciaSaidaMin: 121 })).status, 400, 'tolerância de saída fora do limite');
   assert.equal((await port('GET', '/api/horarios')).status, 403, 'portaria não vê os horários');
   const h = (await adm('PUT', '/api/horarios', { manha: '7:30', tarde: '17:30', integral: '18:00', toleranciaMin: 10 })).corpo;
   assert.equal(h.manha, '07:30', 'normaliza HH:MM');
-  assert.equal((await adm('GET', '/api/horarios')).corpo.toleranciaMin, 10);
+  const hs = (await adm('GET', '/api/horarios')).corpo;
+  assert.deepEqual([hs.toleranciaEntradaMin, hs.toleranciaSaidaMin], [10, 10], 'tolerância antiga vale para entrada e saída');
 
   // Turma com horário próprio: sobrepõe o do período
   const agora = new Date();
@@ -883,10 +885,16 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   // Painel: o atraso fica gravado na chegada
   const fila = (await port('GET', '/api/fila')).corpo.aguardando;
   const itemA = fila.find((f) => f.responsavel_id === respA), itemB = fila.find((f) => f.responsavel_id === respB);
-  assert.equal(itemB.atraso_min, 0, 'chegou antes da saída: no horário');
+  assert.equal(itemB.atraso_min, 0, 'chegou antes da saída: sem atraso');
+  assert.equal(itemB.movimento, 'retirada'); assert.equal(itemB.situacao, 'adiantado', 'bem antes da saída (23:59): adiantado');
   assert.equal(itemB.saida_prevista, '23:59');
   if (podeAtrasar) {
     assert.ok(itemA.atraso_min >= 40 && itemA.atraso_min <= 42, `atraso de ~40 min (veio ${itemA.atraso_min})`);
+    assert.equal(itemA.situacao, 'atrasado'); assert.equal(itemA.diferenca_min, itemA.atraso_min);
+    // Filtro de horário do histórico
+    const soAtr = (await adm('GET', '/api/retiradas?situacao=atrasado')).corpo;
+    assert.ok(soAtr.some((f) => f.id === itemA.id) && soAtr.every((f) => f.situacao === 'atrasado'), 'filtro: atrasados');
+    assert.ok((await adm('GET', '/api/retiradas?situacao=adiantado')).corpo.some((f) => f.id === itemB.id), 'filtro: adiantados');
     // Histórico: filtro "só atrasados" e relatório de atrasos
     const so = (await adm('GET', '/api/retiradas?atrasados=1')).corpo;
     assert.ok(so.length >= 1 && so.every((f) => f.atraso_min > 0), 'filtro só atrasados');
@@ -941,9 +949,25 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   const a = fr.dias.find((d) => d.id === fA), b = fr.dias.find((d) => d.id === fB);
   assert.equal(a.entrada, '07:25'); assert.equal(a.saida, '16:30'); assert.equal(a.passagens, 3);
   assert.equal(a.atraso_entrada_min, 25, 'atraso na entrada'); assert.equal(a.saida_antecipada_min, 30, 'saída antecipada');
-  assert.match(a.situacao, /Atraso de 25 min/); assert.match(a.situacao, /Saída 30 min antes/);
+  assert.match(a.situacao, /Entrada atrasada 25 min/); assert.match(a.situacao, /Saída adiantada 30 min/);
+  assert.deepEqual(a.intervalo, ['12:00'], 'batida do meio é intervalo');
+  assert.equal(a.situacao_entrada, 'atrasado'); assert.equal(a.situacao_saida, 'adiantado');
   assert.equal(b.saida, null, 'uma passagem: sem saída'); assert.equal(b.atraso_entrada_min, 0, 'entrou antes do horário');
   assert.equal(b.situacao, 'Sem registro de saída');
+  assert.equal(b.situacao_entrada, 'no_horario', '06:55 com 07:00 e 10 min: no horário');
+  // Uma batida só à tarde vira saída (não entrada); entrada adiantada fora da tolerância
+  const fC = (await adm('POST', '/api/funcionarios', { nome: 'Func Só Saída', foto: FOTO, horario_entrada: '08:00', horario_saida: '17:00' })).corpo.id;
+  const fD = (await adm('POST', '/api/funcionarios', { nome: 'Func Madrugador', foto: FOTO, horario_entrada: '08:00', horario_saida: '17:00' })).corpo.id;
+  const passarOntem = (id, h, m) => fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: utc(h, m) - 86400, UserID: String(id), Status: 1, Method: 15, ErrorCode: 0 } }] }) });
+  for (const [id, h, m] of [[fC, 17, 5], [fD, 7, 40], [fD, 17, 0]]) assert.equal((await passarOntem(id, h, m)).status, 200);
+  const fr2 = (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${ontem}`)).corpo;
+  const c = fr2.dias.find((d) => d.id === fC), dd = fr2.dias.find((d) => d.id === fD);
+  assert.equal(c.entrada, null); assert.equal(c.saida, '17:05', 'batida das 17:05 é saída');
+  assert.match(c.situacao, /Sem registro de entrada/); assert.equal(c.ocorrencia, true);
+  assert.equal(dd.situacao_entrada, 'adiantado', '07:40 com 08:00 e 10 min: adiantado'); assert.match(dd.situacao, /Entrada adiantada 20 min/);
+  assert.equal(dd.ocorrencia, false, 'chegar adiantado não é ocorrência');
+  assert.ok(fr2.resumo.adiantados >= 1 && fr2.resumo.semEntrada >= 1);
   assert.ok(fr.resumo.atrasos >= 1 && fr.resumo.antecipadas >= 1 && fr.resumo.semSaida >= 1 && fr.resumo.funcionarios >= 2);
   const so = (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}&atrasados=1`)).corpo;
   assert.ok(so.dias.every((d) => d.ocorrencia), 'só ocorrências');
@@ -965,12 +989,50 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   assert.equal(alGet.horario_entrada, '07:10'); assert.equal(alGet.horario_saida, '23:59'); assert.equal(alGet.saida_turma, '00:00');
   await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma });
   assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al).horario_saida, '23:59', 'editar sem horários mantém');
+  await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '', horario_saida: '23:59' }); // sem entrada: toda passagem é retirada
   const resp = (await adm('POST', '/api/responsaveis', { nome: 'Resp Saída Própria', parentesco: 'Tia', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
   await adm('POST', `/api/simular/${resp}`);
   const item = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === resp);
   assert.equal(item.saida_prevista, '23:59', 'usa a saída do aluno, não a da turma (00:00)');
   assert.equal(item.atraso_min, 0);
   await port('POST', `/api/fila/${item.id}/entregar`, {});
+
+  // Entrega (manhã): passagem antes do meio entre a entrada e a saída do aluno, comparada à entrada
+  const agoraM = new Date(); const minDia = agoraM.getHours() * 60 + agoraM.getMinutes();
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  if (minDia >= 31 && minDia <= 23 * 60 + 15) {
+    await adm('PUT', '/api/horarios', { toleranciaEntradaMin: 10, toleranciaSaidaMin: 10 });
+    const alE = (await adm('POST', '/api/alunos', { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: hhmm(minDia - 30), horario_saida: '23:59' })).corpo.id;
+    const alC = (await adm('POST', '/api/alunos', { nome: 'Aluno Entrega Cedo', turma_id: turma, horario_entrada: hhmm(minDia + 20), horario_saida: '23:59' })).corpo.id;
+    const rE = (await adm('POST', '/api/responsaveis', { nome: 'Resp Entrega Tarde', parentesco: 'Pai', foto: FOTO, alunos: [alE], consentimento: true })).corpo.id;
+    const rC = (await adm('POST', '/api/responsaveis', { nome: 'Resp Entrega Cedo', parentesco: 'Mãe', foto: FOTO, alunos: [alC], consentimento: true })).corpo.id;
+    await adm('POST', `/api/simular/${rE}`); await adm('POST', `/api/simular/${rC}`);
+    let fila = (await port('GET', '/api/fila')).corpo.aguardando;
+    const e1 = fila.find((f) => f.responsavel_id === rE), c1 = fila.find((f) => f.responsavel_id === rC);
+    assert.equal(e1.movimento, 'entrega', 'antes do meio do dia do aluno: entrega');
+    assert.equal(e1.situacao, 'atrasado'); assert.ok(e1.diferenca_min >= 30 && e1.diferenca_min <= 31);
+    assert.equal(e1.atraso_min, null, 'entrega não entra no relatório de atrasos de retirada');
+    assert.equal(c1.movimento, 'entrega'); assert.equal(c1.situacao, 'adiantado');
+    // A entrega pendente não impede a retirada: sem entrada, a próxima passagem é retirada e vira outro item
+    await adm('PUT', `/api/alunos/${alE}`, { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: '' });
+    await new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
+    await adm('POST', `/api/simular/${rE}`);
+    fila = (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rE);
+    assert.deepEqual(fila.map((f) => f.movimento).sort(), ['entrega', 'retirada'], 'entrega e retirada separadas');
+    await new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
+    await adm('POST', `/api/simular/${rE}`);
+    assert.equal((await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rE).length, 2, 'mesmo movimento não duplica');
+    const soEnt = (await adm('GET', '/api/retiradas?movimento=entrega')).corpo;
+    assert.ok(soEnt.length >= 2 && soEnt.every((f) => f.movimento === 'entrega'), 'filtro: só entregas');
+    // Confirmar a entrega da manhã não marca o aluno como já retirado na retirada da tarde
+    const ent = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === rE && f.movimento === 'entrega');
+    await port('POST', `/api/fila/${ent.id}/entregar`, {});
+    const ret = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === rE && f.movimento === 'retirada');
+    assert.equal(ret.jaRetirados, 0, 'entrega não conta como retirada');
+    for (const x of (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => [rE, rC].includes(f.responsavel_id))) await port('POST', `/api/fila/${x.id}/entregar`, {});
+    const xr = await adm('GET', '/api/relatorio/retiradas.xlsx?situacao=atrasado');
+    assert.equal(xr.status, 200); assert.equal(xr.corpo.subarray(0, 2).toString(), 'PK');
+  }
 });
 
 test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado)', async () => {

@@ -111,6 +111,18 @@ db.exec(`
   const f = db.prepare('PRAGMA table_info(fila_retirada)').all().map((c) => c.name);
   if (!f.includes('atraso_min')) db.exec('ALTER TABLE fila_retirada ADD COLUMN atraso_min INTEGER'); // null = sem horário; 0 = no horário
   if (!f.includes('saida_prevista')) db.exec('ALTER TABLE fila_retirada ADD COLUMN saida_prevista TEXT');
+  // Situação em relação ao horário do aluno: movimento (entrega|retirada), situação (adiantado|no_horario|atrasado),
+  // diferença em minutos (chegada − previsto) e o horário previsto usado.
+  if (!f.includes('movimento')) {
+    db.exec(`ALTER TABLE fila_retirada ADD COLUMN movimento TEXT;
+      ALTER TABLE fila_retirada ADD COLUMN situacao TEXT;
+      ALTER TABLE fila_retirada ADD COLUMN diferenca_min INTEGER;
+      ALTER TABLE fila_retirada ADD COLUMN horario_previsto TEXT;`);
+    // Registros antigos (só tinham atraso): viram retiradas "atrasado" ou "no horário"
+    db.exec(`UPDATE fila_retirada SET movimento = 'retirada', horario_previsto = saida_prevista,
+      situacao = CASE WHEN atraso_min > 0 THEN 'atrasado' ELSE 'no_horario' END,
+      diferenca_min = CASE WHEN atraso_min > 0 THEN atraso_min END WHERE atraso_min IS NOT NULL`);
+  }
 }
 
 export function getEstado(chave, padrao = null) {

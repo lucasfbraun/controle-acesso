@@ -18,6 +18,16 @@
     : `<div class="foto ph">${iniciais(nome)}</div>`;
   const dataLocal = (s) => new Date(String(s).replace(' ', 'T'));
   const hhmm = (s) => dataLocal(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Situação em relação ao horário do aluno: destaca atrasado e adiantado; marca as entregas (manhã).
+  const seloHorario = (f) => {
+    const prev = f.horario_previsto || f.saida_prevista;
+    const entrega = f.movimento === 'entrega' ? '<span class="selo-mov" title="Passagem antes do meio entre a entrada e a saída do aluno">Entrega</span>' : '';
+    const titulo = prev ? ` title="${f.movimento === 'entrega' ? 'Entrada' : 'Saída'} prevista às ${esc(prev)}"` : '';
+    if (f.situacao === 'atrasado') return `${entrega}<span class="selo-atraso"${titulo}>${icone('relogio')} Atrasado ${f.diferenca_min ?? f.atraso_min} min</span>`;
+    if (f.situacao === 'adiantado') return `${entrega}<span class="selo-adiantado"${titulo}>${icone('relogio')} Adiantado ${-(f.diferenca_min ?? 0)} min</span>`;
+    if (!f.situacao && f.atraso_min > 0) return `<span class="selo-atraso"${titulo}>${icone('relogio')} Atrasado ${f.atraso_min} min</span>`;
+    return entrega;
+  };
 
   document.getElementById('ativar').innerHTML = `${icone('som')} Ativar som`;
 
@@ -67,7 +77,7 @@
       aviso = `<div class="aviso-retirado" role="alert">${icone('alerta')}<div>${f.jaRetirados === 1 ? '1 aluno já foi retirado' : `${f.jaRetirados} alunos já foram retirados`} hoje
         <small>${resumoRetirados(f)}. Entregue só ${n - f.jaRetirados === 1 ? 'o aluno não marcado' : 'os alunos não marcados'}.</small></div></div>`;
     }
-    return `${aviso}<div class="rotulo">Vai retirar${n > 1 ? ` <span class="qtd">· ${n} alunos</span>` : ''}</div>
+    return `${aviso}<div class="rotulo">${f.movimento === 'entrega' ? 'Veio entregar' : 'Vai retirar'}${n > 1 ? ` <span class="qtd">· ${n} alunos</span>` : ''}</div>
       <div class="criancas${n === 1 ? ' c1' : ''}${n >= 3 ? ' lista' : ''}${n >= 9 ? ' muitos' : ''}">${f.criancas.map((c) => `
       <div class="crianca${c.retirado ? ' retirado' : ''}"${c.retirado ? ` title="Já retirado(a) ${quemRetirou(c.retirado)}"` : ''}>${foto(c.foto, c.nome)}<div class="info"><div class="nome">${esc(c.nome)}</div>${c.retirado
         ? `<div class="selo-retirado">Retirado<span class="hora"> · ${hhmm(c.retirado.em)}</span></div>` : `<div class="turma">${esc(c.turma || 'Sem turma')}</div>`}</div></div>`).join('')}</div>`;
@@ -92,7 +102,7 @@
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${f.atraso_min > 0 ? `<span class="selo-atraso" title="Saída da turma às ${esc(f.saida_prevista)}">${icone('relogio')} Atrasado ${f.atraso_min} min</span>` : ''}<span class="espera"></span></div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${seloHorario(f)}<span class="espera"></span></div>
         <div class="alunos">${blocoAlunos(f)}</div>
         <div class="acoes">
           <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">

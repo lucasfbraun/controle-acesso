@@ -31,7 +31,7 @@ npm start
 
 ## Fluxo de uso
 0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
-1. **Turmas** → cadastre as salas e confira os **Horários de saída** (Manhã, Tarde, Integral e tolerância; uma turma pode ter horário próprio em Editar)
+1. **Turmas** → cadastre as salas e confira os **Horários de saída e tolerâncias** (Manhã, Tarde, Integral, tolerância de entrada e de saída; uma turma pode ter horário próprio em Editar)
 2. **Alunos** → nome, turma e foto
 3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status) e a mensagem confirma quantos alunos ficaram vinculados.
@@ -40,10 +40,10 @@ npm start
    Um aluno pode ter **vários responsáveis**. Se ele já foi entregue **hoje** e outro responsável (ou o mesmo) passa no leitor, o card aparece **invertido** na paleta SIPRE (preto no tema claro, claro no escuro, borda e faixa no verde da logo) com "já foi retirado(a) hoje por *Nome (parentesco)* às *HH:MM*" e o botão vira **Ciente**; se só parte dos alunos já saiu, o card ganha borda grafite e faixa preta de aviso, e esses alunos ficam riscados com o selo "Retirado" e o atendente entrega só os demais. No dia seguinte o aviso não vale mais; desfazer a entrega remove o aviso na hora
 5. Na TV, ao entregar a criança: escreva uma observação se quiser e toque em **Entregue**. Entregas por engano podem ser desfeitas na lista "Entregues hoje"
 6. **Histórico** no admin: retiradas e acessos por período (de/até, Hoje, 7 dias, Este mês), com busca, resumo e exportação para **Excel** (.xlsx) e **PDF** (relatório pronto para "Salvar como PDF")
-7. **Responsável atrasado:** se o responsável passa no leitor depois do horário de saída da turma da criança + a tolerância, o card do painel mostra o selo **"Atrasado N min"**. O atraso fica gravado na retirada (mudar os horários depois não altera o histórico) e aparece:
-   - no **Histórico** → coluna **Atraso** (+N min / No horário), cartão de resumo "Atrasos" e filtro **Só responsáveis atrasados** (Mais filtros), também no Excel e no PDF;
-   - na seção **Atrasos de responsáveis** do Histórico → retiradas com horário, quantas com atraso, percentual e atraso médio; ranking por responsável (atrasos de N retiradas, médio, maior, último) e por aluno (dias com atraso), com exportação Excel/PDF.
-   Com alunos de turmas diferentes, vale o maior atraso (a criança que esperou mais). Turma sem período nem horário próprio não entra na conta. Padrão: Manhã 12:00, Tarde 17:30, Integral 18:00, tolerância 10 min.
+7. **Pontualidade (adiantado / no horário / atrasado):** quando o responsável passa no leitor, o sistema usa o horário do aluno vinculado. Antes do meio entre a entrada e a saída do aluno é **entrega** (compara com a entrada); depois, **retirada** (compara com a saída própria do aluno ou da turma). Aluno sem entrada: toda passagem é retirada. Com horário 07:30 e tolerância 10 min: antes de 07:20 **adiantado**, 07:20–07:40 **no horário**, depois de 07:40 **atrasado** (tolerâncias de entrada e de saída separadas). O painel continua mostrando todas as passagens: o cartão ganha **"Atrasado N min"** (laranja), **"Adiantado N min"** (azul) e o selo **Entrega** / "Veio entregar" de manhã. A situação fica gravada (mudar os horários depois não altera o histórico) e aparece:
+   - no **Histórico** → coluna **Horário** (entrega/retirada, previsto e situação), cartões "Atrasados" e "Adiantados" e filtros **Pontualidade** e **Movimento** (Mais filtros), também no Excel e no PDF;
+   - na seção **Atrasos de responsáveis** (só retiradas) → retiradas com horário, quantas com atraso, percentual e atraso médio; ranking por responsável e por aluno, com exportação Excel/PDF.
+   Uma entrega pendente não impede a retirada da tarde (a fila só não duplica o mesmo movimento) e confirmar a entrega não marca o aluno como "já retirado". Padrão: Manhã 12:00, Tarde 17:30, Integral 18:00, tolerâncias 10 min.
 
 Para testar sem o leitor: botão **Testar** (ícone de play) na lista de responsáveis, ou `npm run simular -- <id>`.
 
@@ -86,8 +86,8 @@ Sem essa configuração a instalação não valida tokens nem tem acesso de lice
 - **Funcionários** são cadastrados nos leitores (facial) mas **não entram na fila**.
 - **Inativar**: a pessoa continua no leitor com validade vencida, então o leitor nega o acesso; reativar devolve o acesso sem reenviar a foto.
 - **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
-- **Horários de entrada e saída**: no aluno (a saída própria vale antes da da turma no atraso do responsável) e no funcionário (jornada).
-- O histórico tem duas abas: **Histórico alunos** (retiradas e acessos de responsáveis/não identificados) e **Histórico funcionários** (frequência diária: 1ª passagem = entrada, última = saída, com atraso na entrada, saída antecipada, sem saída e "em expediente"; passagens no leitor; Excel/PDF).
+- **Horários de entrada e saída**: no aluno (entrada = entrega, saída própria vale antes da da turma na retirada) e no funcionário (jornada).
+- O histórico tem duas abas: **Histórico alunos** (retiradas e acessos de responsáveis/não identificados) e **Histórico funcionários** (frequência diária: o meio da jornada separa as batidas — 1ª antes do meio = entrada, última depois do meio = saída, as do meio = intervalo; entrada e saída adiantadas/no horário/atrasadas com as tolerâncias; sem entrada, sem saída e "em expediente"; passagens no leitor; Excel/PDF).
 
 ## LGPD
 - **Retenção:** acessos e retiradas são mantidos por 12 meses e fotos registradas pelos leitores por 30 dias (configurável em Admin → Backup → Retenção de dados); depois são eliminados automaticamente. A política aparece no Histórico, no Excel e no PDF.
@@ -168,7 +168,7 @@ public/js/            scripts: tema.js, icones.js (ícones, marca, logo) + um ar
 public/img/           logos do SIPRE (claro/escuro)
 src/identidade.js     identidade visual configurável
 src/relatorios.js     consultas do histórico, relatório de atrasos e exportação
-src/horarios.js       horários de saída (período/turma) e cálculo do atraso do responsável
+src/horarios.js       horários de saída (período/turma), tolerâncias, pontualidade (entrega/retirada) e separação das batidas
 src/auth.js           usuários, perfis, permissões e sessões
 src/licencas.js       tokens de licença e acesso do licenciador
 src/backup.js         backup criptografado, agendamento e importação

@@ -44,6 +44,8 @@
   --foco: #2f9e07;
   --selo-ok-fundo: #e3f5e8;
   --selo-alerta-fundo: #fdf0dc;
+  --info: #1d5fa8;
+  --selo-info-fundo: #e6effa;
   --selo-erro-fundo: #fde8ea;
   --btn-sec-tinta: #333336;
   --btn-sec-hover: #eff3ed;
@@ -114,6 +116,8 @@
   --foco: #38c808;
   --selo-ok-fundo: rgba(48, 209, 88, 0.16);
   --selo-alerta-fundo: rgba(255, 159, 10, 0.16);
+  --info: #64a8ff;
+  --selo-info-fundo: rgba(100, 168, 255, 0.16);
   --selo-erro-fundo: rgba(255, 69, 58, 0.16);
   --btn-sec-tinta: #f5f5f7;
   --btn-sec-hover: #252824;
@@ -220,6 +224,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primaria); width: 
 .selo-ok { background: var(--selo-ok-fundo); color: var(--sucesso); }
 .selo-alerta { background: var(--selo-alerta-fundo); color: var(--alerta); }
 .selo-erro { background: var(--selo-erro-fundo); color: var(--erro); }
+.selo-info { background: var(--selo-info-fundo); color: var(--info); } /* adiantado */
 
 /* Indicador de status (pulso suave quando ativo) */
 .ponto { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--erro); flex: none; transition: background-color var(--t) var(--ease); }

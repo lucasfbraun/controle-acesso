@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **57 funcionalidades**, 58 testes.
+Total: **58 funcionalidades**, 63 testes.
 
 ## Acesso
 
@@ -41,7 +41,6 @@ Total: **57 funcionalidades**, 58 testes.
 | F17 | **Leitura de reconhecimentos** — Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification). | Automática | `—` | receptor push de eventos (/notification)<br>parser de registros do recordFinder |
 | F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio |
 | F41 | **Revogação de licenças** — O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita. | /licenciador → Revogar licenças | `licencas.gerar` | escola não vê vencimento; licenciador revoga e desfaz |
-| F45 | **Usuários com acesso total** — O licenciador cria usuários ocultos com acesso total à administração da escola (todas as funcionalidades, inclusive reset de fábrica do leitor). Não geram tokens nem acessam o licenciamento; não aparecem na lista de usuários da escola. Ativar, inativar, nova senha e excluir. | /licenciador → Usuários com acesso total | `licencas.gerar` | usuários de acesso total: administração completa da escola, sem gerar tokens |
 | F54 | **Saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica** — Saúde: relógio, firmware e recursos liberados, pessoas/faces no aparelho × sistema e alertas; câmera ao vivo (snapshot.cgi, sem gravar); reenviar todos os cadastros; reset de fábrica mantendo usuários (type=1) ou apagando tudo (type=0), só licenciador e usuários com acesso total, com senha e nome digitado. | Admin → Dispositivos → Ações | `leitor` | saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado) |
 | F52 | **Ações do dispositivo: atualizar hora e reiniciar** — Menu Ações por leitor conectado: atualizar hora (informa a diferença), buscar acessos e reiniciar (magicBox.cgi?action=reboot, com confirmação e situação "Reiniciando…" até o leitor voltar). | Admin → Dispositivos → Ações | `leitor` | operações do dispositivo: atualizar hora e reiniciar (leitor simulado) |
 
@@ -59,9 +58,10 @@ Total: **57 funcionalidades**, 58 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
-| F21 | **Histórico de retiradas e acessos** — Filtros por período, busca, situação, resultado, leitor e tipo de pessoa. | Admin → Histórico | `historico` | histórico com filtros e exportação |
-| F32 | **Busca avançada no histórico** — Sem acentos/maiúsculas, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e quem entregou; filtros de turma, entregue por, horário e espera. | Admin → Histórico | `historico` | busca avançada no histórico<br>busca: curingas, aspas soltas, limites e validação de filtros |
-| F22 | **Exportação Excel e PDF** — Planilha .xlsx nativa (testada) e relatório PDF gerado no navegador (validação manual), respeitando os filtros. | Admin → Histórico | `historico` | histórico com filtros e exportação<br>xlsx: estrutura válida, acentos e escape de XML |
+| F21 | **Histórico de retiradas e acessos** — Filtros por período, busca, situação, resultado, leitor e tipo de pessoa. | Admin → Histórico alunos | `historico` | histórico com filtros e exportação |
+| F32 | **Busca avançada no histórico** — Sem acentos/maiúsculas, várias palavras, frase entre aspas; por responsável, aluno, turma, documento, observação, leitor e quem entregou; filtros de turma, entregue por, horário e espera. | Admin → Histórico alunos | `historico` | busca avançada no histórico<br>busca: curingas, aspas soltas, limites e validação de filtros |
+| F22 | **Exportação Excel e PDF** — Planilha .xlsx nativa (testada) e relatório PDF gerado no navegador (validação manual), respeitando os filtros. | Admin → Histórico alunos | `historico` | histórico com filtros e exportação<br>xlsx: estrutura válida, acentos e escape de XML |
+| F58 | **Horários de entrada/saída, tolerâncias e histórico de funcionários** — Tolerância de entrada e de saída (adiantado / no horário / atrasado). Aluno: a passagem do responsável antes do meio entre entrada e saída é entrega (compara com a entrada), depois é retirada (compara com a saída). Funcionário: o meio da jornada separa as batidas (entrada, intervalo, saída). Histórico com filtros Pontualidade e Movimento; frequência com sem entrada/sem saída; Excel/PDF. | Admin → Alunos · Funcionários · Histórico funcionários | `historico` | horários de entrada/saída (aluno e funcionário) e histórico de funcionários |
 | F53 | **Atraso do responsável em relação ao horário de saída** — Horário de saída por período (Manhã/Tarde/Integral) com exceção por turma e tolerância; o atraso é gravado na chegada, aparece como selo no painel, coluna e filtro no histórico (Excel/PDF) e no relatório de atrasos por responsável e por aluno. | Admin → Turmas (horários) · Painel · Admin → Histórico | `cadastros` | atraso do responsável em relação ao horário de saída da turma |
 
 ## Identidade
@@ -103,6 +103,14 @@ Total: **57 funcionalidades**, 58 testes.
 | F55 | **Instalação no Ubuntu (Linux)** — Pacote offline com Node.js embutido: serviço systemd (sobe ao ligar, reinicia se cair, usuário sem privilégios), atalhos de Administração e Painel na Área de Trabalho, painel em tela cheia ao entrar, login automático opcional, sem suspensão; atualização mantém dados. | npm run instalador:linux → SIPRE-Linux-<versão>.tar.gz → sudo bash instalar.sh | `—` | instalador Linux: serviço systemd, atalhos, painel automático e permissões |
 | F40 | **HTTPS na rede local** — Certificado para a rede local (webcam em outros computadores); a verificação do sistema confirma se está ativo. | npm run https:configurar | `—` | — |
 
+## Licenciador
+
+| Código | Funcionalidade | Onde | Permissão | Testes |
+|---|---|---|---|---|
+| F45 | **Usuários com acesso total** — O licenciador cria usuários ocultos com acesso total à administração da escola (todas as funcionalidades, inclusive reset de fábrica do leitor). Não geram tokens nem acessam o licenciamento; não aparecem na lista de usuários da escola. Ativar, inativar, nova senha e excluir. | /licenciador → Usuários com acesso total | `licencas.gerar` | usuários de acesso total: administração completa da escola, sem gerar tokens |
+| F50 | **Redefinir banco de dados** — Apaga usuários da escola, perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos e histórico; recria o admin inicial (troca obrigatória). Mantém licenciador, geradores, licenças/tokens, revogações, identidade, e-mail, backup e retenção (dispositivos opcionalmente). Senha do licenciador + frase REDEFINIR, backup de segurança antes, remoção nos leitores conectados. | Licenciador → Redefinir banco de dados | `licenciador` | licenciador redefine o banco de dados (escola volta ao estado de instalação nova) |
+| F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |
+
 ## Licenciamento
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
@@ -114,10 +122,3 @@ Total: **57 funcionalidades**, 58 testes.
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
 | F51 | **CSP e endurecimento** — Sem JavaScript inline (CSS/JS em public/css e public/js); CSP script-src self e cabeçalhos de segurança; limite de tentativas de login; push só de leitores cadastrados; teste de leitor não envia senha a outro IP; backup só em disco local, nomes validados e sem acessos de licenciamento; erros internos genéricos. | Todas as páginas e a API | `—` | backup forjado não concede acesso de licenciamento<br>segurança: CSP, sem script inline, URL malformada, push, login e leitor |
-
-## Licenciador
-
-| Código | Funcionalidade | Onde | Permissão | Testes |
-|---|---|---|---|---|
-| F50 | **Redefinir banco de dados** — Apaga usuários da escola, perfis personalizados, turmas, alunos, responsáveis, funcionários, vínculos, fotos e histórico; recria o admin inicial (troca obrigatória). Mantém licenciador, geradores, licenças/tokens, revogações, identidade, e-mail, backup e retenção (dispositivos opcionalmente). Senha do licenciador + frase REDEFINIR, backup de segurança antes, remoção nos leitores conectados. | Licenciador → Redefinir banco de dados | `licenciador` | licenciador redefine o banco de dados (escola volta ao estado de instalação nova) |
-| F48 | **E-mail semanal que mantém a chave SMTP ativa** — O Brevo apaga chaves SMTP sem uso por 90 dias: com o SMTP configurado e um destino definido, envia 1 e-mail por semana (nova tentativa em 6 h se falhar); mostra último/próximo envio e erro; botão Enviar agora. Destino padrão em config.json → email.manterAtivaPara, embutido no instalador. | Licenciador → E-mail (SMTP) | `licenciador` | e-mail semanal mantém a chave SMTP do Brevo ativa |

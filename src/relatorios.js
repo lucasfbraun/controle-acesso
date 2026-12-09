@@ -1,7 +1,9 @@
 // Consultas do histórico (retiradas e acessos) com filtros, e exportação.
 import { db, normalizar } from './db.js';
 import { gerarXlsx } from './xlsx.js';
-import { obterHorarios, minutosDoDia } from './horarios.js';
+import { obterHorarios, minutosDoDia, separarBatidas, classificar, ROTULO_SITUACAO } from './horarios.js';
+
+const MOVIMENTO = { entrega: 'Entrega', retirada: 'Retirada' };
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => new Date().toLocaleDateString('sv-SE');
@@ -43,6 +45,8 @@ export function lerFiltros(url) {
     horaFim: hora('horaFim'),
     esperaMin: Math.max(0, Number(q.get('esperaMin')) || 0),
     atrasados: q.get('atrasados') === '1',
+    situacao: ['adiantado', 'no_horario', 'atrasado'].includes(q.get('situacao')) ? q.get('situacao') : '',
+    movimento: ['entrega', 'retirada'].includes(q.get('movimento')) ? q.get('movimento') : '',
     busca: (q.get('busca') || '').trim(),
     limite: Math.min(limite, 20000),
   };
@@ -84,7 +88,7 @@ function filtroHorario(expr, ini, fim, cond, args) {
 const ALUNOS_DE = (col) => `(SELECT group_concat(a.nome || ' ' || COALESCE(t.nome, ''), ' ') FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id
   LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ${col})`;
 
-export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, turma, entreguePor, horaInicio, horaFim, esperaMin, atrasados, limite = 5000 }) {
+export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, turma, entreguePor, horaInicio, horaFim, esperaMin, atrasados, situacao, movimento, limite = 5000 }) {
   const cond = ['date(f.chegada) BETWEEN ? AND ?'];
   const args = [inicio, fim];
   if (status === 'aguardando' || status === 'entregue') { cond.push('f.status = ?'); args.push(status); }
@@ -94,10 +98,13 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   else if (entreguePor) { cond.push('f.entregue_por_nome = ? COLLATE NOCASE'); args.push(entreguePor); }
   filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
   if (esperaMin) { cond.push("(julianday(COALESCE(f.entregue_em, datetime('now','localtime'))) - julianday(f.chegada)) * 1440 >= ?"); args.push(esperaMin); }
-  if (atrasados) cond.push('f.atraso_min > 0');
+  if (atrasados) cond.push("f.situacao = 'atrasado'");
+  if (situacao) { cond.push('f.situacao = ?'); args.push(situacao); }
+  if (movimento) { cond.push("COALESCE(f.movimento, 'retirada') = ?"); args.push(movimento); }
   condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id')], cond, args);
   return db.prepare(`
-    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
+    SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.movimento, f.situacao, f.diferenca_min, f.horario_previsto,
+           f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
            d.nome AS dispositivo,
            (SELECT group_concat(a.nome || CASE WHEN t.nome IS NOT NULL THEN ' (' || t.nome || ')' ELSE '' END, ', ')
               FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id LEFT JOIN turmas t ON t.id = a.turma_id
@@ -148,6 +155,8 @@ function descreverFiltros(f) {
   if (f.horaInicio || f.horaFim) partes.push(`horário ${f.horaInicio || '00:00'}–${f.horaFim || '23:59'}`);
   if (f.esperaMin) partes.push(`espera ≥ ${f.esperaMin} min`);
   if (f.atrasados) partes.push('só atrasados');
+  if (f.situacao) partes.push({ adiantado: 'só adiantados', no_horario: 'só no horário', atrasado: 'só atrasados' }[f.situacao]);
+  if (f.movimento) partes.push(f.movimento === 'entrega' ? 'só entregas' : 'só retiradas');
   if (f.resultado) partes.push(f.resultado === 'liberado' ? 'liberados' : 'negados');
   if (f.status) partes.push(f.status === 'entregue' ? 'entregues' : 'aguardando');
   if (f.busca) partes.push(`busca "${f.busca}"`);
@@ -161,7 +170,8 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
     const linhas = consultarRetiradas(filtros).map((f) => [
       fmtData(f.chegada), f.chegada.slice(11, 16), f.responsavel, f.parentesco || '', f.alunos || '', f.dispositivo || '',
       f.status === 'entregue' ? 'Entregue' : 'Aguardando', f.entregue_em ? f.entregue_em.slice(11, 16) : '', f.entregue_por_nome || '',
-      f.espera_min ?? '', f.saida_prevista || '', f.atraso_min > 0 ? f.atraso_min : '', f.observacao || '',
+      f.espera_min ?? '', MOVIMENTO[f.movimento] || '', f.horario_previsto || f.saida_prevista || '', ROTULO_SITUACAO[f.situacao] || '',
+      f.diferenca_min != null && f.situacao !== 'no_horario' ? Math.abs(f.diferenca_min) : '', f.observacao || '',
     ]);
     return {
       nome: `retiradas_${filtros.inicio}_${filtros.fim}.xlsx`,
@@ -171,7 +181,8 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Chegada', largura: 10 }, { titulo: 'Responsável', largura: 30 },
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Leitor', largura: 22 }, { titulo: 'Situação', largura: 13 },
           { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 },
-          { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Atraso (min)', largura: 13 }, { titulo: 'Observação', largura: 40 }],
+          { titulo: 'Movimento', largura: 12 }, { titulo: 'Horário previsto', largura: 15 }, { titulo: 'Horário', largura: 13 },
+          { titulo: 'Diferença (min)', largura: 15 }, { titulo: 'Observação', largura: 40 }],
         linhas,
         rodape,
       }),
@@ -208,24 +219,25 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
           { titulo: 'Atrasos', largura: 10 }, { titulo: 'Retiradas', largura: 11 }, { titulo: 'Atraso médio (min)', largura: 18 },
           { titulo: 'Maior atraso (min)', largura: 18 }, { titulo: 'Último atraso', largura: 14 }],
         linhas,
-        rodape: [`Atraso = chegada após o horário de saída da turma + tolerância. ${a.resumo.atrasadas} de ${a.resumo.avaliadas} retiradas com horário definido (${a.resumo.percentual}%).`, ...rodape],
+        rodape: [`Atraso = retirada depois do horário de saída do aluno (próprio ou da turma) + tolerância de saída. ${a.resumo.atrasadas} de ${a.resumo.avaliadas} retiradas com horário definido (${a.resumo.percentual}%).`, ...rodape],
       }),
     };
   }
   if (tipo === 'frequencia') {
     const fr = consultarFrequencia(filtros);
-    const linhas = fr.dias.map((d) => [fmtData(d.dia), d.funcionario, d.cargo || '', d.horario_entrada || '', d.entrada, d.horario_saida || '',
-      d.saida || '', d.passagens, d.atraso_entrada_min > 0 ? d.atraso_entrada_min : '', d.saida_antecipada_min > 0 ? d.saida_antecipada_min : '', d.situacao]);
+    const linhas = fr.dias.map((d) => [fmtData(d.dia), d.funcionario, d.cargo || '', d.horario_entrada || '', d.entrada || '', ROTULO_SITUACAO[d.situacao_entrada] || '',
+      d.horario_saida || '', d.saida || '', ROTULO_SITUACAO[d.situacao_saida] || '', (d.intervalo || []).join(' '), d.passagens, d.situacao]);
     return {
       nome: `frequencia_funcionarios_${filtros.inicio}_${filtros.fim}.xlsx`,
       buffer: gerarXlsx({
         titulo: `${cab}Frequência de funcionários — ${periodo(filtros)}${descreverFiltros({ ...filtros, atrasados: false })}${filtros.atrasados ? ' (só ocorrências)' : ''}`,
         nomeAba: 'Frequência',
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Funcionário', largura: 30 }, { titulo: 'Cargo', largura: 18 },
-          { titulo: 'Entrada prevista', largura: 15 }, { titulo: 'Entrada', largura: 10 }, { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Saída', largura: 10 },
-          { titulo: 'Passagens', largura: 11 }, { titulo: 'Atraso (min)', largura: 13 }, { titulo: 'Saída antecipada (min)', largura: 21 }, { titulo: 'Situação', largura: 30 }],
+          { titulo: 'Entrada prevista', largura: 15 }, { titulo: 'Entrada', largura: 10 }, { titulo: 'Horário entrada', largura: 15 },
+          { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Saída', largura: 10 }, { titulo: 'Horário saída', largura: 14 },
+          { titulo: 'Intervalo', largura: 16 }, { titulo: 'Passagens', largura: 11 }, { titulo: 'Situação', largura: 40 }],
         linhas,
-        rodape: [`Entrada = 1ª passagem liberada no dia; saída = última (com uma só passagem, a saída fica em branco; hoje, antes do horário de saída, conta como em expediente). Tolerância: ${fr.toleranciaMin} min.`, ...rodape],
+        rodape: [`Entrada = 1ª passagem antes do meio da jornada; saída = última depois do meio; as do meio são intervalo. Adiantado/atrasado: fora da tolerância (entrada ${fr.toleranciaEntradaMin} min, saída ${fr.toleranciaSaidaMin} min). Hoje, antes do horário de saída, conta como em expediente.`, ...rodape],
       }),
     };
   }
@@ -238,7 +250,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
  */
 export function consultarAtrasos(filtros) {
   const base = { ...filtros, status: '', atrasados: false, esperaMin: 0, entreguePor: filtros.entreguePor || '', limite: 20000 };
-  const todas = consultarRetiradas(base).filter((f) => f.atraso_min != null);
+  const todas = consultarRetiradas(base).filter((f) => f.atraso_min != null && (f.movimento || 'retirada') === 'retirada');
   const atrasadas = todas.filter((f) => f.atraso_min > 0);
   const ids = atrasadas.map((f) => f.id);
   const porResp = new Map(), porAluno = new Map();
@@ -278,9 +290,11 @@ export function consultarAtrasos(filtros) {
 }
 
 /**
- * Frequência diária dos funcionários: 1ª passagem liberada do dia = entrada, última = saída,
- * comparadas à jornada do cadastro (horario_entrada/horario_saida) com a tolerância dos horários.
- * filtros.atrasados = só dias com ocorrência (atraso na entrada, saída antecipada ou sem saída).
+ * Frequência diária dos funcionários. As batidas liberadas do dia são separadas pelo meio da jornada
+ * (separarBatidas): 1ª antes do meio = entrada, última depois = saída, as do meio = intervalo.
+ * Entrada e saída comparadas ao horário do cadastro com as tolerâncias de entrada e de saída:
+ * adiantado (antes de previsto − tolerância), no horário, atrasado (depois de previsto + tolerância).
+ * filtros.atrasados = só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída).
  */
 export function consultarFrequencia(filtros) {
   const { inicio, fim, busca, dispositivo, atrasados } = filtros;
@@ -291,35 +305,48 @@ export function consultarFrequencia(filtros) {
   condicaoBusca(busca, ['r.nome', 'r.cargo', 'r.documento'], cond, args);
   const linhas = db.prepare(`
     SELECT r.id, r.nome AS funcionario, r.cargo, r.horario_entrada, r.horario_saida, date(${quando}) AS dia,
-           strftime('%H:%M', min(${quando})) AS entrada, strftime('%H:%M', max(${quando})) AS saida, count(*) AS passagens
+           group_concat(strftime('%H:%M', ${quando})) AS batidas, count(*) AS passagens
       FROM eventos e JOIN responsaveis r ON r.id = e.responsavel_id
      WHERE ${cond.join(' AND ')}
   GROUP BY r.id, date(${quando}) ORDER BY dia DESC, r.nome`).all(...args);
-  const tol = obterHorarios().toleranciaMin;
+  const h = obterHorarios();
+  const tolE = h.toleranciaEntradaMin, tolS = h.toleranciaSaidaMin;
   const agora = new Date(); const hojeTxt = agora.toLocaleDateString('sv-SE'); const agoraMin = agora.getHours() * 60 + agora.getMinutes();
-  const dias = linhas.map((l) => {
-    const saida = l.passagens > 1 ? l.saida : null;
-    // Hoje, só com a entrada e antes do horário de saída (ou sem jornada): ainda trabalhando, não é ocorrência
+  const dias = linhas.map(({ batidas, ...l }) => {
+    const { entrada, saida, intervalo } = separarBatidas(String(batidas || '').split(',').filter(Boolean), l.horario_entrada, l.horario_saida);
+    // Hoje, antes do horário de saída (ou sem jornada) e ainda sem saída: está trabalhando, não é ocorrência
     const emExpediente = !saida && l.dia === hojeTxt && (!l.horario_saida || agoraMin < minutosDoDia(l.horario_saida));
-    const atraso = l.horario_entrada ? minutosDoDia(l.entrada) - minutosDoDia(l.horario_entrada) : null;
-    const antecipada = l.horario_saida && saida ? minutosDoDia(l.horario_saida) - minutosDoDia(saida) : null;
-    const atraso_entrada_min = atraso == null ? null : atraso > tol ? atraso : 0;
-    const saida_antecipada_min = antecipada == null ? null : antecipada > tol ? antecipada : 0;
-    const ocorrencias = [atraso_entrada_min > 0 && `Atraso de ${atraso_entrada_min} min`, saida_antecipada_min > 0 && `Saída ${saida_antecipada_min} min antes`,
-      !saida && !emExpediente && 'Sem registro de saída'].filter(Boolean);
+    const dif_entrada_min = l.horario_entrada && entrada ? minutosDoDia(entrada) - minutosDoDia(l.horario_entrada) : null;
+    const dif_saida_min = l.horario_saida && saida ? minutosDoDia(saida) - minutosDoDia(l.horario_saida) : null;
+    const situacao_entrada = classificar(dif_entrada_min, tolE), situacao_saida = classificar(dif_saida_min, tolS);
+    const semEntrada = !entrada && !!l.horario_entrada;
+    const partes = [
+      situacao_entrada === 'atrasado' && `Entrada atrasada ${dif_entrada_min} min`,
+      situacao_entrada === 'adiantado' && `Entrada adiantada ${-dif_entrada_min} min`,
+      semEntrada && 'Sem registro de entrada',
+      situacao_saida === 'adiantado' && `Saída adiantada ${-dif_saida_min} min`,
+      situacao_saida === 'atrasado' && `Saída atrasada ${dif_saida_min} min`,
+      !saida && !emExpediente && 'Sem registro de saída',
+    ].filter(Boolean);
+    const ocorrencia = situacao_entrada === 'atrasado' || situacao_saida === 'adiantado' || semEntrada || (!saida && !emExpediente);
     const semJornada = !l.horario_entrada && !l.horario_saida;
-    return { ...l, saida, atraso_entrada_min, saida_antecipada_min,
-      em_expediente: emExpediente, ocorrencia: atraso_entrada_min > 0 || saida_antecipada_min > 0 || (!saida && !emExpediente),
-      situacao: ocorrencias.join(' · ') || (emExpediente ? 'Em expediente' : semJornada ? 'Sem horário cadastrado' : 'No horário') };
+    return { ...l, entrada, saida, intervalo, dif_entrada_min, dif_saida_min, situacao_entrada, situacao_saida,
+      // compatibilidade (relatórios e telas antigos)
+      atraso_entrada_min: dif_entrada_min == null ? null : situacao_entrada === 'atrasado' ? dif_entrada_min : 0,
+      saida_antecipada_min: dif_saida_min == null ? null : situacao_saida === 'adiantado' ? -dif_saida_min : 0,
+      em_expediente: emExpediente, ocorrencia,
+      situacao: partes.join(' · ') || (emExpediente ? 'Em expediente' : semJornada ? 'Sem horário cadastrado' : 'No horário') };
   });
   const filtrados = atrasados ? dias.filter((d) => d.ocorrencia) : dias;
   return {
-    toleranciaMin: tol,
+    toleranciaEntradaMin: tolE, toleranciaSaidaMin: tolS, toleranciaMin: tolE,
     resumo: {
       registros: dias.length,
       funcionarios: new Set(dias.map((d) => d.id)).size,
-      atrasos: dias.filter((d) => d.atraso_entrada_min > 0).length,
-      antecipadas: dias.filter((d) => d.saida_antecipada_min > 0).length,
+      atrasos: dias.filter((d) => d.situacao_entrada === 'atrasado').length,
+      adiantados: dias.filter((d) => d.situacao_entrada === 'adiantado').length,
+      antecipadas: dias.filter((d) => d.situacao_saida === 'adiantado').length,
+      semEntrada: dias.filter((d) => !d.entrada && d.horario_entrada).length,
       semSaida: dias.filter((d) => !d.saida && !d.em_expediente).length,
     },
     dias: filtrados,

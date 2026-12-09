@@ -8,7 +8,21 @@
   let identidade = { nomeEscola: 'Retirada Escolar', corPrimaria: '#38c808', corDestaque: '#38c808', logo: null };
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
-  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '' };
+  // Situação em relação ao horário previsto (entrega/retirada do aluno; entrada/saída do funcionário)
+  const SO_SITUACAO = { adiantado: 'só adiantados', no_horario: 'só no horário', atrasado: 'só atrasados' };
+  const MOV = { entrega: 'Entrega', retirada: 'Retirada' };
+  const textoSituacao = (sit, dif) => sit === 'atrasado' ? `Atrasado ${dif} min` : sit === 'adiantado' ? `Adiantado ${-dif} min` : sit === 'no_horario' ? 'No horário' : '';
+  const seloSituacao = (sit, dif, titulo = '') => sit === 'atrasado' ? `<span class="selo selo-alerta" title="${esc(titulo)}">${textoSituacao(sit, dif)}</span>`
+    : sit === 'adiantado' ? `<span class="selo selo-info" title="${esc(titulo)}">${textoSituacao(sit, dif)}</span>`
+    : sit === 'no_horario' ? `<span class="sub" title="${esc(titulo)}">No horário</span>` : '';
+  const previstoDe = (f) => f.horario_previsto || f.saida_prevista || '';
+  const seloRetirada = (f) => {
+    const prev = previstoDe(f), mov = MOV[f.movimento] || '';
+    return (seloSituacao(f.situacao, f.diferenca_min, prev ? `Previsto às ${prev}` : '') || '<span class="sub">—</span>')
+      + (mov ? `<div class="sub">${mov}${prev ? ' · prev. ' + esc(prev) : ''}</div>` : '');
+  };
+  const textoRetirada = (f) => [MOV[f.movimento], textoSituacao(f.situacao, f.diferenca_min), previstoDe(f) && `prev. ${previstoDe(f)}`].filter(Boolean).join(' · ');
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '' };
   let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
   let verificacaoAtual = null;
@@ -32,7 +46,7 @@
     if (!s) return `<span class="sub">entrada</span> ${esc(ent)}`;
     return `${esc(ent)} – ${s}`;
   };
-  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}${filtros.atrasados ? '&atrasados=1' : ''}`;
+  const queryRetiradas = () => `${queryHistorico()}&status=${filtros.status}&entreguePor=${encodeURIComponent(filtros.entreguePor || '')}&esperaMin=${filtros.esperaMin || ''}${filtros.situacaoH ? '&situacao=' + filtros.situacaoH : ''}${filtros.movimento ? '&movimento=' + filtros.movimento : ''}`;
 
   // Filtro instantâneo das tabelas (busca por texto e, em alunos, por turma)
   function filtrarTabela(id) {
@@ -58,7 +72,7 @@
       <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Atrasos de responsáveis</h3>
         <button class="btn btn-secundario" data-exportar="atrasos" data-formato="xlsx">${icone('planilha')} Excel</button>
         <button class="btn btn-secundario" data-exportar="atrasos" data-formato="pdf">${icone('documento')} PDF</button></div>
-      <p class="dica" style="margin:0 0 var(--s-sm)">Atraso = chegada depois do horário de saída da turma mais a tolerância (configure em Turmas → Horários de saída). Considera o período e os filtros acima.</p>
+      <p class="dica" style="margin:0 0 var(--s-sm)">Só retiradas. Atraso = chegada depois do horário de saída do aluno (próprio ou da turma) mais a tolerância de saída (Turmas → Horários de saída e tolerâncias). Considera o período e os filtros acima.</p>
       <div class="resumo">
         <div class="cartao"><div class="t-eyebrow">Retiradas com horário</div><div class="num">${r.avaliadas}</div></div>
         <div class="cartao"><div class="t-eyebrow">Com atraso</div><div class="num">${r.atrasadas}</div></div>
@@ -106,11 +120,11 @@
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
-      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div><div><span>Atrasos</span><b>${ret.filter((f) => f.atraso_min > 0).length}</b></div></div>`;
-      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Atraso', 'Observação'];
+      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div><div><span>Atrasados</span><b>${ret.filter((f) => f.situacao === 'atrasado').length}</b></div><div><span>Adiantados</span><b>${ret.filter((f) => f.situacao === 'adiantado').length}</b></div></div>`;
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Horário', 'Observação'];
       linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
         f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`,
-        f.atraso_min > 0 ? `${f.atraso_min} min (saída ${f.saida_prevista})` : '', f.observacao || '']);
+        textoRetirada(f), f.observacao || '']);
     } else if (tipo === 'atrasos') {
       const a = historicoAtual.atr || { resumo: {}, responsaveis: [] };
       titulo = 'Relatório de atrasos de responsáveis';
@@ -122,9 +136,9 @@
       const fr = historicoFunc.fr || { resumo: {}, dias: [] };
       titulo = 'Frequência de funcionários';
       resumo = `<div class="resumo"><div><span>Funcionários</span><b>${fr.resumo.funcionarios ?? 0}</b></div><div><span>Dias registrados</span><b>${fr.resumo.registros ?? 0}</b></div>
-        <div><span>Atrasos na entrada</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Saídas antecipadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
+        <div><span>Entradas atrasadas</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Entradas adiantadas</span><b>${fr.resumo.adiantados ?? 0}</b></div><div><span>Saídas adiantadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Sem entrada</span><b>${fr.resumo.semEntrada ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
       cab = ['Data', 'Funcionário', 'Cargo', 'Entrada prevista', 'Entrada', 'Saída prevista', 'Saída', 'Passagens', 'Situação'];
-      linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada, hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
+      linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada || '—', hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
     } else if (tipo === 'acessos-func') {
       titulo = 'Acessos de funcionários no leitor facial';
       cab = ['Data', 'Hora', 'Funcionário', 'Cargo', 'Resultado', 'Leitor'];
@@ -141,7 +155,7 @@
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
-      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.atrasados && 'só atrasados', tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.situacaoH && SO_SITUACAO[filtros.situacaoH], tipo === 'retiradas' && filtros.movimento && (filtros.movimento === 'entrega' ? 'só entregas' : 'só retiradas'), tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
       @page { size: A4 ${tipo === 'acessos' || tipo === 'acessos-func' ? 'portrait' : 'landscape'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
@@ -382,13 +396,14 @@
     async turmas() {
       const h = await api('GET', '/api/horarios');
       return `<form class="cartao secao horarios-saida" id="form-horarios">
-          <div><h3 class="t-card-title" style="margin:0">Horários de saída</h3>
-            <p class="dica" style="margin:4px 0 0">Servem para saber se o responsável chegou atrasado. Cada turma segue o horário do seu período, a não ser que tenha um horário próprio (em Editar).</p></div>
+          <div><h3 class="t-card-title" style="margin:0">Horários de saída e tolerâncias</h3>
+            <p class="dica" style="margin:4px 0 0">Cada turma segue o horário do seu período, a não ser que tenha um horário próprio (em Editar). Tolerância: com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>. A de entrada vale para a entrega do aluno e a entrada do funcionário; a de saída, para a retirada e a saída do funcionário.</p></div>
           <div class="horarios-campos">
             <label class="l">Manhã<input class="campo" type="time" name="manha" value="${esc(h.manha || '')}"></label>
             <label class="l">Tarde<input class="campo" type="time" name="tarde" value="${esc(h.tarde || '')}"></label>
             <label class="l">Integral<input class="campo" type="time" name="integral" value="${esc(h.integral || '')}"></label>
-            <label class="l">Tolerância (min)<input class="campo" type="number" min="0" max="120" name="toleranciaMin" value="${esc(h.toleranciaMin)}"></label>
+            <label class="l">Tolerância entrada (min)<input class="campo" type="number" min="0" max="120" name="toleranciaEntradaMin" value="${esc(h.toleranciaEntradaMin)}"></label>
+            <label class="l">Tolerância saída (min)<input class="campo" type="number" min="0" max="120" name="toleranciaSaidaMin" value="${esc(h.toleranciaSaidaMin)}"></label>
             <button class="btn btn-primario">Salvar horários</button>
           </div>
           <div class="erro-txt" id="horarios-erro"></div>
@@ -414,7 +429,7 @@
       const leitores = opcoes.leitores;
       retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
       historicoAtual = { ret, ev, atr };
-      const atrasadas = ret.filter((f) => f.atraso_min > 0).length;
+      const atrasadas = ret.filter((f) => f.situacao === 'atrasado').length, adiantadas = ret.filter((f) => f.situacao === 'adiantado').length;
       const entregues = ret.filter((f) => f.status === 'entregue');
       const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
       const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
@@ -434,7 +449,7 @@
             ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno, turma, documento, quem entregou, observação…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
-          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin || filtros.atrasados ? 'open' : ''}>
+          <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin || filtros.situacaoH || filtros.movimento ? 'open' : ''}>
             <summary>Mais filtros</summary>
             <div class="mais-filtros-campos">
               <label class="l">Turma<select class="campo" name="turmaH"><option value="">Todas</option>
@@ -445,7 +460,11 @@
               <label class="l">Horário de<input class="campo" type="time" name="horaInicio" value="${esc(filtros.horaInicio)}"></label>
               <label class="l">até<input class="campo" type="time" name="horaFim" value="${esc(filtros.horaFim)}"></label>
               <label class="l">Espera mínima (min)<input class="campo" type="number" min="0" name="esperaMin" value="${esc(filtros.esperaMin)}" placeholder="0"></label>
-              <label class="check-atraso"><input type="checkbox" name="atrasados" ${filtros.atrasados ? 'checked' : ''}> Só responsáveis atrasados</label>
+              <label class="l">Pontualidade<select class="campo" name="situacaoH"><option value="">Todos</option>
+                ${Object.entries({ atrasado: 'Atrasados', adiantado: 'Adiantados', no_horario: 'No horário' }).map(([v, t]) => `<option value="${v}" ${filtros.situacaoH === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+              <label class="l">Movimento<select class="campo" name="movimento"><option value="">Entregas e retiradas</option>
+                <option value="entrega" ${filtros.movimento === 'entrega' ? 'selected' : ''}>Só entregas</option>
+                <option value="retirada" ${filtros.movimento === 'retirada' ? 'selected' : ''}>Só retiradas</option></select></label>
               <button type="button" class="btn btn-terciario" data-acao="limpar-filtros">Limpar filtros</button>
             </div>
             <p class="dica" style="margin:var(--s-xs) 0 0">Busca: acentos e maiúsculas são ignorados; várias palavras precisam aparecer (em qualquer campo); use aspas para frase exata, ex.: <code>"maria souza"</code>.
@@ -465,9 +484,10 @@
             <div class="cartao"><div class="t-eyebrow">Entregues</div><div class="num">${entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
-            <div class="cartao"><div class="t-eyebrow">Atrasos</div><div class="num">${atrasadas}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Atrasados</div><div class="num">${atrasadas}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Adiantados</div><div class="num">${adiantadas}</div></div>
           </div>
-          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Atraso</th><th>Observação</th></tr>
+          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Horário</th><th>Observação</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
             <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
             <td>${esc(f.alunos || '—')}</td>
@@ -475,7 +495,7 @@
             <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
             <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
             <td class="esconde-m">${f.espera_min ?? ''} min</td>
-            <td>${f.atraso_min > 0 ? `<span class="selo selo-alerta" title="Saída prevista às ${esc(f.saida_prevista)}">+${f.atraso_min} min</span>` : f.atraso_min === 0 ? '<span class="sub">No horário</span>' : '<span class="sub">—</span>'}</td>
+            <td>${seloRetirada(f)}</td>
             <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 10 : 9, 'Nenhuma retirada no período.')}
           </table>
         </div>
@@ -527,27 +547,29 @@
             ${opcoes.leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Funcionário, cargo, documento…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
-          <label class="check-atraso"><input type="checkbox" name="ocorrencias" ${filtros.ocorrencias ? 'checked' : ''}> Só dias com ocorrência (atraso, saída antecipada ou sem saída)</label>
+          <label class="check-atraso"><input type="checkbox" name="ocorrencias" ${filtros.ocorrencias ? 'checked' : ''}> Só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída)</label>
         </form>
 
         <div class="secao">
           <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Frequência</h3>
             <button class="btn btn-secundario" data-exportar="frequencia" data-formato="xlsx">${icone('planilha')} Excel</button>
             <button class="btn btn-secundario" data-exportar="frequencia" data-formato="pdf">${icone('documento')} PDF</button></div>
-          <p class="dica" style="margin:0 0 var(--s-sm)">Entrada = 1ª passagem liberada no dia; saída = última. Comparadas ao horário do cadastro do funcionário, com tolerância de ${fr.toleranciaMin} min (Turmas → Horários de saída).</p>
+          <p class="dica" style="margin:0 0 var(--s-sm)">O meio da jornada separa as batidas: a 1ª antes do meio é a entrada, a última depois do meio é a saída e as do meio são intervalo. Comparadas ao horário do cadastro com tolerância de ${fr.toleranciaEntradaMin} min na entrada e ${fr.toleranciaSaidaMin} min na saída (Turmas → Horários de saída e tolerâncias).</p>
           <div class="resumo">
             <div class="cartao"><div class="t-eyebrow">Funcionários</div><div class="num">${r.funcionarios}</div></div>
             <div class="cartao"><div class="t-eyebrow">Dias registrados</div><div class="num">${r.registros}</div></div>
-            <div class="cartao"><div class="t-eyebrow">Atrasos na entrada</div><div class="num">${r.atrasos}</div></div>
-            <div class="cartao"><div class="t-eyebrow">Saídas antecipadas</div><div class="num">${r.antecipadas}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Entradas atrasadas</div><div class="num">${r.atrasos}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Entradas adiantadas</div><div class="num">${r.adiantados ?? 0}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Saídas adiantadas</div><div class="num">${r.antecipadas}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Sem entrada</div><div class="num">${r.semEntrada ?? 0}</div></div>
             <div class="cartao"><div class="t-eyebrow">Sem saída</div><div class="num">${r.semSaida}</div></div>
           </div>
           <table class="tabela"><tr><th>Data</th><th>Funcionário</th><th>Entrada</th><th>Saída</th><th class="esconde-m">Passagens</th><th>Situação</th></tr>
           ${fr.dias.map((d) => `<tr><td>${fmtD(d.dia)}</td>
             <td><span class="nome-linha">${esc(d.funcionario)}</span>${d.cargo ? `<div class="sub">${esc(d.cargo)}</div>` : ''}</td>
-            <td>${esc(d.entrada)}${d.horario_entrada ? ` <span class="sub">prev. ${esc(d.horario_entrada)}</span>` : ''}</td>
-            <td>${d.saida ? esc(d.saida) : '—'}${d.horario_saida ? ` <span class="sub">prev. ${esc(d.horario_saida)}</span>` : ''}</td>
-            <td class="esconde-m">${d.passagens}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias ? 'Nenhuma ocorrência no período.' : 'Nenhuma passagem de funcionário no período.')}
+            <td>${d.entrada ? esc(d.entrada) : '—'}${d.horario_entrada ? ` <span class="sub">prev. ${esc(d.horario_entrada)}</span>` : ''}${d.situacao_entrada && d.situacao_entrada !== 'no_horario' ? `<div>${seloSituacao(d.situacao_entrada, d.dif_entrada_min)}</div>` : ''}</td>
+            <td>${d.saida ? esc(d.saida) : '—'}${d.horario_saida ? ` <span class="sub">prev. ${esc(d.horario_saida)}</span>` : ''}${d.situacao_saida && d.situacao_saida !== 'no_horario' ? `<div>${seloSituacao(d.situacao_saida, d.dif_saida_min)}</div>` : ''}</td>
+            <td class="esconde-m">${d.passagens}${d.intervalo?.length ? `<div class="sub" title="Batidas no meio da jornada">intervalo ${esc(d.intervalo.join(' '))}</div>` : ''}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias ? 'Nenhuma ocorrência no período.' : 'Nenhuma passagem de funcionário no período.')}
           </table>
         </div>
 
@@ -947,7 +969,8 @@
     if (fh) fh.onsubmit = async (e) => {
       e.preventDefault(); $('#horarios-erro').textContent = '';
       try {
-        await api('PUT', '/api/horarios', { manha: fh.manha.value, tarde: fh.tarde.value, integral: fh.integral.value, toleranciaMin: Number(fh.toleranciaMin.value || 0) });
+        await api('PUT', '/api/horarios', { manha: fh.manha.value, tarde: fh.tarde.value, integral: fh.integral.value,
+          toleranciaEntradaMin: Number(fh.toleranciaEntradaMin.value || 0), toleranciaSaidaMin: Number(fh.toleranciaSaidaMin.value || 0) });
         toast('Horários de saída salvos'); await carregar(); render();
       } catch (err) { $('#horarios-erro').textContent = err.message; }
     };
@@ -979,9 +1002,9 @@
     // Histórico: período, atalhos, situação/resultado
     const ff = $('#form-filtros');
     if (ff) {
-      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; filtros.atrasados = ff.atrasados.checked; };
+      const lerMais = () => { filtros.turmaH = ff.turmaH.value; filtros.entreguePor = ff.entreguePor.value; filtros.horaInicio = ff.horaInicio.value; filtros.horaFim = ff.horaFim.value; filtros.esperaMin = ff.esperaMin.value; filtros.situacaoH = ff.situacaoH.value; filtros.movimento = ff.movimento.value; };
       ff.onsubmit = (e) => { e.preventDefault(); filtros.inicio = ff.inicio.value || hojeISO(); filtros.fim = ff.fim.value || filtros.inicio; filtros.busca = ff.busca.value.trim(); filtros.dispositivo = ff.dispositivo.value; lerMais(); render(); };
-      for (const n of ['turmaH', 'entreguePor', 'atrasados']) ff[n].onchange = () => ff.requestSubmit();
+      for (const n of ['turmaH', 'entreguePor', 'situacaoH', 'movimento']) ff[n].onchange = () => ff.requestSubmit();
       ff.dispositivo.onchange = () => ff.requestSubmit();
       ff.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
         const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
@@ -1158,7 +1181,7 @@
       <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
       <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
       <label class="l">Horário de saída próprio (opcional)<input class="campo" type="time" name="horario_saida" value="${esc(t.horario_saida || '')}" style="max-width:180px"></label>
-      <p class="dica" style="margin:-4px 0 0">Deixe vazio para usar o horário do período (Turmas → Horários de saída). Serve para identificar responsáveis atrasados.</p>`,
+      <p class="dica" style="margin:-4px 0 0">Deixe vazio para usar o horário do período (Turmas → Horários de saída e tolerâncias). Serve para saber se a retirada foi adiantada, no horário ou atrasada.</p>`,
       async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value, horario_saida: f.horario_saida.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
       (f) => { if (t.id) botaoExcluir(f, 'Excluir turma? Os alunos ficarão sem turma.', `/api/turmas/${t.id}`); });
   }
@@ -1170,7 +1193,7 @@
       <label class="l">Turma<select class="campo" name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" value="${esc(a.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" value="${esc(a.horario_saida || '')}"></label></div>
-      <p class="dica" style="margin:-4px 0 0">Saída vazia = a da turma${a.saida_turma ? ` (${esc(a.saida_turma)})` : ''}. A saída vale para identificar responsáveis atrasados.</p>
+      <p class="dica" style="margin:-4px 0 0">Quando o responsável passa no leitor: antes do meio entre a entrada e a saída é <b>entrega</b> (compara com a entrada); depois, <b>retirada</b> (compara com a saída). Saída vazia = a da turma${a.saida_turma ? ` (${esc(a.saida_turma)})` : ''}; sem entrada, toda passagem é retirada.</p>
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
       <div class="l">Responsáveis que podem retirar
         ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
@@ -1461,7 +1484,7 @@
         case 'sair': return sair();
         case 'abrir-painel': e.preventDefault(); return abrirPainel();
         case 'tela-cheia': return document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : telaCheia();
-        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', atrasados: false, status: '', resultado: '', tipo: '' }); return render();
+        case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', status: '', resultado: '', tipo: '' }); return render();
         case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
           toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
         case 'executar-testes': {
