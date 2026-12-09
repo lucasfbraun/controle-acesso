@@ -27,6 +27,7 @@ export function resumoRedefinicao() {
     funcionarios: n("SELECT COUNT(*) AS n FROM responsaveis WHERE tipo = 'funcionario'"),
     acessos: n('SELECT COUNT(*) AS n FROM eventos'),
     retiradas: n('SELECT COUNT(*) AS n FROM fila_retirada'),
+    recados: n('SELECT COUNT(*) AS n FROM recados'),
     dispositivos: n('SELECT COUNT(*) AS n FROM dispositivos'),
   };
 }
@@ -57,7 +58,7 @@ export async function redefinirBanco({ senha, confirmacao, removerDispositivos =
   db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN');
   try {
-    for (const t of ['fila_retirada', 'eventos', 'responsavel_aluno', 'responsavel_dispositivo', 'senha_redefinicoes']) {
+    for (const t of ['recados', 'fila_retirada', 'eventos', 'responsavel_aluno', 'responsavel_dispositivo', 'senha_redefinicoes']) {
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)) db.exec(`DELETE FROM ${t}`);
     }
     db.exec('DELETE FROM responsaveis');
@@ -68,7 +69,7 @@ export async function redefinirBanco({ senha, confirmacao, removerDispositivos =
     db.exec('DELETE FROM usuarios WHERE oculto = 0');
     db.exec('DELETE FROM perfis WHERE oculto = 0');
     // Contadores zerados para as tabelas da escola (exceto responsáveis: IDs do leitor não se repetem)
-    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('fila_retirada', 'eventos', 'alunos', 'turmas')");
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('recados', 'fila_retirada', 'eventos', 'alunos', 'turmas')");
     // Perfis padrão e o admin inicial
     const ins = db.prepare('INSERT INTO perfis (nome, permissoes) VALUES (?, ?)');
     for (const p of PERFIS_PADRAO) ins.run(p.nome, JSON.stringify(p.permissoes));

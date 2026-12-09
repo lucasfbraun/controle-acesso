@@ -34,6 +34,7 @@ let servidor;
 const hash = (s) => { const sal = randomBytes(16); return `scrypt:${sal.toString('hex')}:${scryptSync(s, sal, 64).toString('hex')}`; };
 const b64 = (s) => Buffer.from(s).toString('base64');
 
+const hojeTxt = () => new Date().toLocaleDateString('sv-SE');
 /** CPF válido e único a cada chamada (dígitos verificadores calculados). */
 let seqCpf = 100000000;
 function novoCpf() {
@@ -1133,6 +1134,93 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
     const xr = await adm('GET', '/api/relatorio/retiradas.xlsx?situacao=atrasado');
     assert.equal(xr.status, 200); assert.equal(xr.corpo.subarray(0, 2).toString(), 'PK');
   }
+});
+
+test('[F59] recados do aluno: observação da entrada na saída, itens para devolver e conferência obrigatória', async () => {
+  const espera = () => new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
+  const tur = (await adm('POST', '/api/turmas', { nome: 'Turma Recados', periodo: 'Manhã', horario_saida: '12:00' })).corpo.id;
+  const ana = (await adm('POST', '/api/alunos', { nome: 'Ana Recado', turma_id: tur, horario_entrada: '07:30', horario_saida: '12:00' })).corpo.id;
+  const beto = (await adm('POST', '/api/alunos', { nome: 'Beto Recado', turma_id: tur, horario_entrada: '07:30', horario_saida: '12:00' })).corpo.id;
+  const mae = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Recado', parentesco: 'Mãe', foto: FOTO, alunos: [ana, beto], consentimento: true })).corpo.id;
+  const avo = (await adm('POST', '/api/responsaveis', { nome: 'Avó Recado', parentesco: 'Avó', foto: FOTO, alunos: [ana], consentimento: true })).corpo.id;
+  const card = async (resp) => (await port('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel_id === resp);
+  const passar = async (resp, movimento) => {
+    await adm('POST', `/api/simular/${resp}`);
+    const c = await card(resp);
+    assert.equal((await port('POST', `/api/fila/${c.id}/movimento`, { movimento })).status, 200, 'porteiro corrige o tipo');
+    return card(resp);
+  };
+
+  // Entrega: observação com "Conferir na saída" + remédio deixado para a Ana
+  let c1 = await passar(mae, 'entrega');
+  assert.equal(c1.movimento, 'entrega'); assert.equal(c1.movimento_corrigido_por !== null, true, 'quem corrigiu fica registrado');
+  await port('POST', `/api/fila/${c1.id}/observacao`, { observacao: 'Teve febre de manhã', conferir: true });
+  assert.equal((await port('POST', `/api/fila/${c1.id}/recados`, { tipo: 'item', categoria: 'remedio', texto: '' })).status, 400, 'item sem descrição');
+  assert.equal((await port('POST', `/api/fila/${c1.id}/recados`, { tipo: 'item', texto: 'x', alunos: [999999] })).status, 400, 'aluno de outro responsável');
+  const [rem] = (await port('POST', `/api/fila/${c1.id}/recados`, { tipo: 'item', categoria: 'remedio', texto: 'Amoxicilina, 1 frasco', alunos: [ana] })).corpo.ids;
+  c1 = await card(mae);
+  assert.deepEqual(c1.registrados.map((r) => r.id), [rem], 'item aparece como registrado nesta entrega');
+  assert.equal(c1.recados.length, 0); assert.equal(c1.pendentes, 0, 'card de entrega não bloqueia');
+  assert.equal(c1.obs_conferir, true);
+  assert.equal((await port('POST', `/api/fila/${c1.id}/entregar`, {})).status, 200);
+  assert.equal((await port('POST', `/api/fila/${c1.id}/movimento`, { movimento: 'retirada' })).status, 409, 'card já confirmado não muda de tipo');
+
+  // Secretaria: aviso sem conferência para o Beto
+  assert.equal((await port('POST', '/api/recados', { alunos: [beto], tipo: 'aviso', texto: 'x' })).status, 403, 'portaria não usa a aba Recados');
+  assert.equal((await adm('POST', '/api/recados', { alunos: [beto], tipo: 'nada', texto: 'x' })).status, 400);
+  const [bilhete] = (await adm('POST', '/api/recados', { alunos: [beto], tipo: 'aviso', texto: 'Entregar bilhete da reunião' })).corpo.ids;
+
+  // Saída com a avó (só da Ana): observação da entrada + remédio aparecem e bloqueiam
+  await espera();
+  let c2 = await passar(avo, 'retirada');
+  const textos = c2.recados.map((r) => r.texto).sort();
+  assert.deepEqual(textos, ['Amoxicilina, 1 frasco', 'Teve febre de manhã'], 'observação da entrada e item aparecem na saída (só da Ana)');
+  assert.equal(c2.pendentes, 2);
+  const ent = await port('POST', `/api/fila/${c2.id}/entregar`, {});
+  assert.equal(ent.status, 409, 'saída bloqueada até conferir'); assert.match(ent.corpo.erro, /Confira os recados/);
+  const febre = c2.recados.find((r) => r.tipo === 'aviso').id;
+  assert.equal((await port('POST', `/api/fila/${c2.id}/recados/${rem}/resolver`, { acao: 'nao_devolvido' })).status, 400, 'não devolvido exige motivo');
+  assert.equal((await port('POST', `/api/fila/${c2.id}/recados/${febre}/resolver`, { acao: 'devolvido' })).status, 400, 'aviso só aceita conferido');
+  assert.equal((await port('DELETE', `/api/fila/${c2.id}/recados/${rem}`)).status, 403, 'só remove o que foi registrado no próprio card');
+  const dev = (await port('POST', `/api/fila/${c2.id}/recados/${rem}/resolver`, { acao: 'devolvido' })).corpo;
+  assert.equal(dev.status, 'devolvido'); assert.equal(dev.resolvido_responsavel, 'Avó Recado (Avó)', 'registra a quem foi devolvido');
+  assert.equal((await port('POST', `/api/fila/${c2.id}/recados/${rem}/resolver`, { acao: 'devolvido' })).status, 409, 'baixa dupla recusada');
+  c2 = await card(avo); assert.equal(c2.pendentes, 1, 'ainda falta conferir a observação');
+  await port('POST', `/api/fila/${c2.id}/recados/${febre}/resolver`, { acao: 'conferido' });
+  assert.equal((await port('POST', `/api/fila/${c2.id}/entregar`, {})).status, 200, 'liberado depois de conferir');
+
+  // Mãe volta (Ana já saiu): só os recados do Beto; aviso sem conferência não bloqueia e vira "exibido"
+  await espera();
+  const c3 = await passar(mae, 'retirada');
+  assert.deepEqual(c3.recados.map((r) => r.texto).sort(), ['Entregar bilhete da reunião', 'Teve febre de manhã'], 'aluno já retirado não traz recados');
+  assert.equal(c3.pendentes, 1);
+  await port('POST', `/api/fila/${c3.id}/recados/${c3.recados.find((r) => r.conferir).id}/resolver`, { acao: 'conferido' });
+  assert.equal((await port('POST', `/api/fila/${c3.id}/entregar`, {})).status, 200);
+  const lista = async (q) => (await adm('GET', `/api/recados?${q}`)).corpo;
+  assert.equal((await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).lista.find((r) => r.id === bilhete).situacao, 'visto', 'aviso exibido na saída');
+  await port('POST', `/api/fila/${c3.id}/desfazer`);
+  assert.equal((await lista('situacao=aberto')).lista.find((r) => r.id === bilhete)?.situacao, 'aberto', 'desfazer volta o aviso para aberto');
+  await port('POST', `/api/fila/${c3.id}/entregar`, {});
+
+  // Relatório e baixa pelo admin
+  const rel = await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}&busca=amoxicilina`);
+  assert.equal(rel.lista.length, 1); assert.equal(rel.lista[0].situacao, 'devolvido');
+  assert.equal((await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).resumo.conferido, 2, 'febre conferida na saída da Ana e na do Beto');
+  const [cad] = (await adm('POST', '/api/recados', { alunos: [ana], tipo: 'item', categoria: 'objeto', texto: 'Casaco azul' })).corpo.ids;
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((a) => a.id === ana).itens_abertos, 1, 'selo de item em aberto');
+  assert.equal((await adm('PUT', `/api/recados/${cad}`, { texto: 'Casaco azul (moletom)' })).corpo.texto, 'Casaco azul (moletom)');
+  assert.equal((await adm('POST', `/api/recados/${cad}/resolver`, { acao: 'nao_devolvido', motivo: 'Responsável não quis levar' })).corpo.situacao, 'nao_devolvido');
+  assert.equal((await adm('PUT', `/api/recados/${cad}`, { texto: 'y' })).status, 409, 'resolvido não se edita');
+  assert.equal((await adm('DELETE', `/api/recados/${cad}`)).status, 409, 'resolvido não se exclui');
+  const xl = await adm('GET', `/api/recados/exportar.xlsx?inicio=${hojeTxt()}&fim=${hojeTxt()}`);
+  assert.equal(xl.status, 200); assert.equal(xl.corpo.subarray(0, 2).toString(), 'PK');
+  assert.equal((await port('GET', '/api/recados')).status, 403);
+  // Painel: lista do dia (só leitura) chega junto com a fila
+  const dia = (await port('GET', '/api/fila')).corpo.recadosDia;
+  assert.ok(dia.lista.some((r) => r.id === rem && r.situacao === 'devolvido'), 'lista do dia no painel');
+  // Excluir o aluno apaga os recados dele
+  await adm('DELETE', `/api/alunos/${beto}`);
+  assert.ok(!(await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).lista.some((r) => r.aluno_id === beto));
 });
 
 test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado)', async () => {

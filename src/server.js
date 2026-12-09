@@ -8,7 +8,8 @@ import { networkInterfaces } from 'node:os';
 import { config, RAIZ, DIR_FOTOS, DIR_EVENTOS } from './config.js';
 import { db } from './db.js';
 import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, totalPaineis, montarRetirada,
-  listarFila, marcarEntregue, desfazerEntrega, salvarObservacao } from './eventos.js';
+  listarFila, marcarEntregue, desfazerEntrega, salvarObservacao, corrigirMovimento, cardAguardando } from './eventos.js';
+import { criarRecados, obterRecado, editarRecado, excluirRecado, resolverRecado, consultarRecados, exportarRecadosXlsx, itensAbertosPorAluno, apagarRecadosDoAluno } from './recados.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico } from './relatorios.js';
 import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora } from './horarios.js';
@@ -148,9 +149,10 @@ rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), 
 // --- Alunos
 rota('GET', '/api/alunos', () => {
   const h = obterHorarios();
+  const itens = itensAbertosPorAluno();
   return db.prepare(`SELECT a.*, t.nome AS turma, t.periodo AS turma_periodo, t.horario_saida AS turma_saida FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
                       WHERE a.ativo = 1 ORDER BY a.nome`).all()
-    .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a,
+    .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a, itens_abertos: itens.get(a.id) || 0,
       saida_turma: a.turma_id ? saidaDaTurma({ periodo: turma_periodo, horario_saida: turma_saida }, h) : null }));
 });
 const erro400 = (msg) => Object.assign(new Error(msg), { status: 400 });
@@ -227,6 +229,7 @@ rota('PUT', '/api/alunos/:id', async (req, p) => {
 });
 rota('DELETE', '/api/alunos/:id', (req, p) => {
   const a = db.prepare('SELECT foto FROM alunos WHERE id = ?').get(p.id);
+  apagarRecadosDoAluno(p.id);
   db.prepare('DELETE FROM alunos WHERE id = ?').run(p.id);
   apagarFoto(a?.foto);
   transmitirFila();
@@ -533,10 +536,73 @@ rota('POST', '/api/fila/:id/entregar', async (req, p) => {
 });
 rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id)); return { ok: true }; });
 rota('POST', '/api/fila/:id/observacao', async (req, p) => {
-  const { observacao } = await lerJson(req);
-  salvarObservacao(Number(p.id), observacao);
+  const { observacao, conferir } = await lerJson(req);
+  salvarObservacao(Number(p.id), observacao, conferir);
   return { ok: true };
 });
+rota('POST', '/api/fila/:id/movimento', async (req, p) => corrigirMovimento(Number(p.id), (await lerJson(req)).movimento, req.usuario));
+
+// --- Recados pelo painel (portaria: permissão painel.entregar)
+const cardOu404 = (id) => {
+  const f = cardAguardando(id);
+  if (!f) throw Object.assign(new Error('Este card não está mais na fila'), { status: 404 });
+  return f;
+};
+/** Item para devolver registrado no card (alunos: os do card; padrão todos os que ainda não saíram). */
+rota('POST', '/api/fila/:id/recados', async (req, p) => {
+  const f = cardOu404(p.id);
+  const d = await lerJson(req);
+  const doCard = new Set(f.criancas.map((c) => c.id));
+  const alunos = Array.isArray(d.alunos) && d.alunos.length ? d.alunos.map(Number) : f.criancas.filter((c) => !c.retirado).map((c) => c.id);
+  if (alunos.some((a) => !doCard.has(a))) throw Object.assign(new Error('Aluno não pertence a este responsável'), { status: 400 });
+  const ids = criarRecados({ ...d, alunos, tipo: d.tipo || 'item', origem: 'portaria', filaId: f.id, usuario: req.usuario });
+  transmitirFila();
+  return { ids };
+});
+rota('POST', '/api/fila/:id/recados/:rid/resolver', async (req, p) => {
+  const f = cardOu404(p.id);
+  const r = obterRecado(p.rid);
+  if (!f.criancas.some((c) => c.id === r.aluno_id)) throw Object.assign(new Error('Recado de outro aluno'), { status: 400 });
+  const d = await lerJson(req);
+  const out = resolverRecado(r.id, { acao: d.acao, motivo: d.motivo, filaId: f.id, usuario: req.usuario });
+  transmitirFila();
+  return out;
+});
+/** Desfaz um engano: só itens registrados nesta mesma passagem e ainda em aberto. */
+rota('DELETE', '/api/fila/:id/recados/:rid', (req, p) => {
+  const r = obterRecado(p.rid);
+  if (r.fila_origem_id !== Number(p.id)) throw Object.assign(new Error('Só é possível remover o que foi registrado neste card'), { status: 403 });
+  excluirRecado(r.id);
+  transmitirFila();
+  return { ok: true };
+});
+
+// --- Recados: aba do admin (permissão "recados")
+rota('GET', '/api/recados', (req) => {
+  const q = new URL(req.url, 'http://x').searchParams;
+  return consultarRecados({ inicio: q.get('inicio'), fim: q.get('fim'), situacao: q.get('situacao'), tipo: q.get('tipo'), categoria: q.get('categoria'), busca: q.get('busca') });
+}, { perm: 'recados' });
+rota('POST', '/api/recados', async (req) => {
+  const ids = criarRecados({ ...(await lerJson(req)), origem: 'admin', filaId: null, usuario: req.usuario });
+  transmitirFila();
+  return { ids };
+}, { perm: 'recados' });
+rota('PUT', '/api/recados/:id', async (req, p) => { const r = editarRecado(p.id, await lerJson(req)); transmitirFila(); return r; }, { perm: 'recados' });
+rota('DELETE', '/api/recados/:id', (req, p) => { excluirRecado(p.id); transmitirFila(); return { ok: true }; }, { perm: 'recados' });
+rota('POST', '/api/recados/:id/resolver', async (req, p) => {
+  const d = await lerJson(req);
+  const r = resolverRecado(p.id, { acao: d.acao, motivo: d.motivo, usuario: req.usuario });
+  transmitirFila();
+  return r;
+}, { perm: 'recados' });
+rota('GET', '/api/recados/exportar.xlsx', (req, p, res) => {
+  const q = new URL(req.url, 'http://x').searchParams;
+  const filtros = { inicio: q.get('inicio'), fim: q.get('fim'), situacao: q.get('situacao'), tipo: q.get('tipo'), categoria: q.get('categoria'), busca: q.get('busca') };
+  const { nome, buffer } = exportarRecadosXlsx(filtros, obterIdentidade().nomeEscola, textoPolitica());
+  res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${nome}"`, 'Content-Length': buffer.length });
+  res.end(buffer);
+  return undefined;
+}, { perm: 'recados' });
 
 // --- Sessão
 rota('POST', '/api/login', async (req, p, res) => {

@@ -6,8 +6,9 @@ import { config } from './config.js';
 /** Permissões disponíveis (chave → descrição exibida no cadastro de perfis). */
 export const PERMISSOES = {
   'painel.ver': 'Ver a fila de retirada (painel da TV)',
-  'painel.entregar': 'Confirmar entrega, escrever observação e desfazer',
+  'painel.entregar': 'Confirmar entrega, escrever observação, conferir recados e desfazer',
   cadastros: 'Cadastrar responsáveis, alunos e turmas',
+  recados: 'Recados e itens para devolver (aba Recados: cadastrar, dar baixa e relatório)',
   historico: 'Ver histórico e exportar relatórios',
   leitor: 'Operar o leitor facial (relógio, recuperar eventos, reenviar)',
   dispositivos: 'Cadastrar dispositivos e inserir tokens de licença',
@@ -19,7 +20,7 @@ export const PERMISSOES = {
 
 export const PERFIS_PADRAO = [
   { nome: 'Administrador', permissoes: Object.keys(PERMISSOES) },
-  { nome: 'Secretaria', permissoes: ['painel.ver', 'painel.entregar', 'cadastros', 'historico'] },
+  { nome: 'Secretaria', permissoes: ['painel.ver', 'painel.entregar', 'cadastros', 'recados', 'historico'] },
   { nome: 'Portaria', permissoes: ['painel.ver', 'painel.entregar'] },
 ];
 
@@ -65,6 +66,14 @@ if (!db.prepare('SELECT 1 FROM perfis LIMIT 1').get()) {
   for (const p of PERFIS_PADRAO) ins.run(p.nome, JSON.stringify(p.permissoes));
 }
 // Migração: perfis que gerenciam usuários ganham a permissão nova de dispositivos (uma vez).
+// Migração: perfis que cadastram alunos ganham a permissão de recados (uma vez).
+if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_recados'").get()) {
+  for (const p of db.prepare("SELECT id, permissoes FROM perfis WHERE oculto = 0 AND permissoes LIKE '%\"cadastros\"%'").all()) {
+    const lista = JSON.parse(p.permissoes);
+    if (!lista.includes('recados')) db.prepare('UPDATE perfis SET permissoes = ? WHERE id = ?').run(JSON.stringify([...lista, 'recados']), p.id);
+  }
+  db.prepare("INSERT INTO estado (chave, valor) VALUES ('mig_perm_recados', '1')").run();
+}
 // Migração: perfis que gerenciam usuários ganham a permissão de diagnóstico (uma vez).
 if (!db.prepare("SELECT 1 FROM estado WHERE chave = 'mig_perm_diagnostico'").get()) {
   for (const p of db.prepare("SELECT id, permissoes FROM perfis WHERE oculto = 0 AND permissoes LIKE '%\"usuarios\"%'").all()) {

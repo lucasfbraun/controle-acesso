@@ -29,6 +29,7 @@
 | 7 | Implantação: serviço Windows, senha inicial, guia de instalação, testes automatizados | 28/11 | Concluído (falta instalar o serviço no PC da escola) |
 | 8 | LGPD e segurança (termo, retenção de dados, cifrar senhas dos leitores, HTTPS) | 28/11 | Concluído (falta a escola colher os termos) |
 | 9 | Piloto na escola (uma turma, uma semana) e ajustes | 08/12 – 19/12 | Pendente |
+| 10 | Recados do aluno e itens para devolver (observação da entrada na saída, conferência obrigatória) — só SIPRE | 09/12 – 10/12 | Em andamento |
 
 ---
 
@@ -315,6 +316,16 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Supervisor com reinício automático (espera crescente até 60 s) e logs em `data/logs/servidor.log` (5 arquivos de 5 MB)
 - [x] Guia de instalação completo em `docs/INSTALACAO.md`
 - [x] 10 testes automatizados (`npm test`), incluindo integração com servidor isolado
+
+### Fase 10 — Recados e itens para devolver (SIPRE) — em andamento
+Regra: a observação digitada na entrega e os recados cadastrados pela secretaria aparecem em todo card seguinte do aluno, com qualquer responsável autorizado. O que foi marcado "Conferir na saída" e todo item para devolver bloqueiam o "Entregue" da saída até o conferente marcar "Li e conferi" ou "Devolvido"/"Não devolvido" (com motivo). Aviso vale no dia; item fica em aberto até a baixa.
+- [x] Etapa 1 — Banco e regras no servidor: tabela de recados ligada ao aluno, validade (aviso no dia, item até a baixa), recados nos cards, bloqueio do "Entregue" no servidor, correção de tipo da passagem, permissão "recados", tempo real
+- [ ] Etapa 2 — Painel — card de entrega: observação vira recado do aluno, "Conferir na saída", "+ Item para devolver" (categoria e descrição, escolha dos irmãos)
+- [ ] Etapa 3 — Painel — card de saída: bloco "Recados" (observação da entrada, recados da secretaria, itens em aberto), "Li e conferi", "Devolvido"/"Não devolvido" com motivo, "Entregue" bloqueado até conferir
+- [ ] Etapa 4 — Painel — apoio: "Mudar para retirada/entrega" no card e contador "Recados (N)" com a lista do dia (só leitura)
+- [ ] Etapa 5 — Admin — aba "Recados": em aberto agora, criar/editar/excluir, dar baixa, histórico com filtros, Excel e PDF; selo de item em aberto na lista de alunos
+- [ ] Etapa 6 — Integração: retenção (LGPD), backup, redefinir banco, exclusão de aluno, perfis padrão
+- [ ] Etapa 7 — Testes automáticos, conferência no navegador, documentação, pacotes (.sipre, Linux, .exe)
 
 ### Fase 8 — LGPD e segurança — concluída
 - [x] Retenção configurável com eliminação automática a cada 6 horas; política exibida no Histórico, Excel e PDF, com alerta quando o período escolhido é anterior ao limite

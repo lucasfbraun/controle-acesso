@@ -102,8 +102,9 @@ export function separarBatidas(batidas, previstoEntrada, previstoSaida) {
  * @param {string} chegada "AAAA-MM-DD HH:MM:SS" (hora local)
  * @returns {{movimento:'entrega'|'retirada', situacao:string, diferenca_min:number, previsto:string,
  *            atraso_min:number|null, saida_prevista:string|null}|null} null = nenhum aluno com horário
+ * @param {'entrega'|'retirada'|null} forcar tipo corrigido pelo porteiro ("Mudar para retirada"): compara só com esse horário
  */
-export function calcularSituacao(responsavelId, chegada) {
+export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const h = obterHorarios();
   const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada AS aluno_entrada, a.horario_saida AS aluno_saida, t.id AS turma_id, t.periodo, t.horario_saida
       FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1
@@ -114,7 +115,8 @@ export function calcularSituacao(responsavelId, chegada) {
     const entrada = x.aluno_entrada || null;
     const saida = saidaDoAluno({ horario_saida: x.aluno_saida }, x.turma_id ? x : null, h);
     let mov = null;
-    if (entrada && saida && minutosDoDia(saida) > minutosDoDia(entrada)) mov = chegou < (minutosDoDia(entrada) + minutosDoDia(saida)) / 2 ? 'entrega' : 'retirada';
+    if (forcar) mov = forcar === 'entrega' ? (entrada ? 'entrega' : null) : (saida ? 'retirada' : null);
+    else if (entrada && saida && minutosDoDia(saida) > minutosDoDia(entrada)) mov = chegou < (minutosDoDia(entrada) + minutosDoDia(saida)) / 2 ? 'entrega' : 'retirada';
     else if (saida) mov = 'retirada';
     else if (entrada) mov = 'entrega';
     if (!mov) continue;

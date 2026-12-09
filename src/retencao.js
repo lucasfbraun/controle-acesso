@@ -31,7 +31,7 @@ export function obterRetencao() {
 
 export function textoPolitica(c = obterRetencao()) {
   const limite = dataLimite(c.mesesHistorico).split('-').reverse().join('/');
-  return `Política de retenção (LGPD): acessos e retiradas são mantidos por ${c.mesesHistorico} ${c.mesesHistorico === 1 ? 'mês' : 'meses'} `
+  return `Política de retenção (LGPD): acessos, retiradas e recados são mantidos por ${c.mesesHistorico} ${c.mesesHistorico === 1 ? 'mês' : 'meses'} `
     + `e eliminados automaticamente depois disso (registros anteriores a ${limite} já não constam). `
     + `Fotos registradas pelos leitores são mantidas por ${c.diasFotosEventos} dias.`;
 }
@@ -58,10 +58,12 @@ export function aplicarRetencao() {
   const c = obterRetencao();
   const limite = c.limiteHistorico;
   const limiteUtc = Math.floor(new Date(limite + 'T00:00:00').getTime() / 1000);
-  const r = { eventos: 0, retiradas: 0, fotos: 0 };
+  const r = { eventos: 0, retiradas: 0, recados: 0, fotos: 0 };
 
   r.eventos = Number(db.prepare('DELETE FROM eventos WHERE utc < ?').run(limiteUtc).changes);
   r.retiradas = Number(db.prepare('DELETE FROM fila_retirada WHERE date(chegada) < ?').run(limite).changes);
+  // Recados seguem o prazo do histórico; item ainda não devolvido é mantido até a baixa.
+  r.recados = Number(db.prepare("DELETE FROM recados WHERE date(criado_em) < ? AND NOT (tipo = 'item' AND status = 'aberto')").run(limite).changes);
 
   // Fotos de eventos (imagens capturadas pelo leitor)
   const limiteFotos = Date.now() - c.diasFotosEventos * 86400_000;
@@ -75,7 +77,7 @@ export function aplicarRetencao() {
   }
   setEstado('retencao_ultima', new Date().toISOString());
   setEstado('retencao_resultado', JSON.stringify(r));
-  if (r.eventos || r.retiradas || r.fotos) console.log(`[retenção] eliminados: ${r.eventos} acesso(s), ${r.retiradas} retirada(s), ${r.fotos} foto(s) (limite ${limite})`);
+  if (r.eventos || r.retiradas || r.recados || r.fotos) console.log(`[retenção] eliminados: ${r.eventos} acesso(s), ${r.retiradas} retirada(s), ${r.recados} recado(s), ${r.fotos} foto(s) (limite ${limite})`);
   return r;
 }
 
