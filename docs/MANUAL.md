@@ -193,9 +193,11 @@ A tolerância de entrada vale para a entrega do aluno e a entrada do funcionári
 
 ### 4.2 Alunos
 
-**Alunos → Novo aluno:** nome, turma, **horário de entrada e de saída**, foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
+**Alunos → Novo aluno:** **nome**, **CPF**, **turma**, **horário de entrada** e **horário de saída** (todos obrigatórios), foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
 
-**Horários do aluno:** deixe a saída vazia para usar a da turma. Preencha quando o aluno sai num horário diferente da turma (ex.: sai mais cedo às sextas). A coluna **Horário** da lista mostra a entrada e a saída (ou a da turma).
+**Horários do aluno:** o formulário já sugere a saída da turma; altere quando o aluno sai num horário diferente (ex.: sai mais cedo às sextas). A coluna **Horário** da lista mostra a entrada e a saída.
+
+**CPF:** pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00). O sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos. Cadastros antigos sem CPF continuam funcionando, mas ao **editar** é preciso completar os campos obrigatórios.
 
 **Como o sistema usa esses horários:** o aluno não passa no leitor; quem passa é o responsável vinculado. Quando ele passa:
 
@@ -209,7 +211,7 @@ Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 �
 
 **Responsáveis → Novo responsável:**
 
-- **Nome**, **parentesco** e documento (se desejar).
+- **Nome**, **parentesco**, **CPF** e **telefone** (obrigatórios). O CPF é conferido pelos dígitos verificadores e não pode se repetir entre responsáveis.
 - **Foto do rosto** (obrigatória): é ela que vai para o leitor facial — veja a seção [4.5](#45-fotos-como-tirar-uma-boa-foto).
 - **Alunos que pode retirar.**
 - **Leitores:** todos ou só os selecionados (útil quando há mais de uma entrada).
@@ -221,7 +223,7 @@ Depois de salvar, o cadastro é **enviado automaticamente** ao leitor. A coluna 
 
 ### 4.4 Funcionários
 
-Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos, com o **horário de entrada e de saída** (jornada). A jornada é usada no **Histórico de funcionários** (seção [6.4](#64-histórico-de-funcionários-frequência)) para apontar atrasos e saídas antecipadas.
+Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos. Obrigatórios: **nome**, **cargo**, **documento** (RG ou CPF), **telefone**, **horário de entrada** e **horário de saída** (jornada). A jornada é usada no **Histórico de funcionários** (seção [6.4](#64-histórico-de-funcionários-frequência)) para apontar atrasos e saídas antecipadas.
 
 ### 4.5 Fotos: como tirar uma boa foto
 

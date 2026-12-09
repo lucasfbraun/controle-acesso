@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **58 funcionalidades**, 63 testes.
+Total: **58 funcionalidades**, 64 testes.
 
 ## Acesso
 
@@ -22,9 +22,9 @@ Total: **58 funcionalidades**, 63 testes.
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
 | F07 | **Turmas** — Turmas/salas com período. | Admin → Turmas | `cadastros` | turmas |
-| F08 | **Alunos** — Alunos com turma e foto (até 100 KB). | Admin → Alunos | `cadastros` | alunos com foto e limite de 100 KB |
-| F09 | **Responsáveis** — Responsáveis com foto do rosto, parentesco, vínculo com alunos e envio aos leitores. | Admin → Responsáveis | `cadastros` | responsáveis com vínculo e termo de consentimento |
-| F10 | **Funcionários** — Pessoas com facial nos leitores que não entram na fila de retirada. | Admin → Funcionários | `cadastros` | funcionários não entram na fila |
+| F08 | **Alunos** — Alunos com CPF (validado, único), turma, horários de entrada e saída — todos obrigatórios — e foto (até 100 KB). | Admin → Alunos | `cadastros` | alunos com foto e limite de 100 KB<br>campos obrigatórios e CPF |
+| F09 | **Responsáveis** — Responsáveis com nome, parentesco, CPF (validado, único) e telefone obrigatórios, foto do rosto, vínculo com alunos e envio aos leitores. | Admin → Responsáveis | `cadastros` | campos obrigatórios e CPF<br>responsáveis com vínculo e termo de consentimento |
+| F10 | **Funcionários** — Pessoas com facial nos leitores que não entram na fila de retirada; nome, cargo, documento, telefone e jornada obrigatórios. | Admin → Funcionários | `cadastros` | campos obrigatórios e CPF<br>funcionários não entram na fila |
 | F11 | **Inativar e reativar pessoas** — Inativo continua no leitor com validade vencida (acesso negado). | Responsáveis / Funcionários | `cadastros` | inativar e acesso por dispositivo |
 | F12 | **Acesso por dispositivo** — Pessoa com acesso a todos os leitores ou só aos selecionados. | Cadastro da pessoa | `cadastros` | inativar e acesso por dispositivo |
 | F13 | **Limite de 100 KB por imagem** — O servidor recusa imagens acima de 100 KB; o admin comprime antes de enviar. | Fotos, logos, fundo | `cadastros / identidade` | alunos com foto e limite de 100 KB |

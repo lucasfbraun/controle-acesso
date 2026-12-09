@@ -104,6 +104,12 @@ db.exec(`
   if (!r.includes('horario_saida')) db.exec('ALTER TABLE responsaveis ADD COLUMN horario_saida TEXT');
 }
 
+// Migração: CPF do aluno (obrigatório nos cadastros novos e nas edições).
+{
+  const a = db.prepare('PRAGMA table_info(alunos)').all().map((c) => c.name);
+  if (!a.includes('cpf')) db.exec('ALTER TABLE alunos ADD COLUMN cpf TEXT');
+}
+
 // Migração: horário de saída próprio da turma (vazio = padrão do período) e atraso gravado na chegada.
 {
   const t = db.prepare('PRAGMA table_info(turmas)').all().map((c) => c.name);

@@ -153,12 +153,42 @@ rota('GET', '/api/alunos', () => {
     .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a,
       saida_turma: a.turma_id ? saidaDaTurma({ periodo: turma_periodo, horario_saida: turma_saida }, h) : null }));
 });
+const erro400 = (msg) => Object.assign(new Error(msg), { status: 400 });
 /** Horários próprios (entrada/saída) vindos do formulário; undefined = manter os atuais. */
 function lerHorariosPessoa(dados, atual = {}) {
   return {
     entrada: dados.horario_entrada === undefined ? (atual.horario_entrada ?? null) : lerHora(dados.horario_entrada, 'Horário de entrada'),
     saida: dados.horario_saida === undefined ? (atual.horario_saida ?? null) : lerHora(dados.horario_saida, 'Horário de saída'),
   };
+}
+/** CPF: aceita com ou sem pontuação, confere os dígitos verificadores e grava como 000.000.000-00. */
+function lerCpf(valor, rotulo = 'CPF') {
+  const d = String(valor ?? '').replace(/\D/g, '');
+  if (!d) throw erro400(`${rotulo} obrigatório`);
+  const dv = (n) => { let soma = 0; for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i); const r = (soma * 10) % 11; return r === 10 ? 0 : r; };
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d) || dv(9) !== Number(d[9]) || dv(10) !== Number(d[10])) throw erro400(`${rotulo} inválido`);
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+/** Texto obrigatório: undefined = manter o atual (edição parcial pela API); vazio = erro. */
+function exigir(valor, atual, rotulo) {
+  const v = valor === undefined ? atual : valor;
+  const t = String(v ?? '').trim();
+  if (!t) throw erro400(`${rotulo} obrigatório`);
+  return t;
+}
+/** Campos obrigatórios do aluno: nome, CPF (único), turma, horário de entrada e de saída. */
+function validarAluno(dados, atual = {}, id = null) {
+  const nome = exigir(dados.nome, atual.nome, 'Nome');
+  const cpf = lerCpf(dados.cpf === undefined ? atual.cpf : dados.cpf, 'CPF do aluno');
+  const turmaId = Number(dados.turma_id === undefined ? atual.turma_id : dados.turma_id) || null;
+  if (!turmaId) throw erro400('Turma obrigatória');
+  if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(turmaId)) throw erro400('Turma inexistente');
+  const hr = lerHorariosPessoa(dados, atual);
+  if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
+  if (!hr.saida) throw erro400('Horário de saída obrigatório');
+  const dup = db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
+  if (dup) throw erro400(`CPF já cadastrado para o aluno ${dup.nome}`);
+  return { nome, cpf, turmaId, hr };
 }
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
 function gravarResponsaveisDoAluno(alunoId, responsaveis) {
@@ -173,11 +203,10 @@ function gravarResponsaveisDoAluno(alunoId, responsaveis) {
 }
 rota('POST', '/api/alunos', async (req) => {
   const dados = await lerJson(req);
-  const { nome, turma_id, foto, responsaveis } = dados;
-  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  const hr = lerHorariosPessoa(dados);
+  const { foto, responsaveis } = dados;
+  const { nome, cpf, turmaId, hr } = validarAluno(dados);
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
-  const r = db.prepare('INSERT INTO alunos (nome, turma_id, foto, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?)').run(nome.trim(), turma_id || null, arq, hr.entrada, hr.saida);
+  const r = db.prepare('INSERT INTO alunos (nome, cpf, turma_id, foto, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?)').run(nome, cpf, turmaId, arq, hr.entrada, hr.saida);
   const id = Number(r.lastInsertRowid);
   gravarResponsaveisDoAluno(id, responsaveis);
   transmitirFila();
@@ -185,14 +214,13 @@ rota('POST', '/api/alunos', async (req) => {
 });
 rota('PUT', '/api/alunos/:id', async (req, p) => {
   const dados = await lerJson(req);
-  const { nome, turma_id, foto, responsaveis } = dados;
-  const atual = db.prepare('SELECT foto, horario_entrada, horario_saida FROM alunos WHERE id = ?').get(p.id);
+  const { foto, responsaveis } = dados;
+  const atual = db.prepare('SELECT nome, cpf, turma_id, foto, horario_entrada, horario_saida FROM alunos WHERE id = ?').get(p.id);
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
-  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  const hr = lerHorariosPessoa(dados, atual);
+  const { nome, cpf, turmaId, hr } = validarAluno(dados, atual, Number(p.id));
   let arq = atual.foto;
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
-  db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), turma_id || null, arq, hr.entrada, hr.saida, p.id);
+  db.prepare('UPDATE alunos SET nome = ?, cpf = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ? WHERE id = ?').run(nome, cpf, turmaId, arq, hr.entrada, hr.saida, p.id);
   gravarResponsaveisDoAluno(Number(p.id), responsaveis);
   transmitirFila(); // painéis abertos mostram foto, turma e vínculos novos na hora
   return { ok: true };
@@ -207,7 +235,6 @@ rota('DELETE', '/api/alunos/:id', (req, p) => {
 
 // --- Pessoas cadastradas no leitor: responsáveis (entram na fila) e funcionários (só acesso)
 const TIPOS_PESSOA = { responsaveis: 'responsavel', funcionarios: 'funcionario' };
-const erro400 = (msg) => Object.assign(new Error(msg), { status: 400 });
 
 /** Normaliza a lista de dispositivos com acesso: null = todos (inclusive futuros). */
 function lerDispositivosPermitidos(valor) {
@@ -239,6 +266,25 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     return r;
   };
 
+  /** Obrigatórios — responsável: nome, parentesco, CPF (único), telefone; funcionário: nome, cargo, documento, telefone e jornada. */
+  const validarPessoa = (dados, atual = {}, id = null) => {
+    const nome = exigir(dados.nome, atual.nome, 'Nome');
+    const telefone = exigir(dados.telefone, atual.telefone, 'Telefone');
+    if (tipo === 'responsavel') {
+      const parentesco = exigir(dados.parentesco, atual.parentesco, 'Parentesco');
+      const documento = lerCpf(dados.documento === undefined ? atual.documento : dados.documento, 'CPF do responsável');
+      const dup = db.prepare("SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND documento = ? AND id <> ?").get(documento, id ?? 0);
+      if (dup) throw erro400(`CPF já cadastrado para o responsável ${dup.nome}`);
+      return { nome, telefone, parentesco, documento, cargo: atual.cargo ?? null, hr: { entrada: atual.horario_entrada ?? null, saida: atual.horario_saida ?? null } };
+    }
+    const cargo = exigir(dados.cargo, atual.cargo, 'Cargo');
+    const documento = exigir(dados.documento, atual.documento, 'Documento');
+    const hr = lerHorariosPessoa(dados, atual);
+    if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
+    if (!hr.saida) throw erro400('Horário de saída obrigatório');
+    return { nome, telefone, cargo, documento, parentesco: atual.parentesco ?? null, hr };
+  };
+
   rota('GET', `/api/${rotaBase}`, () => {
     const lista = db.prepare("SELECT * FROM responsaveis WHERE sync_status <> 'remover' AND tipo = ? ORDER BY nome").all(tipo);
     const vinc = db.prepare('SELECT aluno_id FROM responsavel_aluno WHERE responsavel_id = ?');
@@ -248,15 +294,14 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
 
   rota('POST', `/api/${rotaBase}`, async (req) => {
     const dados = await lerJson(req);
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = dados;
-    if (!nome?.trim()) throw erro400('Nome obrigatório');
+    const { foto, alunos, ativo, dispositivos, consentimento } = dados;
+    const { nome, documento, telefone, parentesco, cargo, hr } = validarPessoa(dados);
     if (!foto) throw erro400('A foto do rosto é obrigatória (usada no reconhecimento facial)');
-    const hr = tipo === 'funcionario' ? lerHorariosPessoa(dados) : { entrada: null, saida: null };
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
     const f = salvarFoto(foto, prefixoFoto);
     const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
+      .run(nome, documento, telefone, parentesco, cargo, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
     const id = Number(r.lastInsertRowid);
     if (tipo === 'responsavel') { gravarVinculos(id, alunos); transmitirFila(); }
     agendarSync(id);
@@ -265,16 +310,15 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
 
   rota('PUT', `/api/${rotaBase}/:id`, async (req, p) => {
     const dados = await lerJson(req);
-    const { nome, documento, telefone, parentesco, cargo, foto, alunos, ativo, dispositivos, consentimento } = dados;
+    const { foto, alunos, ativo, dispositivos, consentimento } = dados;
     const atual = obter(p.id);
-    const hr = tipo === 'funcionario' ? lerHorariosPessoa(dados, atual) : { entrada: atual.horario_entrada, saida: atual.horario_saida };
+    const { nome, documento, telefone, parentesco, cargo, hr } = validarPessoa(dados, atual, Number(p.id));
     const consentimentoEm = consentimento === undefined ? atual.consentimento_em : consentimento ? (atual.consentimento_em || agoraLocal()) : null;
-    if (!nome?.trim()) throw erro400('Nome obrigatório');
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
     db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, horario_entrada = ?, horario_saida = ?, sync_status = 'pendente' WHERE id = ?")
-      .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);
+      .run(nome, documento, telefone, parentesco, cargo, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);
     if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
     if (tipo === 'responsavel') transmitirFila(); // painéis abertos mostram os alunos vinculados na hora
     agendarSync(Number(p.id));

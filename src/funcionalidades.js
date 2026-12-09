@@ -13,9 +13,9 @@ export const FUNCIONALIDADES = [
 
   // Cadastros
   { id: 'F07', modulo: 'Cadastros', nome: 'Turmas', onde: 'Admin → Turmas', permissao: 'cadastros', descricao: 'Turmas/salas com período.' },
-  { id: 'F08', modulo: 'Cadastros', nome: 'Alunos', onde: 'Admin → Alunos', permissao: 'cadastros', descricao: 'Alunos com turma e foto (até 100 KB).' },
-  { id: 'F09', modulo: 'Cadastros', nome: 'Responsáveis', onde: 'Admin → Responsáveis', permissao: 'cadastros', descricao: 'Responsáveis com foto do rosto, parentesco, vínculo com alunos e envio aos leitores.' },
-  { id: 'F10', modulo: 'Cadastros', nome: 'Funcionários', onde: 'Admin → Funcionários', permissao: 'cadastros', descricao: 'Pessoas com facial nos leitores que não entram na fila de retirada.' },
+  { id: 'F08', modulo: 'Cadastros', nome: 'Alunos', onde: 'Admin → Alunos', permissao: 'cadastros', descricao: 'Alunos com CPF (validado, único), turma, horários de entrada e saída — todos obrigatórios — e foto (até 100 KB).' },
+  { id: 'F09', modulo: 'Cadastros', nome: 'Responsáveis', onde: 'Admin → Responsáveis', permissao: 'cadastros', descricao: 'Responsáveis com nome, parentesco, CPF (validado, único) e telefone obrigatórios, foto do rosto, vínculo com alunos e envio aos leitores.' },
+  { id: 'F10', modulo: 'Cadastros', nome: 'Funcionários', onde: 'Admin → Funcionários', permissao: 'cadastros', descricao: 'Pessoas com facial nos leitores que não entram na fila de retirada; nome, cargo, documento, telefone e jornada obrigatórios.' },
   { id: 'F11', modulo: 'Cadastros', nome: 'Inativar e reativar pessoas', onde: 'Responsáveis / Funcionários', permissao: 'cadastros', descricao: 'Inativo continua no leitor com validade vencida (acesso negado).' },
   { id: 'F12', modulo: 'Cadastros', nome: 'Acesso por dispositivo', onde: 'Cadastro da pessoa', permissao: 'cadastros', descricao: 'Pessoa com acesso a todos os leitores ou só aos selecionados.' },
   { id: 'F13', modulo: 'Cadastros', nome: 'Limite de 100 KB por imagem', onde: 'Fotos, logos, fundo', permissao: 'cadastros / identidade', descricao: 'O servidor recusa imagens acima de 100 KB; o admin comprime antes de enviar.' },

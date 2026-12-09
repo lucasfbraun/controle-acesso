@@ -34,9 +34,45 @@ let servidor;
 const hash = (s) => { const sal = randomBytes(16); return `scrypt:${sal.toString('hex')}:${scryptSync(s, sal, 64).toString('hex')}`; };
 const b64 = (s) => Buffer.from(s).toString('base64');
 
+/** CPF válido e único a cada chamada (dígitos verificadores calculados). */
+let seqCpf = 100000000;
+function novoCpf() {
+  const d = String(seqCpf++).split('').map(Number);
+  for (const n of [9, 10]) { let soma = 0; for (let i = 0; i < n; i++) soma += d[i] * (n + 1 - i); const r = (soma * 10) % 11; d.push(r === 10 ? 0 : r); }
+  return d.join('');
+}
+/** Corpos marcados como "crus" vão sem os campos obrigatórios preenchidos automaticamente (testes de validação). */
+const crus = new WeakSet();
+const cru = (o) => (crus.add(o), o);
+/**
+ * Cadastros pela API exigem CPF, telefone, parentesco/cargo, turma e horários. Nos testes que não tratam disso,
+ * completa o que faltar: turma = a primeira; saída do aluno = a da turma (como o formulário sugere) e entrada igual
+ * à saída, o que faz toda passagem ser retirada (como os cadastros antigos, sem entrada).
+ */
+async function completar(fn, url, corpo) {
+  const tipo = url.match(/^\/api\/(alunos|responsaveis|funcionarios)$/)?.[1];
+  if (!tipo || !corpo || typeof corpo !== 'object' || crus.has(corpo)) return corpo;
+  const c = { telefone: '(11) 98888-0000', ...corpo };
+  if (tipo === 'responsaveis') { c.parentesco ??= 'Responsável legal'; c.documento ??= novoCpf(); }
+  if (tipo === 'funcionarios') { c.cargo ??= 'Portaria'; c.documento ??= 'RG 12.345'; c.horario_entrada ??= '08:00'; c.horario_saida ??= '17:00'; }
+  if (tipo === 'alunos') {
+    delete c.telefone;
+    c.cpf ??= novoCpf();
+    const turmas = (await fn('GET', '/api/turmas')).corpo;
+    if (Array.isArray(turmas) && turmas.length) {
+      c.turma_id ??= turmas[0].id;
+      const t = turmas.find((x) => x.id === c.turma_id);
+      c.horario_saida ??= t?.saida || '17:30';
+    }
+    c.horario_entrada ??= c.horario_saida;
+  }
+  return c;
+}
+
 function cliente() {
   let ck = '';
   const fn = async (metodo, url, corpo, cab = {}) => {
+    if (metodo === 'POST') corpo = await completar(fn, url, corpo);
     const bin = Buffer.isBuffer(corpo);
     const r = await fetch(B + url, { method: metodo, headers: { ...(bin ? {} : { 'Content-Type': 'application/json' }), Cookie: ck, ...cab },
       body: corpo === undefined ? undefined : bin ? corpo : JSON.stringify(corpo) });
@@ -163,6 +199,44 @@ test('[F08] [F13] alunos com foto e limite de 100 KB', async () => {
   assert.equal(r.status, 400);
   assert.match(r.corpo.erro, /100 KB/);
   assert.equal((await adm('PUT', '/api/identidade', { logo: FOTO_GRANDE })).status, 400, 'logo acima de 100 KB');
+});
+
+test('[F08] [F09] [F10] campos obrigatórios e CPF', async () => {
+  const foto = FOTO;
+  const aluno = { nome: 'Caio Obrigatório', cpf: '529.982.247-25', turma_id: ids.turma, horario_entrada: '07:30', horario_saida: '12:00' };
+  for (const [campo, msg] of [['nome', /Nome/], ['cpf', /CPF/], ['turma_id', /Turma/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
+    const r = await adm('POST', '/api/alunos', cru({ ...aluno, [campo]: '' }));
+    assert.equal(r.status, 400, `aluno sem ${campo}`); assert.match(r.corpo.erro, msg);
+  }
+  assert.match((await adm('POST', '/api/alunos', cru({ ...aluno, cpf: '529.982.247-24' }))).corpo.erro, /CPF do aluno inválido/, 'dígito verificador');
+  assert.match((await adm('POST', '/api/alunos', cru({ ...aluno, cpf: '111.111.111-11' }))).corpo.erro, /inválido/, 'dígitos repetidos');
+  const id = (await adm('POST', '/api/alunos', cru({ ...aluno, cpf: '52998224725' }))).corpo.id;
+  const salvo = (await adm('GET', '/api/alunos')).corpo.find((a) => a.id === id);
+  assert.equal(salvo.cpf, '529.982.247-25', 'CPF gravado com máscara');
+  assert.match((await adm('POST', '/api/alunos', cru({ ...aluno, nome: 'Outro' }))).corpo.erro, /já cadastrado/, 'CPF único');
+  assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Obrigatório', cpf: '' })).status, 400, 'edição não apaga o CPF');
+  assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Editado' })).status, 200, 'edição parcial mantém os demais campos');
+  await adm('DELETE', `/api/alunos/${id}`);
+
+  const resp = { nome: 'Resp Obrigatório', parentesco: 'Pai', documento: '390.533.447-05', telefone: '(11) 97777-0000', foto, alunos: [] };
+  for (const [campo, msg] of [['nome', /Nome/], ['parentesco', /Parentesco/], ['documento', /CPF/], ['telefone', /Telefone/]]) {
+    const r = await adm('POST', '/api/responsaveis', cru({ ...resp, [campo]: '' }));
+    assert.equal(r.status, 400, `responsável sem ${campo}`); assert.match(r.corpo.erro, msg);
+  }
+  assert.match((await adm('POST', '/api/responsaveis', cru({ ...resp, documento: 'RG 1234' }))).corpo.erro, /CPF do responsável inválido/);
+  const rid = (await adm('POST', '/api/responsaveis', cru(resp))).corpo.id;
+  assert.match((await adm('POST', '/api/responsaveis', cru({ ...resp, nome: 'Outro' }))).corpo.erro, /já cadastrado/, 'CPF único');
+  assert.equal((await adm('PUT', `/api/responsaveis/${rid}`, { nome: 'Resp Obrigatório', telefone: '' })).status, 400, 'edição não apaga o telefone');
+  await adm('DELETE', `/api/responsaveis/${rid}`);
+
+  const func = { nome: 'Func Obrigatório', cargo: 'Portaria', documento: 'RG 9.876', telefone: '(11) 96666-0000', horario_entrada: '08:00', horario_saida: '17:00', foto };
+  for (const [campo, msg] of [['nome', /Nome/], ['cargo', /Cargo/], ['documento', /Documento/], ['telefone', /Telefone/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
+    const r = await adm('POST', '/api/funcionarios', cru({ ...func, [campo]: '' }));
+    assert.equal(r.status, 400, `funcionário sem ${campo}`); assert.match(r.corpo.erro, msg);
+  }
+  const fid = (await adm('POST', '/api/funcionarios', cru(func))).corpo.id;
+  assert.ok(fid, 'documento do funcionário aceita RG');
+  await adm('DELETE', `/api/funcionarios/${fid}`);
 });
 
 test('[F09] [F28] responsáveis com vínculo e termo de consentimento', async () => {
@@ -989,7 +1063,8 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   assert.equal(alGet.horario_entrada, '07:10'); assert.equal(alGet.horario_saida, '23:59'); assert.equal(alGet.saida_turma, '00:00');
   await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma });
   assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al).horario_saida, '23:59', 'editar sem horários mantém');
-  await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '', horario_saida: '23:59' }); // sem entrada: toda passagem é retirada
+  assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '', horario_saida: '23:59' })).status, 400, 'entrada obrigatória');
+  await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '23:59', horario_saida: '23:59' }); // entrada = saída: toda passagem é retirada
   const resp = (await adm('POST', '/api/responsaveis', { nome: 'Resp Saída Própria', parentesco: 'Tia', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
   await adm('POST', `/api/simular/${resp}`);
   const item = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === resp);
@@ -1013,8 +1088,8 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
     assert.equal(e1.situacao, 'atrasado'); assert.ok(e1.diferenca_min >= 30 && e1.diferenca_min <= 31);
     assert.equal(e1.atraso_min, null, 'entrega não entra no relatório de atrasos de retirada');
     assert.equal(c1.movimento, 'entrega'); assert.equal(c1.situacao, 'adiantado');
-    // A entrega pendente não impede a retirada: sem entrada, a próxima passagem é retirada e vira outro item
-    await adm('PUT', `/api/alunos/${alE}`, { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: '' });
+    // A entrega pendente não impede a retirada: com entrada = saída, a próxima passagem é retirada e vira outro item
+    await adm('PUT', `/api/alunos/${alE}`, { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: '23:59' });
     await new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
     await adm('POST', `/api/simular/${rE}`);
     fila = (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rE);

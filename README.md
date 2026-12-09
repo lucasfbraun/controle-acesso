@@ -32,8 +32,8 @@ npm start
 ## Fluxo de uso
 0. **Dispositivos** → insira o token de licença e cadastre o leitor (nome, modelo homologado, IP, usuário e senha); use **Testar conexão**
 1. **Turmas** → cadastre as salas e confira os **Horários de saída e tolerâncias** (Manhã, Tarde, Integral, tolerância de entrada e de saída; uma turma pode ter horário próprio em Editar)
-2. **Alunos** → nome, turma e foto
-3. **Responsáveis** → foto do rosto (arquivo ou webcam), parentesco e alunos que pode retirar.
+2. **Alunos** → nome, CPF, turma, horários de entrada e saída (obrigatórios) e foto
+3. **Responsáveis** → nome, parentesco, CPF e telefone (obrigatórios), foto do rosto (arquivo ou webcam) e alunos que pode retirar. Funcionários: nome, cargo, documento, telefone e jornada obrigatórios.
    Ao salvar, o responsável é enviado automaticamente ao leitor (coluna "Leitor" mostra o status) e a mensagem confirma quantos alunos ficaram vinculados.
    O vínculo também pode ser feito pelo aluno ("Responsáveis que podem retirar"). Qualquer alteração de responsável, aluno ou turma aparece na hora nos painéis abertos
 4. O responsável passa o rosto no leitor → entra na fila do painel (se passar de novo, não duplica). O card mostra 1–2 alunos com fotos grandes e 3 ou mais em lista compacta ("Vai retirar · N alunos").
