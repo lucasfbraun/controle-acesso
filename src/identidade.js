@@ -14,7 +14,12 @@ const PADRAO = {
   loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f4f6f3',
   // Menu do admin: cor da fonte e do passar o mouse (também a aba aberta), no modo claro e no escuro. null = cor padrão do tema.
   menuCorClaro: null, menuHoverClaro: null, menuCorEscuro: null, menuHoverEscuro: null,
+  // Cores por item do menu: { <aba>: { claro: { cor, fundo, corHover, fundoHover }, escuro: {...} } }; ausente = cor geral acima.
+  menuItens: {},
 };
+/** Propriedades de cada item do menu e a variável CSS que cada uma alimenta em admin.css. */
+const PROPS_ITEM = { cor: 'mi-cor', fundo: 'mi-fundo', corHover: 'mi-cor-h', fundoHover: 'mi-fundo-h' };
+const ABA = /^[a-z][a-z0-9-]{0,30}$/;
 /** Cores do menu e o padrão do tema de cada uma (o mesmo de tema.css: --ink-muted e --ink). */
 export const CORES_MENU = {
   menuCorClaro: { padrao: '#6e6e73', variavel: 'ink-muted' }, menuHoverClaro: { padrao: '#1d1d1f', variavel: 'ink' },
@@ -82,6 +87,28 @@ export function salvarIdentidade(dados) {
     novo[k] = dados[k].toLowerCase();
   }
 
+  // Cores por item do menu: substitui o conjunto inteiro; só guarda o que tem cor.
+  if (dados.menuItens !== undefined) {
+    if (!dados.menuItens || typeof dados.menuItens !== 'object' || Array.isArray(dados.menuItens)) throw erro('Cores do menu inválidas');
+    const limpo = {};
+    for (const [aba, modos] of Object.entries(dados.menuItens).slice(0, 40)) {
+      if (!ABA.test(aba)) throw erro(`Item do menu inválido: ${aba}`);
+      const item = {};
+      for (const modo of ['claro', 'escuro']) {
+        const c = {};
+        for (const p of Object.keys(PROPS_ITEM)) {
+          const v = modos?.[modo]?.[p];
+          if (v === undefined || v === null || v === '') continue;
+          if (!HEX.test(v)) throw erro(`Cor inválida: ${v} (use #RRGGBB)`);
+          c[p] = v.toLowerCase();
+        }
+        if (Object.keys(c).length) item[modo] = c;
+      }
+      if (Object.keys(item).length) limpo[aba] = item;
+    }
+    novo.menuItens = limpo;
+  }
+
   // Arquivos: [campo salvo, campo enviado, flag remover, prefixo, tipos, limite, rótulo]
   const arquivos = [
     ['logo', dados.logo, dados.removerLogo, 'logo', TIPOS_LOGO, LOGO_MAX_BYTES, 'Logo'],
@@ -109,6 +136,16 @@ export function corTextoSobre(hex) {
   return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#ffffff' : '#1d1d1f';
 }
 
+/**
+ * Cores próprias de cada item do menu. Os dois modos declaram as 4 variáveis; "initial" (sem valor) faz o admin.css
+ * cair na cor geral, e impede a cor do claro de vazar para o escuro.
+ */
+function cssItensMenu(itens = {}) {
+  const decl = (cores) => Object.entries(PROPS_ITEM).map(([p, v]) => `--${v}: ${HEX.test(cores?.[p] || '') ? cores[p] : 'initial'};`).join(' ');
+  return Object.entries(itens).filter(([aba]) => ABA.test(aba)).map(([aba, m]) =>
+    `nav button[data-aba="${aba}"] { ${decl(m.claro)} }\n:root[data-tema="escuro"] nav button[data-aba="${aba}"] { ${decl(m.escuro)} }\n`).join('');
+}
+
 export function cssIdentidade() {
   const i = obterIdentidade();
   // Sem cor escolhida, usa a variável do tema; o bloco do escuro sempre é emitido para a cor do claro não vazar para ele.
@@ -126,5 +163,5 @@ export function cssIdentidade() {
 :root[data-tema="escuro"] {
   --menu-texto: ${menu('menuCorEscuro')};
   --menu-hover: ${menu('menuHoverEscuro')};
-}\n`;
+}\n${cssItensMenu(i.menuItens)}`;
 }

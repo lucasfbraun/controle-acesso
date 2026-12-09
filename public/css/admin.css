@@ -17,10 +17,11 @@ nav { order: 3; width: 100%; }
 nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: var(--segmento); padding: 3px; border-radius: var(--r-md); }
 nav .indicador { position: absolute; top: 3px; left: 0; height: calc(100% - 6px); width: 0; background: var(--surface-1); border-radius: 8px; border: 0.5px solid var(--vidro-borda); transition: transform var(--t) var(--ease-mola), width var(--t) var(--ease-mola); pointer-events: none; }
 nav.sem-transicao .indicador { transition: none; }
-nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--menu-texto, var(--ink-muted)); transition: color var(--t-rapido) var(--ease); }
-/* Cores do menu configuráveis em Identidade visual (claro e escuro); a aba aberta usa a cor do passar o mouse */
-nav button:hover { color: var(--menu-hover, var(--ink)); }
-nav button.ativo { color: var(--menu-hover, var(--ink)); font-weight: 600; }
+nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--mi-cor, var(--menu-texto, var(--ink-muted))); background: var(--mi-fundo, none); transition: color var(--t-rapido) var(--ease), background-color var(--t-rapido) var(--ease); }
+/* Cores do menu configuráveis em Identidade visual (claro e escuro): por item (--mi-*) ou geral (--menu-*).
+   A aba aberta usa as cores do passar o mouse; sem fundo próprio, mostra o indicador. */
+nav button:hover { color: var(--mi-cor-h, var(--mi-cor, var(--menu-hover, var(--ink)))); background: var(--mi-fundo-h, var(--mi-fundo, none)); }
+nav button.ativo { color: var(--mi-cor-h, var(--mi-cor, var(--menu-hover, var(--ink)))); background: var(--mi-fundo-h, var(--mi-fundo, none)); font-weight: 600; }
 #status { margin-left: auto; display: flex; gap: var(--s-sm); align-items: center; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
 @media (max-width: 1440px) { #status .extra { display: none; } }
 @media (max-width: 1100px) { #status .nome-usuario { display: none; } }
@@ -95,19 +96,33 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .sep-secao { border-top: 1px solid var(--hairline); padding-top: var(--s-lg); display: grid; gap: 4px; }
 .logo-area.pequena { height: 96px; }
 /* Prévia do menu (Identidade visual): claro e escuro lado a lado, com o fundo real de cada tema */
-.previa-menu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-sm); }
+.previa-menu { display: grid; grid-template-columns: 1fr; gap: var(--s-sm); }
 .previa-menu .pm { border-radius: var(--r-lg); border: 1px solid var(--hairline); padding: var(--s-sm); display: grid; gap: 6px; }
-.previa-menu .pm-claro { background: #f4f6f3; }
-.previa-menu .pm-escuro { background: #0b0b0b; border-color: #2a2a2c; }
+.previa-menu .pm-claro { background: #f4f6f3; --pm-ind: #ffffff; }
+.previa-menu .pm-escuro { background: #0b0b0b; border-color: #2a2a2c; --pm-ind: #161816; }
 .previa-menu .pm-rotulo { font-size: 11px; font-weight: 600; }
 .previa-menu .pm-claro .pm-rotulo { color: #6e6e73; } .previa-menu .pm-escuro .pm-rotulo { color: #a1a1a6; }
 .previa-menu .pm-abas { display: flex; gap: 2px; flex-wrap: wrap; padding: 3px; border-radius: var(--r-md); }
 .previa-menu .pm-claro .pm-abas { background: rgba(118, 118, 128, 0.12); } .previa-menu .pm-escuro .pm-abas { background: rgba(118, 118, 128, 0.24); }
-.previa-menu .pm-abas span { font-size: 12px; padding: 4px 10px; border-radius: 8px; color: var(--pm-texto); cursor: default; transition: color var(--t-rapido) var(--ease); }
-.previa-menu .pm-abas span:hover, .previa-menu .pm-abas span.pm-hover { color: var(--pm-hover); }
-.previa-menu .pm-abas span.pm-ativo { color: var(--pm-hover); font-weight: 600; }
-.previa-menu .pm-claro .pm-ativo { background: #ffffff; } .previa-menu .pm-escuro .pm-ativo { background: #161816; }
-.previa-menu .pm-aviso { font-size: 11px; color: var(--erro); }
+.previa-menu .pm-abas span { font-size: 12px; padding: 4px 10px; border-radius: 8px; cursor: default; color: var(--mi-cor, var(--pm-texto)); background: var(--mi-fundo, transparent); transition: color var(--t-rapido) var(--ease), background-color var(--t-rapido) var(--ease); }
+.previa-menu .pm-abas span:hover { color: var(--mi-cor-h, var(--mi-cor, var(--pm-hover))); background: var(--mi-fundo-h, var(--mi-fundo, transparent)); }
+.previa-menu .pm-abas span.pm-ativo { color: var(--mi-cor-h, var(--mi-cor, var(--pm-hover))); background: var(--mi-fundo-h, var(--mi-fundo, var(--pm-ind))); font-weight: 600; }
+.previa-menu .pm-aviso { font-size: 11px; color: #c0392b; } .previa-menu .pm-escuro .pm-aviso { color: #ff8a80; }
+/* Editor de cores por item do menu */
+.mi-topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s-xs); flex-wrap: wrap; margin: 6px 0; }
+.mi-modos { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--segmento); }
+.mi-modos button { border: 0; background: none; font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; color: var(--ink-muted); }
+.mi-modos button.ativo { background: var(--surface-1); color: var(--ink); font-weight: 600; }
+.mi-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mi-tabela th { font-size: 11px; font-weight: 600; color: var(--ink-muted); text-align: center; padding: 4px; }
+.mi-tabela th:first-child, .mi-tabela td:first-child { text-align: left; }
+.mi-tabela td { padding: 3px 4px; border-top: 1px solid var(--hairline); text-align: center; white-space: nowrap; }
+.mi-cel { display: inline-flex; align-items: center; gap: 2px; }
+.mi-cel input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--hairline); border-radius: 6px; background: none; cursor: pointer; }
+.mi-cel.vazio input[type=color] { opacity: 0.35; border-style: dashed; }
+.mi-cel button, .mi-tabela [data-mi-limpar] { border: 0; background: none; color: var(--ink-muted); cursor: pointer; font: inherit; font-size: 12px; padding: 0 2px; line-height: 1; }
+.mi-cel button { font-size: 15px; }
+.mi-tabela [data-mi-limpar]:hover, .mi-cel button:hover { color: var(--ink); text-decoration: underline; }
 .previa-login { height: 300px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; }
 .previa-login .pl-cartao { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md) var(--s-lg); width: 230px; display: grid; gap: 8px; text-align: center; }
 .previa-login .pl-cartao img { max-height: 36px; max-width: 160px; object-fit: contain; margin: 0 auto; display: block; }

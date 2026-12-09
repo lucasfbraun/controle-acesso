@@ -370,7 +370,9 @@ Os botões **Excel** e **PDF** exportam exatamente o que está filtrado na tela 
 > Permissão necessária: **identidade**.
 
 - **Nome da escola**, **logo** (PNG/SVG com fundo transparente, horizontal, até 100 KB) e **cores** (o contraste do texto é ajustado automaticamente).
-- **Menu da administração:** cor da fonte das abas e cor ao **passar o mouse** (também usada na aba aberta), uma para o **modo claro** e outra para o **modo escuro**. Campo em branco = cor padrão. A prévia mostra o menu nos dois modos e avisa quando a cor fica difícil de ler. **Restaurar cores padrão** volta todas as cores ao original.
+- **Menu da administração:** cor da fonte das abas e cor ao **passar o mouse** (também usada na aba aberta), uma para o **modo claro** e outra para o **modo escuro**. Campo em branco = cor padrão.
+- **Cores por item do menu:** cada aba (Responsáveis, Alunos, Turmas, Histórico…) pode ter **fonte** e **fundo** próprios, e outra fonte e outro fundo **ao passar o mouse** (também usados na aba aberta). Escolha **Modo claro** ou **Modo escuro** no topo da tabela: cada modo tem as suas cores; **Copiar do modo claro/escuro** repete as do outro modo. Clique no quadrado para escolher a cor; **×** volta ao padrão e **Limpar** tira todas as cores do item naquele modo. Sem cor de mouse, o item mantém a sua cor normal; sem cor nenhuma, usa a cor geral do menu.
+- A prévia mostra o menu completo nos dois modos (passe o mouse nos itens) e avisa quais itens ficaram difíceis de ler. **Restaurar cores padrão** volta todas as cores ao original.
 - **Tela de entrada:** logo própria, título, mensagem, cor e imagem de fundo.
 
 As mudanças aparecem na hora em todos os painéis abertos.
