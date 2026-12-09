@@ -37,7 +37,7 @@ export const FUNCIONALIDADES = [
   { id: 'F22', modulo: 'Relatórios', nome: 'Exportação Excel e PDF', onde: 'Admin → Histórico alunos', permissao: 'historico', descricao: 'Planilha .xlsx nativa (testada) e relatório PDF gerado no navegador (validação manual), respeitando os filtros.' },
 
   // Identidade visual
-  { id: 'F23', modulo: 'Identidade', nome: 'Identidade visual', onde: 'Admin → Identidade visual', permissao: 'identidade', descricao: 'Nome da escola, logo e cores com contraste automático.' },
+  { id: 'F23', modulo: 'Identidade', nome: 'Identidade visual', onde: 'Admin → Identidade visual', permissao: 'identidade', descricao: 'Nome da escola, logo e cores com contraste automático; cor da fonte e do passar o mouse do menu do admin, para o modo claro e o escuro.' },
   { id: 'F24', modulo: 'Identidade', nome: 'Tela de login personalizada', onde: 'Admin → Identidade visual', permissao: 'identidade', descricao: 'Logo, título, mensagem, cor e imagem de fundo do login.' },
 
   // Backup e LGPD

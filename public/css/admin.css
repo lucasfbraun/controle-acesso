@@ -17,9 +17,10 @@ nav { order: 3; width: 100%; }
 nav { position: relative; display: flex; gap: 2px; flex-wrap: wrap; background: var(--segmento); padding: 3px; border-radius: var(--r-md); }
 nav .indicador { position: absolute; top: 3px; left: 0; height: calc(100% - 6px); width: 0; background: var(--surface-1); border-radius: 8px; border: 0.5px solid var(--vidro-borda); transition: transform var(--t) var(--ease-mola), width var(--t) var(--ease-mola); pointer-events: none; }
 nav.sem-transicao .indicador { transition: none; }
-nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--ink-muted); transition: color var(--t-rapido) var(--ease); }
-nav button:hover { color: var(--ink); }
-nav button.ativo { color: var(--ink); font-weight: 600; }
+nav button { position: relative; z-index: 1; background: none; border: 0; min-height: 32px; padding: 5px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 400; letter-spacing: -0.01em; color: var(--menu-texto, var(--ink-muted)); transition: color var(--t-rapido) var(--ease); }
+/* Cores do menu configuráveis em Identidade visual (claro e escuro); a aba aberta usa a cor do passar o mouse */
+nav button:hover { color: var(--menu-hover, var(--ink)); }
+nav button.ativo { color: var(--menu-hover, var(--ink)); font-weight: 600; }
 #status { margin-left: auto; display: flex; gap: var(--s-sm); align-items: center; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
 @media (max-width: 1440px) { #status .extra { display: none; } }
 @media (max-width: 1100px) { #status .nome-usuario { display: none; } }
@@ -93,6 +94,20 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .aviso-lgpd b { color: var(--ink); font-weight: 600; }
 .sep-secao { border-top: 1px solid var(--hairline); padding-top: var(--s-lg); display: grid; gap: 4px; }
 .logo-area.pequena { height: 96px; }
+/* Prévia do menu (Identidade visual): claro e escuro lado a lado, com o fundo real de cada tema */
+.previa-menu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-sm); }
+.previa-menu .pm { border-radius: var(--r-lg); border: 1px solid var(--hairline); padding: var(--s-sm); display: grid; gap: 6px; }
+.previa-menu .pm-claro { background: #f4f6f3; }
+.previa-menu .pm-escuro { background: #0b0b0b; border-color: #2a2a2c; }
+.previa-menu .pm-rotulo { font-size: 11px; font-weight: 600; }
+.previa-menu .pm-claro .pm-rotulo { color: #6e6e73; } .previa-menu .pm-escuro .pm-rotulo { color: #a1a1a6; }
+.previa-menu .pm-abas { display: flex; gap: 2px; flex-wrap: wrap; padding: 3px; border-radius: var(--r-md); }
+.previa-menu .pm-claro .pm-abas { background: rgba(118, 118, 128, 0.12); } .previa-menu .pm-escuro .pm-abas { background: rgba(118, 118, 128, 0.24); }
+.previa-menu .pm-abas span { font-size: 12px; padding: 4px 10px; border-radius: 8px; color: var(--pm-texto); cursor: default; transition: color var(--t-rapido) var(--ease); }
+.previa-menu .pm-abas span:hover, .previa-menu .pm-abas span.pm-hover { color: var(--pm-hover); }
+.previa-menu .pm-abas span.pm-ativo { color: var(--pm-hover); font-weight: 600; }
+.previa-menu .pm-claro .pm-ativo { background: #ffffff; } .previa-menu .pm-escuro .pm-ativo { background: #161816; }
+.previa-menu .pm-aviso { font-size: 11px; color: var(--erro); }
 .previa-login { height: 300px; display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; }
 .previa-login .pl-cartao { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: var(--s-md) var(--s-lg); width: 230px; display: grid; gap: 8px; text-align: center; }
 .previa-login .pl-cartao img { max-height: 36px; max-width: 160px; object-fit: contain; margin: 0 auto; display: block; }

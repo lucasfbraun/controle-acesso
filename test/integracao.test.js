@@ -401,6 +401,19 @@ test('[F23] [F24] identidade visual e tela de login', async () => {
   const css = await (await fetch(B + '/identidade.css')).text();
   assert.match(css, /--primaria-texto: #1d1d1f/, 'contraste automático sobre cor clara');
   assert.match(css, /--login-fundo: #dbe7f5/);
+  // Cores do menu do admin: padrão = variáveis do tema; cada modo com a sua cor; vazio volta ao padrão
+  assert.match(css, /--menu-texto: var\(--ink-muted\)/, 'sem cor escolhida usa o tema');
+  assert.equal((await adm('PUT', '/api/identidade', { menuCorClaro: 'vermelho' })).status, 400);
+  await adm('PUT', '/api/identidade', { menuCorClaro: '#123456', menuHoverClaro: '#ABCDEF', menuCorEscuro: '#eeeeee' });
+  const cssMenu = await (await fetch(B + '/identidade.css')).text();
+  const [claro, escuro] = cssMenu.split(':root[data-tema="escuro"]');
+  assert.match(claro, /--menu-texto: #123456/); assert.match(claro, /--menu-hover: #abcdef/);
+  assert.match(escuro, /--menu-texto: #eeeeee/); assert.match(escuro, /--menu-hover: var\(--ink\)/, 'escuro sem hover próprio não herda o do claro');
+  await adm('PUT', '/api/identidade', { menuCorClaro: '', menuHoverClaro: null, menuCorEscuro: '' });
+  const ident = (await anon('GET', '/api/identidade')).corpo;
+  assert.equal(ident.menuCorClaro, null); assert.equal(ident.menuHoverClaro, null); assert.equal(ident.menuCorEscuro, null);
+  const adminCss = await (await fetch(B + '/css/admin.css')).text();
+  assert.match(adminCss, /nav button:hover \{ color: var\(--menu-hover/, 'menu usa as variáveis');
 });
 
 test('[F14] [F15] [F31] licenças, tokens e dispositivos', async () => {

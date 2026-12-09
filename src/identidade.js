@@ -12,6 +12,13 @@ const PADRAO = {
   nomeEscola: 'Retirada Escolar', corPrimaria: '#38c808', corDestaque: '#38c808', logo: null,
   // Tela de login
   loginTitulo: 'Bem-vindo', loginMensagem: 'Entre com seu usuário e senha.', loginLogo: null, loginFundo: null, loginCorFundo: '#f4f6f3',
+  // Menu do admin: cor da fonte e do passar o mouse (também a aba aberta), no modo claro e no escuro. null = cor padrão do tema.
+  menuCorClaro: null, menuHoverClaro: null, menuCorEscuro: null, menuHoverEscuro: null,
+};
+/** Cores do menu e o padrão do tema de cada uma (o mesmo de tema.css: --ink-muted e --ink). */
+export const CORES_MENU = {
+  menuCorClaro: { padrao: '#6e6e73', variavel: 'ink-muted' }, menuHoverClaro: { padrao: '#1d1d1f', variavel: 'ink' },
+  menuCorEscuro: { padrao: '#a1a1a6', variavel: 'ink-muted' }, menuHoverEscuro: { padrao: '#f5f5f7', variavel: 'ink' },
 };
 // Padrões antigos (azul Apple e verde da logo anterior): quem nunca personalizou passa para a paleta atual.
 const PADRAO_ANTIGO = { corPrimaria: ['#0066cc', '#6cbd45'], corDestaque: ['#0071e3', '#6cbd45'], loginCorFundo: ['#f5f5f7'] };
@@ -67,6 +74,14 @@ export function salvarIdentidade(dados) {
     }
   }
 
+  // Cores do menu: vazio/null volta ao padrão do tema.
+  for (const k of Object.keys(CORES_MENU)) {
+    if (dados[k] === undefined) continue;
+    if (dados[k] === null || dados[k] === '') { novo[k] = null; continue; }
+    if (!HEX.test(dados[k])) throw erro(`Cor inválida: ${dados[k]} (use #RRGGBB)`);
+    novo[k] = dados[k].toLowerCase();
+  }
+
   // Arquivos: [campo salvo, campo enviado, flag remover, prefixo, tipos, limite, rótulo]
   const arquivos = [
     ['logo', dados.logo, dados.removerLogo, 'logo', TIPOS_LOGO, LOGO_MAX_BYTES, 'Logo'],
@@ -96,12 +111,20 @@ export function corTextoSobre(hex) {
 
 export function cssIdentidade() {
   const i = obterIdentidade();
+  // Sem cor escolhida, usa a variável do tema; o bloco do escuro sempre é emitido para a cor do claro não vazar para ele.
+  const menu = (k) => i[k] || `var(--${CORES_MENU[k].variavel})`;
   return `:root {
+  --menu-texto: ${menu('menuCorClaro')};
+  --menu-hover: ${menu('menuHoverClaro')};
   --primaria: ${i.corPrimaria};
   --primaria-texto: ${corTextoSobre(i.corPrimaria)};
   --destaque: ${i.corDestaque};
   --destaque-texto: ${corTextoSobre(i.corDestaque)};
   --login-fundo: ${i.loginCorFundo};
   --login-imagem: ${i.loginFundo ? `url("/marca/${encodeURIComponent(i.loginFundo)}")` : 'none'};
+}
+:root[data-tema="escuro"] {
+  --menu-texto: ${menu('menuCorEscuro')};
+  --menu-hover: ${menu('menuHoverEscuro')};
 }\n`;
 }

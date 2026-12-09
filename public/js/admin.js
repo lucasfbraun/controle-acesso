@@ -800,6 +800,11 @@
               <label class="l">Cor de destaque<div class="cor"><input type="color" name="corDestaque" value="${i.corDestaque}"><input class="campo" data-hex="corDestaque" value="${i.corDestaque}" maxlength="7"></div><span class="dica">Contador da fila e chegada nova.</span></label>
             </div>
 
+            <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Menu da administração</h3><span class="dica">Cor da fonte das abas e cor ao passar o mouse (também usada na aba aberta). Escolha uma para cada modo; deixe em branco para usar a cor padrão.</span></div>
+            ${[['Claro', 'Modo claro'], ['Escuro', 'Modo escuro']].map(([m, rot]) => `<div class="linha">
+              ${[['menuCor' + m, 'Fonte', rot], ['menuHover' + m, 'Passar o mouse', rot]].map(([k, t, r]) => `<label class="l">${t} · ${r}<div class="cor"><input type="color" name="${k}" value="${i[k] || CORES_MENU_PADRAO[k]}"><input class="campo" data-hex="${k}" value="${i[k] || ''}" maxlength="7" placeholder="padrão ${CORES_MENU_PADRAO[k]}"></div></label>`).join('')}
+            </div>`).join('')}
+
             <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Tela de login</h3><span class="dica">Vale para o login da administração e do painel da TV.</span></div>
             <div class="linha">
               <label class="l">Título<input class="campo" name="loginTitulo" maxlength="80" value="${esc(i.loginTitulo || '')}" placeholder="Bem-vindo"></label>
@@ -831,7 +836,9 @@
             </div>
           </form>
           <div>
-            <div class="t-eyebrow" style="margin-bottom:var(--s-xs)">Prévia do painel</div>
+            <div class="t-eyebrow" style="margin-bottom:var(--s-xs)">Prévia do menu da administração</div>
+            <div class="previa-menu" id="previa-menu"></div>
+            <div class="t-eyebrow" style="margin:var(--s-lg) 0 var(--s-xs)">Prévia do painel</div>
             <div class="previa" id="previa"></div>
             <div class="t-eyebrow" style="margin:var(--s-lg) 0 var(--s-xs)">Prévia da tela de login</div>
             <div class="previa previa-login" id="previa-login"></div>
@@ -842,6 +849,21 @@
 
   // Identidade: estado do formulário e prévia ao vivo
   let identForm = null;
+  // Padrões das cores do menu (iguais a --ink-muted/--ink de tema.css) e fundo de cada modo, para o aviso de contraste.
+  const CORES_MENU_PADRAO = { menuCorClaro: '#6e6e73', menuHoverClaro: '#1d1d1f', menuCorEscuro: '#a1a1a6', menuHoverEscuro: '#f5f5f7' };
+  const FUNDO_MENU = { Claro: '#e9ebe8', Escuro: '#252527' };
+  const luminancia = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrasteEntre = (a, b) => { const [x, y] = [luminancia(a), luminancia(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  function previaMenu() {
+    const el = $('#previa-menu'); if (!el || !identForm) return;
+    el.innerHTML = ['Claro', 'Escuro'].map((m) => {
+      const texto = identForm['menuCor' + m] || CORES_MENU_PADRAO['menuCor' + m], hover = identForm['menuHover' + m] || CORES_MENU_PADRAO['menuHover' + m];
+      const ruins = [['fonte', texto], ['passar o mouse', hover]].filter(([, c]) => contrasteEntre(c, FUNDO_MENU[m]) < 3).map(([n]) => n);
+      return `<div class="pm pm-${m.toLowerCase()}" style="--pm-texto:${texto};--pm-hover:${hover}"><span class="pm-rotulo">Modo ${m.toLowerCase()}</span>
+        <div class="pm-abas"><span class="pm-ativo">Responsáveis</span><span>Alunos</span><span class="pm-hover" title="Simula o mouse por cima">Turmas</span></div>
+        ${ruins.length ? `<span class="pm-aviso">Pouco contraste: ${ruins.join(' e ')} difícil de ler neste modo.</span>` : ''}</div>`;
+    }).join('');
+  }
   function montarIdentidade() {
     const f = $('#form-ident'); if (!f) return;
     identForm = { ...identidade, logoNovo: null, removerLogo: false, loginLogoNovo: null, removerLoginLogo: false, loginFundoNovo: null, removerLoginFundo: false };
@@ -868,12 +890,13 @@
         <div class="pl-campo"></div><div class="pl-campo"></div><div class="pl-botao" style="background:${identForm.corPrimaria}"></div></div>`;
     };
     const syncCor = (nome, valor) => {
+      if (nome in CORES_MENU_PADRAO && valor === '') { identForm[nome] = null; f[nome].value = CORES_MENU_PADRAO[nome]; $(`[data-hex=${nome}]`, f).value = ''; previaMenu(); return; }
       if (!/^#[0-9a-f]{6}$/i.test(valor)) return;
       identForm[nome] = valor.toLowerCase();
       f[nome].value = identForm[nome]; $(`[data-hex=${nome}]`, f).value = identForm[nome];
-      previa();
+      previa(); previaMenu();
     };
-    for (const nome of ['corPrimaria', 'corDestaque', 'loginCorFundo']) {
+    for (const nome of ['corPrimaria', 'corDestaque', 'loginCorFundo', ...Object.keys(CORES_MENU_PADRAO)]) {
       f[nome].oninput = () => syncCor(nome, f[nome].value);
       $(`[data-hex=${nome}]`, f).oninput = (e) => syncCor(nome, e.target.value.trim());
     }
@@ -902,19 +925,20 @@
       $('#logo-area').innerHTML = `<img src="${identForm.logoNovo}" alt="">`; $('#logo-remover').hidden = false; previa();
     };
     $('#logo-remover').onclick = () => { identForm.logoNovo = null; identForm.removerLogo = true; $('#logo-area').innerHTML = '<span class="dica">Nenhuma logo enviada</span>'; $('#logo-remover').hidden = true; previa(); };
-    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#38c808'); syncCor('corDestaque', '#38c808'); syncCor('loginCorFundo', '#f4f6f3'); };
+    $('#ident-padrao').onclick = () => { syncCor('corPrimaria', '#38c808'); syncCor('corDestaque', '#38c808'); syncCor('loginCorFundo', '#f4f6f3'); for (const k of Object.keys(CORES_MENU_PADRAO)) syncCor(k, ''); };
     f.onsubmit = async (e) => {
       e.preventDefault(); $('#ident-erro').textContent = '';
       try {
         identidade = await api('PUT', '/api/identidade', { nomeEscola: f.nomeEscola.value, corPrimaria: identForm.corPrimaria, corDestaque: identForm.corDestaque,
           logo: identForm.logoNovo || undefined, removerLogo: identForm.removerLogo,
           loginTitulo: f.loginTitulo.value, loginMensagem: f.loginMensagem.value, loginCorFundo: identForm.loginCorFundo,
+          ...Object.fromEntries(Object.keys(CORES_MENU_PADRAO).map((k) => [k, identForm[k] || ''])),
           loginLogoNovo: identForm.loginLogoNovo || undefined, removerLoginLogo: identForm.removerLoginLogo,
           loginFundoNovo: identForm.loginFundoNovo || undefined, removerLoginFundo: identForm.removerLoginFundo });
         aplicarMarca(identidade, 'Administração'); toast('Identidade salva. Os painéis abertos já foram atualizados.'); render();
       } catch (err) { $('#ident-erro').textContent = err.message; }
     };
-    previa();
+    previa(); previaMenu();
   }
 
   let abaRenderizada = null;
