@@ -930,6 +930,7 @@
     const trocouAba = abaRenderizada !== aba;
     moverIndicador(abaRenderizada === null);
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    marcarObrigatorios($('#conteudo'));
     if (trocouAba) {
       // Entrada suave do conteúdo e das primeiras linhas das tabelas — só quando a aba muda (atualizações automáticas não piscam).
       const c = $('#conteudo');
@@ -1001,11 +1002,36 @@
   }
 
   // -------- Formulários --------
+  /** Marca com * os campos obrigatórios (rótulo .l com campo required, ou data-obrig) e põe a legenda "* obrigatório" no formulário. */
+  function marcarObrigatorios(raizEl) {
+    if (!raizEl) return;
+    const forms = raizEl.matches?.('form') ? [raizEl] : [...raizEl.querySelectorAll('form')];
+    for (const form of forms) {
+      let algum = false;
+      form.querySelectorAll('label.l, div.l').forEach((l) => {
+        if (!l.hasAttribute('data-obrig') && !l.querySelector('input[required], select[required], textarea[required]')) return;
+        algum = true;
+        if (l.querySelector(':scope > .rotulo-obrig, :scope > .obrig')) return;
+        const txt = [...l.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        const s = document.createElement('span'); s.className = 'obrig'; s.textContent = '*'; s.title = 'Obrigatório';
+        if (!txt) { l.prepend(s); return; }
+        // texto + asterisco no mesmo elemento (o rótulo é grid: cada filho vira uma linha)
+        const rot = document.createElement('span'); rot.className = 'rotulo-obrig';
+        txt.replaceWith(rot); rot.append(txt, s);
+      });
+      if (algum && !form.querySelector('.legenda-obrig')) {
+        const p = document.createElement('p'); p.className = 'legenda-obrig dica'; p.innerHTML = '<span class="obrig">*</span> obrigatório · os demais campos são opcionais';
+        const h = form.querySelector(':scope > h3'); h ? h.after(p) : form.prepend(p);
+      }
+    }
+  }
+
   function abrirDialogo(html, aoSalvar, aoMontar) {
     const dlg = $('#dlg'), form = $('#dlg-form');
     form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
       <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button><button class="btn btn-primario" id="f-salvar">Salvar</button></div>`;
     const ctx = aoMontar?.(form) || {};
+    marcarObrigatorios(form);
     const fechar = () => { ctx.foto?.parar(); dlg.close(); };
     $('[data-fechar]', form).onclick = fechar;
     form.onsubmit = async (e) => {

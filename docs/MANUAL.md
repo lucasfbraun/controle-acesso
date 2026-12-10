@@ -180,6 +180,8 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
 > Permissão necessária: **cadastros** (perfis Secretaria e Administrador).
 
+**Campos obrigatórios:** em todos os formulários, os campos obrigatórios têm um asterisco vermelho (**\***); os demais são opcionais.
+
 ### 4.1 Turmas e horários de saída
 
 **Turmas → Nova turma:** nome (ex.: "3º ano B") e período (**Manhã**, **Tarde** ou **Integral**).
