@@ -233,7 +233,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
           { titulo: 'Atrasos', largura: 10 }, { titulo: 'Retiradas', largura: 11 }, { titulo: 'Atraso médio (min)', largura: 18 },
           { titulo: 'Maior atraso (min)', largura: 18 }, { titulo: 'Último atraso', largura: 14 }],
         linhas,
-        rodape: [`Atraso = retirada depois do horário de saída do aluno (próprio ou da turma) + tolerância de saída. ${a.resumo.atrasadas} de ${a.resumo.avaliadas} retiradas com horário definido (${a.resumo.percentual}%).`, ...rodape],
+        rodape: [`Atraso = retirada depois do horário de saída do aluno (cadastro do aluno) + tolerância do aluno. ${a.resumo.atrasadas} de ${a.resumo.avaliadas} retiradas com horário definido (${a.resumo.percentual}%).`, ...rodape],
       }),
     };
   }
@@ -251,7 +251,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
           { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Saída', largura: 10 }, { titulo: 'Horário saída', largura: 14 },
           { titulo: 'Intervalo', largura: 16 }, { titulo: 'Passagens', largura: 11 }, { titulo: 'Situação', largura: 40 }],
         linhas,
-        rodape: [`Entrada = 1ª passagem antes do meio da jornada; saída = última depois do meio; as do meio são intervalo. Adiantado/atrasado: fora da tolerância (entrada ${fr.toleranciaEntradaMin} min, saída ${fr.toleranciaSaidaMin} min). Hoje, antes do horário de saída, conta como em expediente.`, ...rodape],
+        rodape: [`Entrada = 1ª passagem antes do meio da jornada; saída = última depois do meio; as do meio são intervalo. Adiantado/atrasado: fora da tolerância do funcionário (${fr.toleranciaFuncionarioMin} min, na entrada e na saída). Hoje, antes do horário de saída, conta como em expediente.`, ...rodape],
       }),
     };
   }
@@ -306,7 +306,7 @@ export function consultarAtrasos(filtros) {
 /**
  * Frequência diária dos funcionários. As batidas liberadas do dia são separadas pelo meio da jornada
  * (separarBatidas): 1ª antes do meio = entrada, última depois = saída, as do meio = intervalo.
- * Entrada e saída comparadas ao horário do cadastro com as tolerâncias de entrada e de saída:
+ * Entrada e saída comparadas ao horário do cadastro com a tolerância do funcionário (a mesma nas duas):
  * adiantado (antes de previsto − tolerância), no horário, atrasado (depois de previsto + tolerância).
  * filtros.atrasados = só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída).
  */
@@ -325,7 +325,7 @@ export function consultarFrequencia(filtros) {
      WHERE ${cond.join(' AND ')}
   GROUP BY r.id, date(${quando}) ORDER BY dia DESC, r.nome`).all(...args);
   const h = obterHorarios();
-  const tolE = h.toleranciaEntradaMin, tolS = h.toleranciaSaidaMin;
+  const tolE = h.toleranciaFuncionarioMin, tolS = h.toleranciaFuncionarioMin;
   const agora = new Date(); const hojeTxt = agora.toLocaleDateString('sv-SE'); const agoraMin = agora.getHours() * 60 + agora.getMinutes();
   const dias = linhas.map(({ batidas, ...l }) => {
     const { entrada, saida, intervalo } = separarBatidas(String(batidas || '').split(',').filter(Boolean), l.horario_entrada, l.horario_saida);
@@ -354,7 +354,7 @@ export function consultarFrequencia(filtros) {
   });
   const filtrados = atrasados ? dias.filter((d) => d.ocorrencia) : dias;
   return {
-    toleranciaEntradaMin: tolE, toleranciaSaidaMin: tolS, toleranciaMin: tolE,
+    toleranciaFuncionarioMin: tolE, toleranciaEntradaMin: tolE, toleranciaSaidaMin: tolS, toleranciaMin: tolE,
     resumo: {
       registros: dias.length,
       funcionarios: new Set(dias.map((d) => d.id)).size,

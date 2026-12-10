@@ -12,7 +12,7 @@ import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, to
 import { criarRecados, obterRecado, editarRecado, excluirRecado, resolverRecado, consultarRecados, exportarRecadosXlsx, itensAbertosPorAluno, apagarRecadosDoAluno } from './recados.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico, VINCULOS } from './relatorios.js';
-import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora, lerDias } from './horarios.js';
+import { obterHorarios, salvarHorarios, lerHora, lerDias, migrarHorariosParaOCadastro } from './horarios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
 import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
@@ -135,22 +135,21 @@ const semPermissao = (res, perm) => enviar(res, 403, { erro: `Seu perfil não te
 const lerPeriodo = (v) => { const t = String(v ?? '').trim(); if (!t) return null;
   if (!['Manhã', 'Tarde', 'Integral'].includes(t)) throw Object.assign(new Error('Período inválido (use Manhã, Tarde ou Integral)'), { status: 400 }); return t; };
 rota('GET', '/api/turmas', () => {
-  const h = obterHorarios();
   return db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos,
                        (SELECT COUNT(*) FROM alunos a WHERE a.contraturno_turma_id = t.id AND a.ativo = 1) AS total_contraturno
-                       FROM turmas t ORDER BY t.nome`).all().map((t) => ({ ...t, saida: saidaDaTurma(t, h) }));
+                       FROM turmas t ORDER BY t.nome`).all();
 });
 rota('POST', '/api/turmas', async (req) => {
-  const { nome, periodo, horario_saida } = await lerJson(req);
+  const { nome, periodo } = await lerJson(req); // horários ficam no cadastro de cada aluno
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  const r = db.prepare('INSERT INTO turmas (nome, periodo, horario_saida) VALUES (?, ?, ?)').run(nome.trim(), lerPeriodo(periodo), lerHora(horario_saida, 'Horário de saída'));
+  const r = db.prepare('INSERT INTO turmas (nome, periodo) VALUES (?, ?)').run(nome.trim(), lerPeriodo(periodo));
   return { id: Number(r.lastInsertRowid) };
 });
 rota('PUT', '/api/turmas/:id', async (req, p) => {
-  const { nome, periodo, horario_saida } = await lerJson(req);
+  const { nome, periodo } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
-  db.prepare('UPDATE turmas SET nome = ?, periodo = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), lerPeriodo(periodo), lerHora(horario_saida, 'Horário de saída'), p.id);
+  db.prepare('UPDATE turmas SET nome = ?, periodo = ? WHERE id = ?').run(nome.trim(), lerPeriodo(periodo), p.id);
   transmitirFila(); // painéis abertos mostram a turma nova na hora
   return { ok: true };
 });
@@ -158,19 +157,17 @@ rota('DELETE', '/api/turmas/:id', (req, p) => {
   db.prepare('UPDATE alunos SET contraturno_turma_id = NULL, contraturno_dias = NULL, contraturno_entrada = NULL, contraturno_saida = NULL WHERE contraturno_turma_id = ?').run(p.id);
   db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); transmitirFila(); return { ok: true }; });
 
-// --- Horários de saída (atraso do responsável)
+// --- Tolerâncias (aluno: entrega e retirada; funcionário: entrada e saída)
 rota('GET', '/api/horarios', () => obterHorarios(), { perm: 'cadastros|historico' });
 rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), { perm: 'cadastros' });
 
 // --- Alunos
 rota('GET', '/api/alunos', () => {
-  const h = obterHorarios();
   const itens = itensAbertosPorAluno();
-  return db.prepare(`SELECT a.*, t.nome AS turma, t.periodo AS turma_periodo, t.horario_saida AS turma_saida, ct.nome AS contraturno_turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
+  return db.prepare(`SELECT a.*, t.nome AS turma, ct.nome AS contraturno_turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
                       LEFT JOIN turmas ct ON ct.id = a.contraturno_turma_id
                       WHERE a.ativo = 1 ORDER BY a.nome`).all()
-    .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a, itens_abertos: itens.get(a.id) || 0,
-      saida_turma: a.turma_id ? saidaDaTurma({ periodo: turma_periodo, horario_saida: turma_saida }, h) : null }));
+    .map((a) => ({ ...a, itens_abertos: itens.get(a.id) || 0 }));
 });
 const erro400 = (msg) => Object.assign(new Error(msg), { status: 400 });
 /** Horários próprios (entrada/saída) vindos do formulário; undefined = manter os atuais. */
@@ -207,8 +204,15 @@ function validarAluno(dados, atual = {}, id = null) {
   if (!hr.saida) throw erro400('Horário de saída obrigatório');
   const dup = db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
   if (dup) throw erro400(`CPF já cadastrado para o aluno ${dup.nome}`);
+  const resp = responsavelComCpf(cpf);
+  if (resp) throw erro400(`Este CPF já é do responsável ${resp.nome}: aluno e responsável não podem ter o mesmo CPF`);
   return { nome, cpf, turmaId, hr, ct: lerContraturno(dados, atual, turmaId) };
 }
+/** CPF comparado só pelos dígitos (cadastros antigos podem estar sem pontuação). */
+const SO_DIGITOS = (col) => `replace(replace(replace(${col}, '.', ''), '-', ''), ' ', '')`;
+const digitos = (cpf) => String(cpf ?? '').replace(/\D/g, '');
+const responsavelComCpf = (cpf, excetoId = 0) => db.prepare(`SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND id <> ? AND ${SO_DIGITOS('documento')} = ?`).get(excetoId, digitos(cpf));
+const alunoComCpf = (cpf) => db.prepare(`SELECT nome FROM alunos WHERE ${SO_DIGITOS('cpf')} = ?`).get(digitos(cpf));
 /** Contraturno (opcional): turma diferente da principal + dias da semana; horários vazios = os normais / o da turma. */
 function lerContraturno(dados, atual, turmaId) {
   const v = (k) => (dados[k] === undefined ? atual[k] : dados[k]);
@@ -218,7 +222,9 @@ function lerContraturno(dados, atual, turmaId) {
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(id)) throw erro400('Turma do contraturno inexistente');
   const dias = lerDias(v('contraturno_dias'));
   if (!dias) throw erro400('Marque os dias da semana do contraturno');
-  return { id, dias, entrada: lerHora(v('contraturno_entrada'), 'Entrada no contraturno'), saida: lerHora(v('contraturno_saida'), 'Saída no contraturno') };
+  const saida = lerHora(v('contraturno_saida'), 'Saída no contraturno');
+  if (!saida) throw erro400('Informe o horário de saída nos dias de contraturno');
+  return { id, dias, entrada: lerHora(v('contraturno_entrada'), 'Entrada no contraturno'), saida };
 }
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
 /** Confere os responsáveis do vínculo (antes de gravar o aluno). null = não mexer nos vínculos. */
@@ -325,6 +331,8 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
       const documento = lerCpf(dados.documento === undefined ? atual.documento : dados.documento, 'CPF do responsável');
       const dup = db.prepare("SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND documento = ? AND id <> ?").get(documento, id ?? 0);
       if (dup) throw erro400(`CPF já cadastrado para o responsável ${dup.nome}`);
+      const al = alunoComCpf(documento);
+      if (al) throw erro400(`Este CPF já é do aluno ${al.nome}: aluno e responsável não podem ter o mesmo CPF`);
       return { nome, telefone, parentesco, documento, cargo: atual.cargo ?? null, vinculo: null, hr: { entrada: atual.horario_entrada ?? null, saida: atual.horario_saida ?? null } };
     }
     const vinculo = dados.vinculo === undefined ? atual.vinculo : dados.vinculo;
@@ -507,6 +515,7 @@ async function rotaImportar(req) {
   const buf = arquivo ? readFileSync(caminhoBackup(arquivo)) : await lerCorpo(req, 1024 * 1024 * 1024);
   const ocultos = capturarAcessosOcultos();
   const r = await importarBackup(buf, senha, { aoRestaurar: () => sanearAcessosImportados(ocultos) });
+  migrarHorariosParaOCadastro({ forcar: true }); // backup de versão anterior: horários da turma/período vão para o cadastro do aluno
   garantirLicenciador();
   iniciarTodos();
   transmitirFila();

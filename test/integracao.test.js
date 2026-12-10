@@ -60,11 +60,8 @@ async function completar(fn, url, corpo) {
     delete c.telefone;
     c.cpf ??= novoCpf();
     const turmas = (await fn('GET', '/api/turmas')).corpo;
-    if (Array.isArray(turmas) && turmas.length) {
-      c.turma_id ??= turmas[0].id;
-      const t = turmas.find((x) => x.id === c.turma_id);
-      c.horario_saida ??= t?.saida || '17:30';
-    }
+    if (Array.isArray(turmas) && turmas.length) c.turma_id ??= turmas[0].id;
+    c.horario_saida ??= '17:30';
     c.horario_entrada ??= c.horario_saida;
   }
   return c;
@@ -966,32 +963,30 @@ test('[F47] retirado só vale para hoje', async () => {
   await adm('POST', `/api/fila/${it2.id}/entregar`, {});
 });
 
-test('[F53] atraso do responsável em relação ao horário de saída da turma', async () => {
-  // Horários por período: validação e permissão
-  assert.equal((await adm('PUT', '/api/horarios', { manha: '25:00' })).status, 400, 'hora inválida');
-  assert.equal((await adm('PUT', '/api/horarios', { toleranciaMin: 500 })).status, 400, 'tolerância fora do limite');
-  assert.equal((await adm('PUT', '/api/horarios', { toleranciaSaidaMin: 121 })).status, 400, 'tolerância de saída fora do limite');
-  assert.equal((await port('GET', '/api/horarios')).status, 403, 'portaria não vê os horários');
-  const h = (await adm('PUT', '/api/horarios', { manha: '7:30', tarde: '17:30', integral: '18:00', toleranciaMin: 10 })).corpo;
-  assert.equal(h.manha, '07:30', 'normaliza HH:MM');
-  const hs = (await adm('GET', '/api/horarios')).corpo;
-  assert.deepEqual([hs.toleranciaEntradaMin, hs.toleranciaSaidaMin], [10, 10], 'tolerância antiga vale para entrada e saída');
+test('[F53] atraso do responsável em relação ao horário de saída do aluno (tolerância do aluno)', async () => {
+  // Tolerâncias: aluno e funcionário (cada uma vale para entrada e saída); validação e permissão
+  assert.equal((await adm('PUT', '/api/horarios', { toleranciaAlunoMin: 500 })).status, 400, 'tolerância do aluno fora do limite');
+  assert.match((await adm('PUT', '/api/horarios', { toleranciaFuncionarioMin: -1 })).corpo.erro, /Tolerância do funcionário/);
+  assert.equal((await adm('PUT', '/api/horarios', { toleranciaAlunoMin: '' })).status, 400, 'vazio não vira zero');
+  assert.equal((await port('GET', '/api/horarios')).status, 403, 'portaria não vê as tolerâncias');
+  const h = (await adm('PUT', '/api/horarios', { toleranciaAlunoMin: '10', toleranciaFuncionarioMin: 5 })).corpo;
+  assert.deepEqual([h.toleranciaAlunoMin, h.toleranciaFuncionarioMin], [10, 5]);
+  assert.ok(!('manha' in h) && !('toleranciaEntradaMin' in h), 'sem horários de período nem tolerâncias antigas');
 
-  // Turma com horário próprio: sobrepõe o do período
+  // Turma não tem mais horário (os horários ficam no cadastro do aluno)
+  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Sem Horário', periodo: 'Manhã', horario_saida: '07:00' })).corpo.id;
+  const t = (await adm('GET', '/api/turmas')).corpo.find((x) => x.id === turma);
+  assert.ok(!t.horario_saida && !('saida' in t), 'horário da turma ignorado');
+  assert.ok(!('saida_turma' in (await adm('GET', '/api/alunos')).corpo[0]), 'aluno sem saída da turma');
+
   const agora = new Date();
   const minDia = agora.getHours() * 60 + agora.getMinutes();
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  assert.equal((await adm('POST', '/api/turmas', { nome: 'Inválida', periodo: 'Manhã', horario_saida: '7h' })).status, 400);
   const podeAtrasar = minDia >= 41 && minDia <= 23 * 60 + 50; // evita virada da meia-noite
-  const turmaAtraso = (await adm('POST', '/api/turmas', { nome: 'Turma Atraso', periodo: 'Manhã', horario_saida: podeAtrasar ? hhmm(minDia - 40) : '00:00' })).corpo.id;
-  const turmaFolga = (await adm('POST', '/api/turmas', { nome: 'Turma Folga', periodo: 'Manhã', horario_saida: '23:59' })).corpo.id;
-  const turmas = (await adm('GET', '/api/turmas')).corpo;
-  assert.equal(turmas.find((x) => x.id === turmaFolga).saida, '23:59', 'saída efetiva = horário próprio');
-  const turmaTarde = (await adm('POST', '/api/turmas', { nome: 'Turma Tarde', periodo: 'Tarde' })).corpo.id;
-  assert.equal((await adm('GET', '/api/turmas')).corpo.find((x) => x.id === turmaTarde).saida, '17:30', 'sem horário próprio = padrão do período');
-
-  const alunoA = (await adm('POST', '/api/alunos', { nome: 'Lia Atraso', turma_id: turmaAtraso })).corpo.id;
-  const alunoB = (await adm('POST', '/api/alunos', { nome: 'Rui Folga', turma_id: turmaFolga })).corpo.id;
+  const saidaA = podeAtrasar ? hhmm(minDia - 40) : '00:00';
+  // entrada = saída: toda passagem é retirada, comparada à saída do aluno
+  const alunoA = (await adm('POST', '/api/alunos', { nome: 'Lia Atraso', turma_id: turma, horario_entrada: saidaA, horario_saida: saidaA })).corpo.id;
+  const alunoB = (await adm('POST', '/api/alunos', { nome: 'Rui Folga', turma_id: turma, horario_entrada: '23:59', horario_saida: '23:59' })).corpo.id;
   const respA = (await adm('POST', '/api/responsaveis', { nome: 'Pai Atrasado', parentesco: 'Pai', foto: FOTO, alunos: [alunoA], consentimento: true })).corpo.id;
   const respB = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Pontual', parentesco: 'Mãe', foto: FOTO, alunos: [alunoB], consentimento: true })).corpo.id;
   await adm('POST', `/api/simular/${respA}`);
@@ -1006,11 +1001,10 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   if (podeAtrasar) {
     assert.ok(itemA.atraso_min >= 40 && itemA.atraso_min <= 42, `atraso de ~40 min (veio ${itemA.atraso_min})`);
     assert.equal(itemA.situacao, 'atrasado'); assert.equal(itemA.diferenca_min, itemA.atraso_min);
-    // Filtro de horário do histórico
+    assert.equal(itemA.saida_prevista, saidaA, 'saída do cadastro do aluno');
     const soAtr = (await adm('GET', '/api/retiradas?situacao=atrasado')).corpo;
     assert.ok(soAtr.some((f) => f.id === itemA.id) && soAtr.every((f) => f.situacao === 'atrasado'), 'filtro: atrasados');
     assert.ok((await adm('GET', '/api/retiradas?situacao=adiantado')).corpo.some((f) => f.id === itemB.id), 'filtro: adiantados');
-    // Histórico: filtro "só atrasados" e relatório de atrasos
     const so = (await adm('GET', '/api/retiradas?atrasados=1')).corpo;
     assert.ok(so.length >= 1 && so.every((f) => f.atraso_min > 0), 'filtro só atrasados');
     assert.ok(!so.some((f) => f.id === itemB.id));
@@ -1025,9 +1019,20 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
     assert.equal(xlsx.status, 200); assert.ok(xlsx.corpo.length > 500);
   }
 
-  // Mudar o horário depois não altera o que já foi gravado
-  await adm('PUT', `/api/turmas/${turmaFolga}`, { nome: 'Turma Folga', periodo: 'Manhã', horario_saida: '' });
-  assert.equal((await adm('GET', '/api/turmas')).corpo.find((x) => x.id === turmaFolga).saida, '07:30', 'vazio volta ao período');
+  // Tolerância do aluno: com 50 min, o mesmo atraso de ~40 min fica "no horário"
+  if (podeAtrasar) {
+    await port('POST', `/api/fila/${itemA.id}/entregar`, {});
+    await adm('PUT', '/api/horarios', { toleranciaAlunoMin: 50 });
+    await new Promise((r) => setTimeout(r, 1100));
+    await adm('POST', `/api/simular/${respA}`);
+    const itemA2 = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === respA);
+    assert.equal(itemA2.situacao, 'no_horario', 'dentro da tolerância do aluno'); assert.equal(itemA2.atraso_min, 0);
+    await port('POST', `/api/fila/${itemA2.id}/entregar`, {});
+    await adm('PUT', '/api/horarios', { toleranciaAlunoMin: 10 });
+  }
+
+  // Mudar o horário do aluno depois não altera o que já foi gravado
+  await adm('PUT', `/api/alunos/${alunoB}`, { nome: 'Rui Folga', turma_id: turma, horario_entrada: '00:00', horario_saida: '00:01' });
   assert.equal((await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.id === itemB.id).atraso_min, 0, 'histórico preservado');
 
   // Limpa para não afetar os demais testes
@@ -1065,7 +1070,7 @@ test('[F61] tipo do funcionário (interno/prestador) e filtros de tipo e cargo n
 });
 
 test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de funcionários', async () => {
-  await adm('PUT', '/api/horarios', { toleranciaMin: 10 });
+  await adm('PUT', '/api/horarios', { toleranciaFuncionarioMin: 10 });
   // Funcionário: jornada no cadastro (normaliza e valida)
   assert.equal((await adm('POST', '/api/funcionarios', { nome: 'Func Hora Ruim', foto: FOTO, horario_entrada: '25:00' })).status, 400, 'hora inválida');
   const fA = (await adm('POST', '/api/funcionarios', { nome: 'Func Jornada', cargo: 'Secretaria', foto: FOTO, horario_entrada: '7:00', horario_saida: '17:00' })).corpo.id;
@@ -1126,11 +1131,11 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   assert.ok((await adm('GET', `/api/eventos?inicio=${dia}&tipo=funcionario`)).corpo.some((e) => e.responsavel === 'Func Jornada'));
 
   // Aluno: horário próprio de saída vale antes do da turma no atraso do responsável
-  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Cedo', periodo: 'Manhã', horario_saida: '00:00' })).corpo.id;
+  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Cedo', periodo: 'Manhã' })).corpo.id;
   assert.equal((await adm('POST', '/api/alunos', { nome: 'Aluno Hora Ruim', turma_id: turma, horario_saida: '7h' })).status, 400);
   const al = (await adm('POST', '/api/alunos', { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '7:10', horario_saida: '23:59' })).corpo.id;
   const alGet = (await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al);
-  assert.equal(alGet.horario_entrada, '07:10'); assert.equal(alGet.horario_saida, '23:59'); assert.equal(alGet.saida_turma, '00:00');
+  assert.equal(alGet.horario_entrada, '07:10'); assert.equal(alGet.horario_saida, '23:59');
   await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma });
   assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === al).horario_saida, '23:59', 'editar sem horários mantém');
   assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'Aluno Saída Própria', turma_id: turma, horario_entrada: '', horario_saida: '23:59' })).status, 400, 'entrada obrigatória');
@@ -1138,7 +1143,7 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   const resp = (await adm('POST', '/api/responsaveis', { nome: 'Resp Saída Própria', parentesco: 'Tia', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
   await adm('POST', `/api/simular/${resp}`);
   const item = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === resp);
-  assert.equal(item.saida_prevista, '23:59', 'usa a saída do aluno, não a da turma (00:00)');
+  assert.equal(item.saida_prevista, '23:59', 'usa a saída do cadastro do aluno');
   assert.equal(item.atraso_min, 0);
   await port('POST', `/api/fila/${item.id}/entregar`, {});
 
@@ -1146,7 +1151,7 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   const agoraM = new Date(); const minDia = agoraM.getHours() * 60 + agoraM.getMinutes();
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   if (minDia >= 31 && minDia <= 23 * 60 + 15) {
-    await adm('PUT', '/api/horarios', { toleranciaEntradaMin: 10, toleranciaSaidaMin: 10 });
+    await adm('PUT', '/api/horarios', { toleranciaAlunoMin: 10 });
     const alE = (await adm('POST', '/api/alunos', { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: hhmm(minDia - 30), horario_saida: '23:59' })).corpo.id;
     const alC = (await adm('POST', '/api/alunos', { nome: 'Aluno Entrega Cedo', turma_id: turma, horario_entrada: hhmm(minDia + 20), horario_saida: '23:59' })).corpo.id;
     const rE = (await adm('POST', '/api/responsaveis', { nome: 'Resp Entrega Tarde', parentesco: 'Pai', foto: FOTO, alunos: [alE], consentimento: true })).corpo.id;
@@ -1521,8 +1526,9 @@ test('[F62] contraturno opcional: turma extra em dias da semana, horários do di
   assert.match((await adm('POST', '/api/alunos', { ...base, nome: 'CT Igual', contraturno_turma_id: principal, contraturno_dias: [hoje] })).corpo.erro, /diferente da turma principal/);
   assert.match((await adm('POST', '/api/alunos', { ...base, nome: 'CT Sem Dias', contraturno_turma_id: oficina, contraturno_dias: '' })).corpo.erro, /dias da semana/);
   // Aluno com contraturno hoje (entrada do contraturno 23:59 = saída: passagem é retirada, comparada a 23:59)
-  const comCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Hoje', contraturno_turma_id: oficina, contraturno_dias: [hoje, 9, hoje], contraturno_entrada: '23:59' })).corpo.id;
-  const semCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Outro Dia', contraturno_turma_id: oficina, contraturno_dias: String(outro) })).corpo.id;
+  const comCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Hoje', contraturno_turma_id: oficina, contraturno_dias: [hoje, 9, hoje], contraturno_entrada: '23:59', contraturno_saida: '23:59' })).corpo.id;
+  assert.match((await adm('POST', '/api/alunos', { ...base, nome: 'CT Sem Saída', contraturno_turma_id: oficina, contraturno_dias: String(outro) })).corpo.erro, /saída nos dias de contraturno/, 'saída do contraturno obrigatória');
+  const semCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Outro Dia', contraturno_turma_id: oficina, contraturno_dias: String(outro), contraturno_saida: '23:59' })).corpo.id;
   const lista = (await adm('GET', '/api/alunos')).corpo;
   const a1 = lista.find((x) => x.id === comCt);
   assert.equal(a1.contraturno_dias, String(hoje), 'dias normalizados (sem repetição nem inválidos)');
@@ -1553,6 +1559,19 @@ test('[F62] contraturno opcional: turma extra em dias da semana, horários do di
   // Excluir a turma do contraturno limpa o contraturno dos alunos
   await adm('DELETE', `/api/turmas/${oficina}`);
   assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === semCt).contraturno_turma_id, null, 'turma excluída limpa o contraturno');
+});
+
+test('[F08] [F09] CPF do aluno e do responsável não podem ser iguais', async () => {
+  const cpfA = '714.602.380-01', cpfR = '871.433.870-02';
+  const al = (await adm('POST', '/api/alunos', { nome: 'CPF Aluno', cpf: cpfA })).corpo.id;
+  const r1 = await adm('POST', '/api/responsaveis', { nome: 'CPF Resp Igual', parentesco: 'Pai', documento: '71460238001', foto: FOTO, consentimento: true });
+  assert.equal(r1.status, 400); assert.match(r1.corpo.erro, /aluno CPF Aluno/, 'responsável com o CPF de um aluno (sem pontuação também)');
+  const rp = (await adm('POST', '/api/responsaveis', { nome: 'CPF Resp', parentesco: 'Mãe', documento: cpfR, foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  const a2 = await adm('POST', '/api/alunos', { nome: 'CPF Aluno Igual', cpf: cpfR });
+  assert.equal(a2.status, 400); assert.match(a2.corpo.erro, /responsável CPF Resp/, 'aluno com o CPF de um responsável');
+  assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'CPF Aluno', cpf: cpfR })).status, 400, 'edição também confere');
+  assert.equal((await adm('PUT', `/api/responsaveis/${rp}`, { nome: 'CPF Resp', parentesco: 'Mãe', documento: cpfA, telefone: '(11) 98888-0000' })).status, 400, 'edição do responsável também confere');
+  assert.equal((await adm('PUT', `/api/alunos/${al}`, { nome: 'CPF Aluno Editado', cpf: cpfA })).status, 200, 'o próprio CPF continua valendo');
 });
 
 test('[F60] admin instalável como aplicativo (PWA): manifesto, ícones, service worker e card no login', async () => {

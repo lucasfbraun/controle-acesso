@@ -25,7 +25,7 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    5. [Som e tela cheia](#35-som-e-tela-cheia)
    6. [Recados e itens para devolver](#36-recados-e-itens-para-devolver)
 4. [Cadastros](#4-cadastros)
-   1. [Turmas, horários de saída e tolerâncias](#41-turmas-horários-de-saída-e-tolerâncias)
+   1. [Turmas e tolerâncias de horário](#41-turmas-e-tolerâncias-de-horário)
    2. [Alunos](#42-alunos)
    3. [Responsáveis](#43-responsáveis)
    4. [Funcionários](#44-funcionários)
@@ -209,13 +209,18 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 
 > Permissão necessária: **cadastros** (perfis Secretaria e Administrador).
 
-### 4.1 Turmas, horários de saída e tolerâncias
+### 4.1 Turmas e tolerâncias de horário
 
-**Turmas → Nova turma:** nome (ex.: "3º ano B") e período (**Manhã**, **Tarde** ou **Integral**).
+**Turmas → Nova turma:** nome (ex.: "3º ano B") e período (**Manhã**, **Tarde** ou **Integral**). A turma não tem horário: os horários de entrada e saída ficam no cadastro de cada aluno (seção [4.2](#42-alunos)).
 
-**Horários de saída e tolerâncias:** no topo da tela de Turmas, defina o horário de saída de cada período e as tolerâncias em minutos: **Tolerância entrada** e **Tolerância saída**. Uma turma com horário diferente pode ter um **horário de saída próprio** no seu cadastro.
+**Ver alunos:** na lista de turmas, o botão **Ver alunos** abre uma janela com a foto, o nome e o horário de cada aluno da turma (e, à parte, os que estão nela só no contraturno). Com muitos alunos, aparece uma busca por nome.
 
-**Como a tolerância funciona** (vale para entrada e saída): com horário 07:30 e tolerância de 10 min,
+**Tolerâncias de horário:** no topo da tela de Turmas, defina em minutos (de 0 a 120):
+
+- **Tolerância do aluno** — vale para a entrega (entrada) e a retirada (saída) do aluno, comparadas com os horários do cadastro do aluno;
+- **Tolerância do funcionário** — vale para a entrada e a saída do funcionário, comparadas com a jornada do cadastro dele.
+
+**Como a tolerância funciona** (igual na entrada e na saída): com horário 07:30 e tolerância de 10 min,
 
 | Chegada | Situação |
 |---|---|
@@ -223,15 +228,15 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 | de 07:20 a 07:40 | **No horário** |
 | depois de 07:40 | **Atrasado** |
 
-A tolerância de entrada vale para a entrega do aluno e a entrada do funcionário; a de saída, para a retirada do aluno e a saída do funcionário.
+Ao atualizar de uma versão anterior, que tinha horário de saída por período/turma, cada aluno sem horário de saída próprio recebeu no cadastro o horário que valia para ele; as tolerâncias antigas passaram a valer assim: a de saída virou a do aluno e a de entrada, a do funcionário.
 
 ### 4.2 Alunos
 
 **Alunos → Novo aluno:** **nome**, **CPF**, **turma**, **horário de entrada** e **horário de saída** (todos obrigatórios), foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
 
-**Horários do aluno:** o formulário já sugere a saída da turma; altere quando o aluno sai num horário diferente (ex.: sai mais cedo às sextas). A coluna **Horário** da lista mostra a entrada e a saída.
+**Horários do aluno:** a entrada e a saída informadas aqui são as usadas no painel, no histórico e no relatório de atrasos (não existe mais horário da turma). A coluna **Horário** da lista mostra a entrada e a saída.
 
-**CPF:** pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00). O sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos. Cadastros antigos sem CPF continuam funcionando, mas ao **editar** é preciso completar os campos obrigatórios.
+**CPF:** pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00). O sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos, nem um aluno com o CPF de um responsável (e vice-versa). Cadastros antigos sem CPF continuam funcionando, mas ao **editar** é preciso completar os campos obrigatórios.
 
 **Como o sistema usa esses horários:** o aluno não passa no leitor; quem passa é o responsável vinculado. Quando ele passa:
 
@@ -241,7 +246,7 @@ A tolerância de entrada vale para a entrega do aluno e a entrada do funcionári
 
 Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 é entrega **adiantada**; às 12:25 é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença.
 
-**Contraturno (opcional):** para o aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). No cadastro do aluno, no quadro **Contraturno**, escolha a **turma do contraturno** e marque os **dias da semana**; os horários de entrada e saída desses dias são opcionais (em branco: entrada = a normal do aluno; saída = a da turma do contraturno). Nos dias marcados:
+**Contraturno (opcional):** para o aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). No cadastro do aluno, no quadro **Contraturno**, escolha a **turma do contraturno** e marque os **dias da semana**; informe também o **horário de saída** desses dias (obrigatório quando há contraturno); a entrada é opcional (em branco = a entrada normal do aluno). Nos dias marcados:
 
 - a entrega/retirada e o atraso usam os horários do contraturno (ex.: saída 17:30 em vez de 12:00);
 - o painel mostra a turma do contraturno quando o responsável chega fora do horário normal (ex.: depois das 12:00 aparece "Oficina B · contraturno"); antes disso, a turma principal;
@@ -384,14 +389,14 @@ O histórico fica em duas abas: **Histórico alunos** (retiradas e passagens dos
 
 ### 6.3 Pontualidade e atrasos dos responsáveis
 
-Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). A seção **Atrasos** (só retiradas) mostra quantas retiradas foram com atraso, a média, e listas **por responsável** (quantas vezes, maior atraso, último) e **por aluno**. O atraso é calculado na chegada, comparando com o horário de saída do aluno ou, se ele não tiver, o da turma (seções [4.1](#41-turmas-e-horários-de-saída) e [4.2](#42-alunos)).
+Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). A seção **Atrasos** (só retiradas) mostra quantas retiradas foram com atraso, a média, e listas **por responsável** (quantas vezes, maior atraso, último) e **por aluno**. O atraso é calculado na chegada, comparando com o horário de saída do cadastro do aluno, com a tolerância do aluno (seções [4.1](#41-turmas-e-tolerâncias-de-horário) e [4.2](#42-alunos)).
 
 ### 6.4 Histórico de funcionários: frequência
 
 **Histórico funcionários** mostra, por dia e por funcionário:
 
 - **Entrada, saída e intervalo:** o meio da jornada separa as batidas do dia. A 1ª batida **antes do meio** é a entrada; a última **depois do meio** é a saída; as do meio (ex.: almoço) aparecem como **intervalo**. Ex.: jornada 08:00–17:00 (meio 12:30) e uma batida só às 17:05 → é a **saída**, e o dia fica "Sem registro de entrada".
-- **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da tolerância (Tolerância entrada / Tolerância saída em Turmas).
+- **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da **tolerância do funcionário** (em Turmas → Tolerâncias de horário), que vale igual na entrada e na saída.
 - **Situação** do dia:
   - **No horário**;
   - **Entrada atrasada N min** / **Entrada adiantada N min**;
@@ -514,7 +519,7 @@ Se o problema continuar, rode **Diagnóstico → Verificar sistema** e envie ao 
 | **Token** | Código de licença que libera um leitor |
 | **Código da instalação** | Identificação do computador da escola, usada pelo fornecedor para emitir tokens |
 | **Sincronização** | Envio automático dos cadastros e fotos aos leitores |
-| **Tolerância** | Minutos antes e depois do horário previsto que ainda contam como "no horário". Há uma para a entrada (entrega do aluno, entrada do funcionário) e outra para a saída (retirada, saída do funcionário) |
+| **Tolerância** | Minutos antes e depois do horário previsto que ainda contam como "no horário". Há uma para o aluno (entrega e retirada) e outra para o funcionário (entrada e saída) |
 | **Pontualidade** | Situação de uma passagem em relação ao horário previsto: adiantado, no horário ou atrasado |
 | **Jornada** | Horário de entrada e de saída do funcionário, usado no Histórico de funcionários |
 | **Retenção** | Prazo de guarda do histórico e das fotos de eventos |

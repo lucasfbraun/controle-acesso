@@ -1,11 +1,12 @@
-// Horários de saída por período (Manhã/Tarde/Integral), com exceção por turma, tolerâncias de entrada
-// e de saída, e a situação de cada passagem em relação ao horário previsto:
+// Horários e tolerâncias. Os horários previstos de entrada e saída ficam no cadastro de cada aluno e
+// funcionário; aqui ficam só as tolerâncias: uma para alunos (entrega e retirada) e outra para
+// funcionários (entrada e saída). Situação de cada passagem em relação ao horário previsto:
 //   antes de (previsto − tolerância) = adiantado · até (previsto + tolerância) = no horário · depois = atrasado.
 // A situação fica gravada na fila (fila_retirada), então mudar os horários depois não altera o histórico.
 import { db, getEstado, setEstado } from './db.js';
 
 export const PERIODOS = { 'Manhã': 'manha', 'Tarde': 'tarde', 'Integral': 'integral' };
-const PADRAO = { manha: '12:00', tarde: '17:30', integral: '18:00', toleranciaEntradaMin: 10, toleranciaSaidaMin: 10 };
+const PADRAO = { toleranciaAlunoMin: 10, toleranciaFuncionarioMin: 10 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const erro = (msg) => Object.assign(new Error(msg), { status: 400 });
 
@@ -19,46 +20,65 @@ export function lerHora(v, rotulo = 'Horário') {
   return h;
 }
 
+const lerSalvo = () => { try { return JSON.parse(getEstado('horarios_saida', '{}')) || {}; } catch { return {}; } };
+
 export function obterHorarios() {
-  let salvo = {};
-  try { salvo = JSON.parse(getEstado('horarios_saida', '{}')) || {}; } catch {}
+  const salvo = lerSalvo();
   const c = { ...PADRAO };
-  for (const k of ['manha', 'tarde', 'integral']) if (salvo[k] === null || HHMM.test(salvo[k] || '')) c[k] = salvo[k];
-  // Versões antigas tinham uma tolerância só (toleranciaMin): vale para entrada e saída até ser trocada.
-  if (Number.isInteger(salvo.toleranciaMin)) c.toleranciaEntradaMin = c.toleranciaSaidaMin = salvo.toleranciaMin;
-  if (Number.isInteger(salvo.toleranciaEntradaMin)) c.toleranciaEntradaMin = salvo.toleranciaEntradaMin;
-  if (Number.isInteger(salvo.toleranciaSaidaMin)) c.toleranciaSaidaMin = salvo.toleranciaSaidaMin;
+  // Versões antigas: uma tolerância só (toleranciaMin) ou entrada/saída separadas. A de saída valia para a
+  // retirada (uso principal do aluno) e a de entrada para a chegada do funcionário: viram as novas até serem trocadas.
+  if (Number.isInteger(salvo.toleranciaMin)) c.toleranciaAlunoMin = c.toleranciaFuncionarioMin = salvo.toleranciaMin;
+  if (Number.isInteger(salvo.toleranciaSaidaMin)) c.toleranciaAlunoMin = salvo.toleranciaSaidaMin;
+  if (Number.isInteger(salvo.toleranciaEntradaMin)) c.toleranciaFuncionarioMin = salvo.toleranciaEntradaMin;
+  if (Number.isInteger(salvo.toleranciaAlunoMin)) c.toleranciaAlunoMin = salvo.toleranciaAlunoMin;
+  if (Number.isInteger(salvo.toleranciaFuncionarioMin)) c.toleranciaFuncionarioMin = salvo.toleranciaFuncionarioMin;
   return c;
 }
 
 const lerTolerancia = (v, rotulo) => {
   const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > 120) throw erro(`${rotulo}: de 0 a 120 minutos`);
+  if (v === '' || v === null || !Number.isInteger(n) || n < 0 || n > 120) throw erro(`${rotulo}: de 0 a 120 minutos`);
   return n;
 };
 
 export function salvarHorarios(dados = {}) {
   const c = obterHorarios();
-  const rotulos = { manha: 'Horário da Manhã', tarde: 'Horário da Tarde', integral: 'Horário do Integral' };
-  for (const k of Object.keys(rotulos)) if (dados[k] !== undefined) c[k] = lerHora(dados[k], rotulos[k]);
-  if (dados.toleranciaMin !== undefined) c.toleranciaEntradaMin = c.toleranciaSaidaMin = lerTolerancia(dados.toleranciaMin, 'Tolerância'); // compatibilidade
-  if (dados.toleranciaEntradaMin !== undefined) c.toleranciaEntradaMin = lerTolerancia(dados.toleranciaEntradaMin, 'Tolerância de entrada');
-  if (dados.toleranciaSaidaMin !== undefined) c.toleranciaSaidaMin = lerTolerancia(dados.toleranciaSaidaMin, 'Tolerância de saída');
-  const { manha, tarde, integral, toleranciaEntradaMin, toleranciaSaidaMin } = c;
-  setEstado('horarios_saida', JSON.stringify({ manha, tarde, integral, toleranciaEntradaMin, toleranciaSaidaMin }));
+  if (dados.toleranciaAlunoMin !== undefined) c.toleranciaAlunoMin = lerTolerancia(dados.toleranciaAlunoMin, 'Tolerância do aluno');
+  if (dados.toleranciaFuncionarioMin !== undefined) c.toleranciaFuncionarioMin = lerTolerancia(dados.toleranciaFuncionarioMin, 'Tolerância do funcionário');
+  setEstado('horarios_saida', JSON.stringify({ toleranciaAlunoMin: c.toleranciaAlunoMin, toleranciaFuncionarioMin: c.toleranciaFuncionarioMin }));
   return c;
 }
 
-/** Horário de saída efetivo de uma turma: o próprio ou o padrão do período (null = sem horário). */
-export function saidaDaTurma(turma, h = obterHorarios()) {
-  if (!turma) return null;
-  return turma.horario_saida || h[PERIODOS[turma.periodo]] || null;
+/**
+ * Migração única: antes, o aluno sem horário de saída próprio usava o da turma (ou o padrão do período), e o
+ * contraturno sem saída usava o da turma do contraturno. Esses horários deixaram de existir: o horário efetivo
+ * de cada aluno é gravado no próprio cadastro, para nada mudar no cálculo.
+ */
+export function migrarHorariosParaOCadastro({ forcar = false } = {}) {
+  if (!forcar && getEstado('horarios_no_cadastro', '') === '1') return; // forcar: depois de importar um backup antigo
+  const salvo = lerSalvo();
+  const periodo = { 'Manhã': '12:00', 'Tarde': '17:30', 'Integral': '18:00' }; // padrões antigos
+  for (const [nome, k] of Object.entries(PERIODOS)) if (salvo[k] === null || HHMM.test(salvo[k] || '')) periodo[nome] = salvo[k];
+  const saidaTurma = (t) => (t ? t.horario_saida || periodo[t.periodo] || null : null);
+  const turmas = new Map(db.prepare('SELECT id, periodo, horario_saida FROM turmas').all().map((t) => [t.id, t]));
+  const alunos = db.prepare('SELECT id, turma_id, horario_saida, contraturno_turma_id, contraturno_saida FROM alunos').all();
+  db.exec('BEGIN');
+  try {
+    const upSaida = db.prepare('UPDATE alunos SET horario_saida = ? WHERE id = ?');
+    const upCt = db.prepare('UPDATE alunos SET contraturno_saida = ? WHERE id = ?');
+    for (const a of alunos) {
+      let saida = a.horario_saida;
+      if (!saida) { saida = saidaTurma(turmas.get(a.turma_id)); if (saida) upSaida.run(saida, a.id); }
+      if (a.contraturno_turma_id && !a.contraturno_saida) {
+        const ct = [saida, saidaTurma(turmas.get(a.contraturno_turma_id))].filter(Boolean).sort().pop();
+        if (ct) upCt.run(ct, a.id);
+      }
+    }
+    setEstado('horarios_no_cadastro', '1');
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
-
-/** Horário de saída efetivo de um aluno: o próprio, senão o da turma (null = sem horário). */
-export function saidaDoAluno(aluno, turma, h = obterHorarios()) {
-  return aluno?.horario_saida || saidaDaTurma(turma, h);
-}
+migrarHorariosParaOCadastro();
 
 export const minutosDoDia = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
@@ -73,21 +93,14 @@ export const diasTexto = (dias) => String(dias || '').split('').map((d) => DIAS_
 const diaDaSemana = (data) => new Date(`${String(data).slice(0, 10)}T12:00:00`).getDay();
 /** O aluno tem contraturno nesta data ("AAAA-MM-DD...")? */
 export const temContraturno = (a, data) => !!(a?.contraturno_turma_id && String(a.contraturno_dias || '').includes(String(diaDaSemana(data))));
-/** Turma principal e do contraturno a partir das colunas (periodo, turma_saida, ct_periodo, ct_saida). */
-export const turmasDoAluno = (x) => ({
-  turma: x.turma_id ? { periodo: x.periodo, horario_saida: x.turma_saida } : null,
-  ct: x.contraturno_turma_id ? { periodo: x.ct_periodo, horario_saida: x.ct_saida } : null,
-});
 /**
- * Horários do aluno numa data. Dia normal: entrada e saída do aluno (saída vazia = a da turma).
- * Dia de contraturno: entrada = a do contraturno (vazia = a normal); saída = a do contraturno
- * (vazia = a mais tarde entre a normal e a da turma do contraturno).
+ * Horários do aluno numa data (todos do cadastro do aluno). Dia normal: entrada e saída do aluno.
+ * Dia de contraturno: entrada = a do contraturno (vazia = a normal); saída = a do contraturno.
  */
-export function horarioDoDia(a, turma, ct, data, h = obterHorarios()) {
-  const entrada = a.horario_entrada || null, saida = saidaDoAluno(a, turma, h);
+export function horarioDoDia(a, data) {
+  const entrada = a.horario_entrada || null, saida = a.horario_saida || null;
   if (!temContraturno(a, data)) return { entrada, saida, contraturno: false };
-  const maisTarde = [saida, saidaDaTurma(ct, h)].filter(Boolean).sort().pop() || null;
-  return { entrada: a.contraturno_entrada || entrada, saida: a.contraturno_saida || maisTarde, contraturno: true, entradaNormal: entrada, saidaNormal: saida };
+  return { entrada: a.contraturno_entrada || entrada, saida: a.contraturno_saida || saida, contraturno: true, entradaNormal: entrada, saidaNormal: saida };
 }
 /** Num dia de contraturno, o aluno está no contraturno às hhmm? (fora da janela normal, do lado em que o contraturno acontece) */
 export function estaNoContraturno(dia, hhmm) {
@@ -142,14 +155,12 @@ export function separarBatidas(batidas, previstoEntrada, previstoSaida) {
  */
 export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const h = obterHorarios();
-  const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida,
-        t.id AS turma_id, t.periodo, t.horario_saida AS turma_saida, ct.periodo AS ct_periodo, ct.horario_saida AS ct_saida
-      FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1
-      LEFT JOIN turmas t ON t.id = a.turma_id LEFT JOIN turmas ct ON ct.id = a.contraturno_turma_id WHERE ra.responsavel_id = ?`).all(responsavelId);
+  const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida
+      FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1 WHERE ra.responsavel_id = ?`).all(responsavelId);
   const chegou = minutosDoDia(String(chegada).slice(11, 16));
   const candidatos = { entrega: [], retirada: [] };
   for (const x of alunos) {
-    const { entrada, saida } = horarioDoDia(x, turmasDoAluno(x).turma, turmasDoAluno(x).ct, chegada, h);
+    const { entrada, saida } = horarioDoDia(x, chegada);
     let mov = null;
     if (forcar) mov = forcar === 'entrega' ? (entrada ? 'entrega' : null) : (saida ? 'retirada' : null);
     else if (entrada && saida && minutosDoDia(saida) > minutosDoDia(entrada)) mov = chegou < (minutosDoDia(entrada) + minutosDoDia(saida)) / 2 ? 'entrega' : 'retirada';
@@ -162,7 +173,7 @@ export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const movimento = candidatos.retirada.length ? 'retirada' : candidatos.entrega.length ? 'entrega' : null;
   if (!movimento) return null;
   const pior = candidatos[movimento].reduce((a, b) => (b.diferenca > a.diferenca ? b : a));
-  const tol = movimento === 'entrega' ? h.toleranciaEntradaMin : h.toleranciaSaidaMin;
+  const tol = h.toleranciaAlunoMin; // a mesma para a entrega e a retirada
   const situacao = classificar(pior.diferenca, tol);
   return {
     movimento, situacao, diferenca_min: pior.diferenca, previsto: pior.previsto,

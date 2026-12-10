@@ -102,7 +102,7 @@
       <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Atrasos de responsáveis</h3>
         <button class="btn btn-secundario" data-exportar="atrasos" data-formato="xlsx">${icone('planilha')} Excel</button>
         <button class="btn btn-secundario" data-exportar="atrasos" data-formato="pdf">${icone('documento')} PDF</button></div>
-      <p class="dica" style="margin:0 0 var(--s-sm)">Só retiradas. Atraso = chegada depois do horário de saída do aluno (próprio ou da turma) mais a tolerância de saída (Turmas → Horários de saída e tolerâncias). Considera o período e os filtros acima.</p>
+      <p class="dica" style="margin:0 0 var(--s-sm)">Só retiradas. Atraso = chegada depois do horário de saída do aluno (cadastro do aluno) mais a tolerância do aluno (Turmas → Tolerâncias de horário). Considera o período e os filtros acima.</p>
       <div class="resumo">
         <div class="cartao"><div class="t-eyebrow">Retiradas com horário</div><div class="num">${r.avaliadas}</div></div>
         <div class="cartao"><div class="t-eyebrow">Com atraso</div><div class="num">${r.atrasadas}</div></div>
@@ -427,7 +427,7 @@
           <button class="btn btn-primario" data-acao="novo-aluno">Novo aluno</button></div>
         <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Horário</th><th>Responsáveis</th><th></th></tr>
         ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.cpf, a.turma, a.contraturno_turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}${a.contraturno_turma_id ? ' ' + a.contraturno_turma_id : ''}">
-          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}${a.itens_abertos ? ` <span class="selo selo-alerta" title="Itens para devolver em aberto (aba Recados)">${a.itens_abertos === 1 ? '1 item a devolver' : a.itens_abertos + ' itens a devolver'}</span>` : ''}</td><td>${esc(a.turma || '—')}${a.contraturno_turma ? `<div class="sub">Contraturno: ${esc(a.contraturno_turma)} (${esc(diasTxt(a.contraturno_dias))})</div>` : ''}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
+          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}${a.itens_abertos ? ` <span class="selo selo-alerta" title="Itens para devolver em aberto (aba Recados)">${a.itens_abertos === 1 ? '1 item a devolver' : a.itens_abertos + ' itens a devolver'}</span>` : ''}</td><td>${esc(a.turma || '—')}${a.contraturno_turma ? `<div class="sub">Contraturno: ${esc(a.contraturno_turma)} (${esc(diasTxt(a.contraturno_dias))})</div>` : ''}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida)}</td>
           <td>${resps(a).map((r) => `<span class="selo">${esc(r.nome)}</span>`).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum aluno cadastrado.')}
         <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum aluno encontrado.</td></tr>
@@ -436,26 +436,23 @@
     async turmas() {
       const h = await api('GET', '/api/horarios');
       return `<form class="cartao secao horarios-saida" id="form-horarios">
-          <div><h3 class="t-card-title" style="margin:0">Horários de saída e tolerâncias</h3>
-            <p class="dica" style="margin:4px 0 0">Cada turma segue o horário do seu período, a não ser que tenha um horário próprio (em Editar). Tolerância: com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>. A de entrada vale para a entrega do aluno e a entrada do funcionário; a de saída, para a retirada e a saída do funcionário.</p></div>
+          <div><h3 class="t-card-title" style="margin:0">Tolerâncias de horário</h3>
+            <p class="dica" style="margin:4px 0 0">Os horários de entrada e saída ficam no cadastro de cada <b>aluno</b> e de cada <b>funcionário</b>. A tolerância vale para a entrada e para a saída: com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>. A do aluno vale para a entrega e a retirada (painel e histórico de alunos); a do funcionário, para a entrada e a saída (histórico de funcionários).</p></div>
           <div class="horarios-campos">
-            <label class="l">Manhã<input class="campo" type="time" name="manha" value="${esc(h.manha || '')}"></label>
-            <label class="l">Tarde<input class="campo" type="time" name="tarde" value="${esc(h.tarde || '')}"></label>
-            <label class="l">Integral<input class="campo" type="time" name="integral" value="${esc(h.integral || '')}"></label>
-            <label class="l">Tolerância entrada (min)<input class="campo" type="number" min="0" max="120" name="toleranciaEntradaMin" value="${esc(h.toleranciaEntradaMin)}"></label>
-            <label class="l">Tolerância saída (min)<input class="campo" type="number" min="0" max="120" name="toleranciaSaidaMin" value="${esc(h.toleranciaSaidaMin)}"></label>
-            <button class="btn btn-primario">Salvar horários</button>
+            <label class="l">Tolerância aluno (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaAlunoMin" value="${esc(h.toleranciaAlunoMin)}"></label>
+            <label class="l">Tolerância funcionário (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaFuncionarioMin" value="${esc(h.toleranciaFuncionarioMin)}"></label>
+            <button class="btn btn-primario">Salvar tolerâncias</button>
           </div>
           <div class="erro-txt" id="horarios-erro"></div>
         </form>
         <div class="barra"><h2>Turmas</h2>
           <input class="campo" type="search" data-busca="tab-turmas" placeholder="Buscar turma ou período" value="${esc(filtros.turmas)}">
           <button class="btn btn-primario" data-acao="nova-turma">Nova turma</button></div>
-        <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Saída</th><th>Alunos</th><th></th></tr>
+        <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Alunos</th><th></th></tr>
         ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td>
-          <td>${t.horario_saida ? `${esc(t.horario_saida)} <span class="sub">próprio</span>` : t.saida ? `${esc(t.saida)} <span class="sub">do período</span>` : '<span class="sub">—</span>'}</td><td>${t.total_alunos}${t.total_contraturno ? ` <span class="sub">+ ${t.total_contraturno} no contraturno</span>` : ''}</td>
-          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
-        <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhuma turma encontrada.</td></tr>
+          <td>${t.total_alunos}${t.total_contraturno ? ` <span class="sub">+ ${t.total_contraturno} no contraturno</span>` : ''}</td>
+          <td class="acoes"><button class="btn btn-secundario" data-acao="alunos-turma" data-id="${t.id}">Ver alunos</button> <button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(4, 'Nenhuma turma cadastrada.')}
+        <tr class="sem-resultado" hidden><td colspan="4" class="vazio-td">Nenhuma turma encontrada.</td></tr>
         </table>`;
     },
     async recados() {
@@ -641,7 +638,7 @@
           <div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Frequência</h3>
             <button class="btn btn-secundario" data-exportar="frequencia" data-formato="xlsx">${icone('planilha')} Excel</button>
             <button class="btn btn-secundario" data-exportar="frequencia" data-formato="pdf">${icone('documento')} PDF</button></div>
-          <p class="dica" style="margin:0 0 var(--s-sm)">O meio da jornada separa as batidas: a 1ª antes do meio é a entrada, a última depois do meio é a saída e as do meio são intervalo. Comparadas ao horário do cadastro com tolerância de ${fr.toleranciaEntradaMin} min na entrada e ${fr.toleranciaSaidaMin} min na saída (Turmas → Horários de saída e tolerâncias).</p>
+          <p class="dica" style="margin:0 0 var(--s-sm)">O meio da jornada separa as batidas: a 1ª antes do meio é a entrada, a última depois do meio é a saída e as do meio são intervalo. Comparadas ao horário do cadastro com a tolerância do funcionário (${fr.toleranciaFuncionarioMin ?? fr.toleranciaEntradaMin} min, na entrada e na saída; Turmas → Tolerâncias de horário).</p>
           <div class="resumo">
             <div class="cartao"><div class="t-eyebrow">Funcionários</div><div class="num">${r.funcionarios}</div></div>
             <div class="cartao"><div class="t-eyebrow">Dias registrados</div><div class="num">${r.registros}</div></div>
@@ -1153,9 +1150,8 @@
     if (fh) fh.onsubmit = async (e) => {
       e.preventDefault(); $('#horarios-erro').textContent = '';
       try {
-        await api('PUT', '/api/horarios', { manha: fh.manha.value, tarde: fh.tarde.value, integral: fh.integral.value,
-          toleranciaEntradaMin: Number(fh.toleranciaEntradaMin.value || 0), toleranciaSaidaMin: Number(fh.toleranciaSaidaMin.value || 0) });
-        toast('Horários de saída salvos'); await carregar(); render();
+        await api('PUT', '/api/horarios', { toleranciaAlunoMin: fh.toleranciaAlunoMin.value, toleranciaFuncionarioMin: fh.toleranciaFuncionarioMin.value });
+        toast('Tolerâncias salvas'); await carregar(); render();
       } catch (err) { $('#horarios-erro').textContent = err.message; }
     };
     const fb = $('#form-backup');
@@ -1457,13 +1453,39 @@
     $('#f-salvar').textContent = 'Dar baixa';
   }
 
+  /** Alunos da turma com foto (e, na SIPRE, os que têm a turma como contraturno). Só leitura. */
+  function verAlunosTurma(t) {
+    if (!t) return;
+    const ordem = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR');
+    const daTurma = dados.alunos.filter((a) => a.turma_id === t.id).sort(ordem);
+    const noCt = dados.alunos.filter((a) => a.contraturno_turma_id && a.contraturno_turma_id === t.id).sort(ordem);
+    const iniciais = (n) => String(n || '').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+    const cartao = (a, sub) => `<div class="aluno-card" data-txt="${esc(a.nome.toLowerCase())}">${a.foto ? `<img src="/fotos/${encodeURIComponent(a.foto)}" alt="" loading="lazy">` : `<div class="sem-foto" title="Sem foto">${esc(iniciais(a.nome))}</div>`}
+      <b>${esc(a.nome)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+    const horario = (a) => [a.horario_entrada, a.horario_saida].filter(Boolean).join(' – ');
+    abrirDialogo(`<h3>${esc(t.nome)}${t.periodo ? ` <span class="dica">(${esc(t.periodo)})</span>` : ''}</h3>
+      <p class="dica" style="margin:-4px 0 0">${daTurma.length === 1 ? '1 aluno' : `${daTurma.length} alunos`} na turma${noCt.length ? ` · ${noCt.length} no contraturno` : ''}</p>
+      ${daTurma.length + noCt.length > 8 ? '<input class="campo" type="search" id="busca-turma-alunos" placeholder="Buscar aluno" autocomplete="off">' : ''}
+      <div class="grade-alunos">${daTurma.map((a) => cartao(a, horario(a))).join('') || '<p class="dica" style="margin:0;grid-column:1/-1">Nenhum aluno nesta turma.</p>'}</div>
+      ${noCt.length ? `<h4 style="margin:var(--s-xs) 0 0">No contraturno</h4>
+      <div class="grade-alunos">${noCt.map((a) => cartao(a, [a.turma, diasTxt(a.contraturno_dias)].filter(Boolean).join(' · '))).join('')}</div>` : ''}`,
+      async () => {},
+      (f) => {
+        $('#f-salvar', f).hidden = true; $('[data-fechar]', f).textContent = 'Fechar';
+        const b = $('#busca-turma-alunos', f);
+        if (b) {
+          b.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+          b.oninput = () => { const q = b.value.trim().toLowerCase(); f.querySelectorAll('.aluno-card').forEach((c) => { c.hidden = !!q && !c.dataset.txt.includes(q); }); };
+        }
+      });
+  }
+
   function formTurma(t = {}) {
     abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
       <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
       <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
-      <label class="l">Horário de saída próprio (opcional)<input class="campo" type="time" name="horario_saida" value="${esc(t.horario_saida || '')}" style="max-width:180px"></label>
-      <p class="dica" style="margin:-4px 0 0">Deixe vazio para usar o horário do período (Turmas → Horários de saída e tolerâncias). Serve para saber se a retirada foi adiantada, no horário ou atrasada.</p>`,
-      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value, horario_saida: f.horario_saida.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
+      <p class="dica" style="margin:-4px 0 0">Os horários de entrada e saída ficam no cadastro de cada aluno.</p>`,
+      async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },
       (f) => { if (t.id) botaoExcluir(f, 'Excluir turma? Os alunos ficarão sem turma.', `/api/turmas/${t.id}`); });
   }
 
@@ -1484,16 +1506,16 @@
       <label class="l">CPF<input class="campo" name="cpf" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(a.cpf || '')}"></label></div>
       <div class="linha"><label class="l">Turma<select class="campo" name="turma_id" required><option value="">Selecione…</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(a.horario_entrada || '')}"></label>
-      <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(a.horario_saida || a.saida_turma || '')}"></label></div>
-      <p class="dica" style="margin:-4px 0 0">Quando o responsável passa no leitor: antes do meio entre a entrada e a saída é <b>entrega</b> (compara com a entrada); depois, <b>retirada</b> (compara com a saída).${a.saida_turma && !a.horario_saida ? ` Saída sugerida: a da turma (${esc(a.saida_turma)}).` : ''}</p>
+      <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(a.horario_saida || '')}"></label></div>
+      <p class="dica" style="margin:-4px 0 0">Quando o responsável passa no leitor: antes do meio entre a entrada e a saída é <b>entrega</b> (compara com a entrada); depois, <b>retirada</b> (compara com a saída).</p>
       <div class="bloco-opcional"><h4>Contraturno <span class="dica">(opcional)</span></h4>
         <p class="dica" style="margin:0">Só para aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). Nesses dias o painel mostra a turma do contraturno fora do horário normal, e a entrega/retirada e o atraso usam os horários do contraturno.</p>
         <label class="l">Turma do contraturno<select class="campo" name="contraturno_turma_id"><option value="">Não tem contraturno</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.contraturno_turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label>
         <div data-ct-detalhes ${a.contraturno_turma_id ? '' : 'hidden'} style="display:grid;gap:var(--s-sm)">
           <div class="l" data-obrig>Dias da semana no contraturno<div class="dias-semana">${[1, 2, 3, 4, 5, 6].map((d) => `<label><input type="checkbox" name="ct_dia" value="${d}" ${String(a.contraturno_dias || '').includes(String(d)) ? 'checked' : ''}>${DIAS_SEM[d]}</label>`).join('')}</div></div>
           <div class="linha"><label class="l">Entrada nos dias de contraturno<input class="campo" type="time" name="contraturno_entrada" value="${esc(a.contraturno_entrada || '')}"></label>
-          <label class="l">Saída nos dias de contraturno<input class="campo" type="time" name="contraturno_saida" value="${esc(a.contraturno_saida || '')}"></label></div>
-          <p class="dica" style="margin:0">Horários em branco: entrada = a normal do aluno; saída = a da turma do contraturno.</p>
+          <label class="l" data-obrig>Saída nos dias de contraturno<input class="campo" type="time" name="contraturno_saida" ${a.contraturno_turma_id ? 'required' : ''} value="${esc(a.contraturno_saida || '')}"></label></div>
+          <p class="dica" style="margin:0">Entrada em branco = a entrada normal do aluno.</p>
         </div></div>
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
       <div class="l">Responsáveis que podem retirar
@@ -1512,7 +1534,7 @@
         toast(c.responsaveis.length ? `Aluno salvo · ${c.responsaveis.length} responsável(is) pode(m) retirar` : 'Aluno salvo · nenhum responsável vinculado');
       },
       (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
-        f.contraturno_turma_id.onchange = () => { $('[data-ct-detalhes]', f).hidden = !f.contraturno_turma_id.value; };
+        f.contraturno_turma_id.onchange = () => { const tem = !!f.contraturno_turma_id.value; $('[data-ct-detalhes]', f).hidden = !tem; f.contraturno_saida.required = tem; };
         const busca = $('#busca-resps', f);
         if (busca) {
           busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
@@ -1825,6 +1847,7 @@
         case 'limpar-recados': Object.assign(recFiltros, { situacao: '', tipo: '', categoria: '', busca: '' }); return render();
         case 'nova-turma': return formTurma();
         case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
+        case 'alunos-turma': return verAlunosTurma(dados.turmas.find((t) => t.id === id));
         case 'novo-aluno': return formAluno();
         case 'edit-aluno': return formAluno(dados.alunos.find((a) => a.id === id));
         case 'novo-resp': return formResp();
