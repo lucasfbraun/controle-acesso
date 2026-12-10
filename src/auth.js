@@ -204,7 +204,7 @@ export function salvarUsuario(id, { nome, login: lg, email, senha, perfil_id, at
   const emailN = String(email ?? '').trim().toLowerCase() || null;
   if (emailN && (!EMAIL_RE.test(emailN) || emailN.length > 120)) throw erro('E-mail inválido');
   if (!/^[a-z0-9._-]{3,40}$/i.test(lg || '')) throw erro('Login deve ter 3 a 40 caracteres (letras, números, ponto, hífen ou _)');
-  const perfil = db.prepare('SELECT * FROM perfis WHERE id = ? AND oculto = 0').get(perfil_id);
+  const perfil = db.prepare('SELECT * FROM perfis WHERE id = ? AND oculto = 0').get(Number(perfil_id) || 0);
   if (!perfil) throw erro('Selecione um perfil');
   if (id && db.prepare('SELECT 1 FROM usuarios WHERE id = ? AND oculto = 1').get(id)) throw erro('Usuário não encontrado', 404);
   const dup = db.prepare('SELECT id FROM usuarios WHERE login = ? AND id <> ?').get(lg, id || 0);

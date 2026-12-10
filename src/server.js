@@ -158,12 +158,18 @@ rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), 
 rota('GET', '/api/alunos', () => db.prepare(`SELECT a.*, t.nome AS turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
                                              WHERE a.ativo = 1 ORDER BY a.nome`).all());
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
-function gravarResponsaveisDoAluno(alunoId, responsaveis) {
-  if (!Array.isArray(responsaveis)) return;
+/** Confere os responsáveis do vínculo (antes de gravar o aluno). null = não mexer nos vínculos. */
+function validarResponsaveisDoAluno(responsaveis) {
+  if (!Array.isArray(responsaveis)) return null;
   const ids = [...new Set(responsaveis.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
   const validos = new Set(db.prepare("SELECT id FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover'").all().map((r) => r.id));
   const invalidos = ids.filter((id) => !validos.has(id));
   if (invalidos.length) throw Object.assign(new Error(`Responsável inexistente: ${invalidos.join(', ')}`), { status: 400 });
+  return ids;
+}
+function gravarResponsaveisDoAluno(alunoId, responsaveis) {
+  const ids = validarResponsaveisDoAluno(responsaveis);
+  if (!ids) return;
   db.prepare('DELETE FROM responsavel_aluno WHERE aluno_id = ?').run(alunoId);
   const ins = db.prepare('INSERT OR IGNORE INTO responsavel_aluno (responsavel_id, aluno_id) VALUES (?, ?)');
   for (const id of ids) ins.run(id, alunoId);
@@ -171,6 +177,7 @@ function gravarResponsaveisDoAluno(alunoId, responsaveis) {
 rota('POST', '/api/alunos', async (req) => {
   const { nome, turma_id, foto, responsaveis } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  validarResponsaveisDoAluno(responsaveis);
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
   const r = db.prepare('INSERT INTO alunos (nome, turma_id, foto) VALUES (?, ?, ?)').run(nome.trim(), turma_id || null, arq);
   const id = Number(r.lastInsertRowid);
@@ -184,6 +191,7 @@ rota('PUT', '/api/alunos/:id', async (req, p) => {
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   let arq = atual.foto;
+  validarResponsaveisDoAluno(responsaveis);
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
   db.prepare('UPDATE alunos SET nome = ?, turma_id = ?, foto = ? WHERE id = ?').run(nome.trim(), turma_id || null, arq, p.id);
   gravarResponsaveisDoAluno(Number(p.id), responsaveis);
@@ -214,7 +222,15 @@ function lerDispositivosPermitidos(valor) {
   return JSON.stringify(ids);
 }
 
+/** Confere os alunos do vínculo (antes de gravar o responsável). */
+function validarAlunosDoVinculo(alunos) {
+  if (!Array.isArray(alunos)) return;
+  const existentes = new Set(db.prepare('SELECT id FROM alunos').all().map((a) => a.id));
+  const invalidos = [...new Set(alunos.map(Number))].filter((id) => !existentes.has(id));
+  if (invalidos.length) throw Object.assign(new Error(`Aluno inexistente: ${invalidos.join(', ')} (atualize a página e marque de novo)`), { status: 400 });
+}
 function gravarVinculos(id, alunos = []) {
+  validarAlunosDoVinculo(alunos);
   db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(id);
   const ins = db.prepare('INSERT OR IGNORE INTO responsavel_aluno (responsavel_id, aluno_id) VALUES (?, ?)');
   for (const a of alunos) ins.run(id, Number(a));
@@ -244,6 +260,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
+    if (tipo === 'responsavel') validarAlunosDoVinculo(alunos);
     const f = foto ? salvarFoto(foto, prefixoFoto) : { nome: null }; // foto opcional: pode ser cadastrada depois
     const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm);
@@ -260,6 +277,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     if (!nome?.trim()) throw erro400('Nome obrigatório');
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
+    if (tipo === 'responsavel') validarAlunosDoVinculo(alunos);
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
     db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, sync_status = 'pendente' WHERE id = ?")
       .run(nome.trim(), documento || null, telefone || null, parentesco || null, cargo || null, arq, ativo === false ? 0 : 1, disp, consentimentoEm, p.id);

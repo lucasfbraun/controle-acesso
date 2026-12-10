@@ -1163,6 +1163,30 @@ test('[F51] segurança: CSP, sem script inline, URL malformada, push, login e le
 });
 
 // Este teste apaga os dados da escola: deve ser o último do arquivo.
+test('[F09] [F08] [F19] [F04] correções do teste independente (bloco A)', async () => {
+  // Vínculo com aluno/responsável inexistente: recusa sem criar nada pela metade
+  const rAntes = (await adm('GET', '/api/responsaveis')).corpo.length;
+  assert.equal((await adm('POST', '/api/responsaveis', { nome: 'QA Resp Fantasma', parentesco: 'Tio', foto: FOTO, alunos: [987654], consentimento: true })).status, 400);
+  assert.equal((await adm('GET', '/api/responsaveis')).corpo.length, rAntes, 'responsável não criado');
+  const aAntes = (await adm('GET', '/api/alunos')).corpo.length;
+  assert.equal((await adm('POST', '/api/alunos', { nome: 'QA Aluno Fantasma', responsaveis: [987654] })).status, 400);
+  assert.equal((await adm('GET', '/api/alunos')).corpo.length, aAntes, 'aluno não criado');
+  // Usuário sem perfil: 400 com mensagem
+  const u = await adm('POST', '/api/usuarios', { nome: 'Sem Perfil', login: 'semperfil', senha: 'abcdef12' });
+  assert.equal(u.status, 400); assert.match(u.corpo.erro, /perfil/);
+  // Desfazer entrega antiga com o responsável de novo na fila: recusado (não duplica)
+  const al = (await adm('POST', '/api/alunos', { nome: 'QA Aluno Volta' })).corpo.id;
+  const rp = (await adm('POST', '/api/responsaveis', { nome: 'QA Resp Volta', parentesco: 'Mãe', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  await adm('POST', `/api/simular/${rp}`);
+  const c1 = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === rp);
+  await port('POST', `/api/fila/${c1.id}/entregar`, {});
+  await new Promise((r) => setTimeout(r, 1100)); // outro segundo: outro evento
+  await adm('POST', `/api/simular/${rp}`);
+  const d = await port('POST', `/api/fila/${c1.id}/desfazer`);
+  assert.equal(d.status, 409, 'desfazer recusado'); assert.match(d.corpo.erro, /voltou para a fila/);
+  assert.equal((await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rp).length, 1, 'um card só');
+});
+
 test('[F50] licenciador redefine o banco de dados (escola volta ao estado de instalação nova)', async () => {
   const tur = (await adm('POST', '/api/turmas', { nome: 'Redefinir T1' })).corpo.id;
   const al = (await adm('POST', '/api/alunos', { nome: 'Aluno Redefinir', turma_id: tur, foto: FOTO })).corpo.id;

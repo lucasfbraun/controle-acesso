@@ -241,7 +241,7 @@
 
   function montarFoto(container, fotoAtual, opts) {
     let escolhida = null, stream = null;
-    container.innerHTML = `<div class="fotobox"><img src="${fotoAtual ? '/fotos/' + encodeURIComponent(fotoAtual) : ''}" alt=""><video autoplay playsinline hidden></video>
+    container.innerHTML = `<div class="fotobox"><img ${fotoAtual ? `src="/fotos/${encodeURIComponent(fotoAtual)}"` : ''} alt=""><video autoplay playsinline hidden></video>
       <div class="bts"><label class="btn btn-secundario">${icone('upload')} Escolher arquivo<input type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
       <button type="button" class="btn btn-secundario" data-cam>${icone('camera')} Usar câmera</button><button type="button" class="btn btn-primario" data-capt hidden>Capturar</button>
       <span class="dica">${opts?.dica || 'JPG, PNG ou WEBP. Comprimida automaticamente para até 100 KB.'}</span></div></div>`;

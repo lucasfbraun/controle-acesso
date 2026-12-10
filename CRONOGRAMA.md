@@ -314,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 10/12/2026 (41) | Correções do teste geral (bloco A): cadastro de responsável/aluno com vínculo inexistente é recusado sem criar nada pela metade; desfazer entrega antiga com o responsável de novo na fila é recusado (não duplica o card); admin no celular sem largura extra (tabelas rolam no próprio quadro, formulário centralizado); usuário sem perfil dá 400 "Selecione um perfil"; quadro de foto vazio sem ícone de imagem quebrada. |
 | 10/12/2026 (40) | Campos obrigatórios marcados com * vermelho em todos os formulários do admin, com a legenda "* obrigatório · os demais campos são opcionais". Manual atualizado. |
 | 10/12/2026 (39) | Correções do teste independente (QA com evidências em C:\sipre-teste\evidencias\2026-12-10). Tela "Sem conexão com o servidor" sem barra de rolagem; manual corrigido (foto opcional). |
 | 09/12/2026 (38) | Foto do rosto opcional no cadastro de responsável e funcionário (a escola pode cadastrar sem a foto na hora e completar depois em Editar). Quem está sem foto ganha o selo "Sem foto" e a situação "Aguardando foto" e **não é enviado ao leitor** (nem pelo Reenviar); ao cadastrar a foto, vai sozinho. Saúde do leitor e status: quem está sem foto não conta como pendente; aviso de quantos estão sem foto. Teste F09 ajustado; MANUAL 4.5. |
