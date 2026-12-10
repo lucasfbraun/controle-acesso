@@ -17,7 +17,9 @@ test('[F56] tokens Ed25519: só a chave privada gera, a pública confere', () =>
   const [corpo, sig] = t.split('.');
   const outro = 'CA2-' + Buffer.from(JSON.stringify({ ...payload, v: '2199-12-31' })).toString('base64url');
   assert.throws(() => abrirToken(`${outro}.${sig}`, { publica: k.chavePublica }), /assinatura/);
-  assert.throws(() => abrirToken(`${corpo}.${sig.slice(0, -2)}AA`, { publica: k.chavePublica }), /assinatura/);
+  // troca um caractere do meio (o fim do base64url tem bits ignorados: trocar ali às vezes não muda nada)
+  const sigTrocada = sig.slice(0, 10) + (sig[10] === 'A' ? 'B' : 'A') + sig.slice(11);
+  assert.throws(() => abrirToken(`${corpo}.${sigTrocada}`, { publica: k.chavePublica }), /assinatura/);
   assert.throws(() => abrirToken(t, { publica: gerarParDeChaves().chavePublica }), /assinatura/, 'outra chave pública não confere');
   assert.throws(() => abrirToken(t, {}), /chave pública/);
   assert.ok(conferir('x', assinar('x', k.chavePrivada), k.chavePublica));

@@ -224,6 +224,7 @@ export function gerarTokens({ quantidade = 1, vencimento, cliente = '', instalac
   const qtd = Number(quantidade);
   if (!Number.isInteger(qtd) || qtd < 1 || qtd > 100) throw erro('Quantidade deve ser entre 1 e 100');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento || '')) throw erro('Informe o vencimento (AAAA-MM-DD)');
+  if (new Date(`${vencimento}T12:00:00Z`).toISOString?.().slice(0, 10) !== vencimento) throw erro('Data de vencimento inexistente');
   if (vencimento < hoje()) throw erro('O vencimento não pode ser no passado');
   const cli = String(cliente || '').trim().slice(0, 60);
   const inst = String(instalacao || '').trim() ? normalizarInstalacao(instalacao) : null;

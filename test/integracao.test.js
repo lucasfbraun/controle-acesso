@@ -444,9 +444,12 @@ test('[F23] [F24] identidade visual e tela de login', async () => {
 test('[F14] [F15] [F31] licenças, tokens e dispositivos', async () => {
   assert.equal((await adm('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01' })).status, 403, 'escola não gera tokens');
   assert.equal((await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2020-01-01' })).status, 400, 'vencimento no passado');
+  assert.match((await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-02-30' })).corpo.erro, /inexistente/, 'data que não existe');
   const tokens = (await lic('POST', '/api/licenciador/tokens', { quantidade: 1, vencimento: '2099-01-01', cliente: 'Teste' })).corpo;
   assert.equal((await lic('GET', '/api/licenciador/tokens')).corpo.length, 1, 'histórico de tokens');
   const disp = { nome: 'Leitor teste', modelo: 'SS 3531 MF Lite', ip: '192.0.2.10', porta: 80, usuario: 'admin', senha: 'x' };
+  for (const ip of ['999.1.1.1', '...', '-abc-', '1.2.3']) assert.match((await adm('POST', '/api/dispositivos', { ...disp, ip })).corpo.erro || '', /IP inválido/, `IP ${ip} recusado`);
+  assert.match((await adm('POST', '/api/turmas', { nome: 'Turma Madrugada', periodo: 'Madrugada' })).corpo.erro || '', /Período inválido/, 'período inventado');
   assert.equal((await adm('POST', '/api/dispositivos', disp)).status, 400, 'sem licença');
   assert.equal((await adm('POST', '/api/licencas', { token: tokens[0].token.slice(0, -2) + 'xx' })).status, 400, 'token adulterado');
   assert.equal((await adm('POST', '/api/licencas', { token: tokens[0].token })).status, 200);

@@ -32,7 +32,28 @@ export function montarAuthorization({ usuario, senha, metodo, uri, desafio, nc =
  * fetch com Digest: faz a requisição, e se receber 401 responde ao desafio.
  * Retorna o Response do fetch (o body pode ser lido como stream).
  */
-export async function digestFetch(url, { usuario, senha, method = 'GET', headers = {}, body, signal, timeoutMs = 15000 } = {}) {
+/** Erro de rede/endereço → mensagem em português (mantém name/code para quem trata cancelamento). */
+export function erroDeRede(e) {
+  if (e?.status) return e;
+  const code = e?.cause?.code || e?.cause?.errors?.[0]?.code || e?.code || '';
+  let msg;
+  if (e?.name === 'TimeoutError' || /TIMEOUT|ETIMEDOUT/.test(code)) msg = 'O leitor não respondeu a tempo. Confira se está ligado, o endereço IP e o cabo de rede.';
+  else if (e?.name === 'AbortError') return e; // cancelado de propósito
+  else if (code === 'ECONNREFUSED') msg = 'O leitor recusou a conexão. Confira a porta e se o equipamento terminou de ligar.';
+  else if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') msg = 'Leitor fora da rede: o endereço IP não foi encontrado nesta rede.';
+  else if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') msg = 'Endereço do leitor não encontrado. Confira o IP.';
+  else if (code === 'ECONNRESET' || code === 'UND_ERR_SOCKET') msg = 'A conexão com o leitor caiu. Tente de novo.';
+  else if (e?.code === 'ERR_INVALID_URL' || /Invalid URL/i.test(e?.message || '')) msg = 'Endereço do leitor inválido. Confira o IP.';
+  else if (/fetch failed/i.test(e?.message || '')) msg = 'Não foi possível falar com o leitor. Confira se está ligado e na mesma rede.';
+  else return e;
+  return Object.assign(new Error(msg), { status: 400, code, name: e?.name === 'TimeoutError' ? 'TimeoutError' : 'Error', cause: e });
+}
+
+export async function digestFetch(url, opcoes = {}) {
+  try { return await digestFetchBruto(url, opcoes); } catch (e) { throw erroDeRede(e); }
+}
+
+async function digestFetchBruto(url, { usuario, senha, method = 'GET', headers = {}, body, signal, timeoutMs = 15000 } = {}) {
   const u = new URL(url);
   const uri = u.pathname + u.search;
   const sinal = signal ?? (timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined);

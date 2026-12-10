@@ -11,7 +11,8 @@
   // Situação em relação ao horário previsto (entrega/retirada do aluno; entrada/saída do funcionário)
   const SO_SITUACAO = { adiantado: 'só adiantados', no_horario: 'só no horário', atrasado: 'só atrasados' };
   const MOV = { entrega: 'Entrega', retirada: 'Retirada' };
-  const textoSituacao = (sit, dif) => sit === 'atrasado' ? `Atrasado ${dif} min` : sit === 'adiantado' ? `Adiantado ${-dif} min` : sit === 'no_horario' ? 'No horário' : '';
+  const duracao = (m) => { m = Math.abs(Math.round(Number(m) || 0)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+  const textoSituacao = (sit, dif) => sit === 'atrasado' ? `Atrasado ${duracao(dif)}` : sit === 'adiantado' ? `Adiantado ${duracao(dif)}` : sit === 'no_horario' ? 'No horário' : '';
   const seloSituacao = (sit, dif, titulo = '') => sit === 'atrasado' ? `<span class="selo selo-alerta" title="${esc(titulo)}">${textoSituacao(sit, dif)}</span>`
     : sit === 'adiantado' ? `<span class="selo selo-info" title="${esc(titulo)}">${textoSituacao(sit, dif)}</span>`
     : sit === 'no_horario' ? `<span class="sub" title="${esc(titulo)}">No horário</span>` : '';
@@ -1690,7 +1691,8 @@
       (f) => {
         if (d.id) botaoExcluir(f, `Excluir o dispositivo ${d.nome}? A licença volta a ficar disponível para outro dispositivo.`, `/api/dispositivos/${d.id}`);
         $('#btn-testar', f).onclick = async (e) => {
-          const out = $('#teste-res', f); e.currentTarget.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
+          const bt = e.currentTarget; // depois do await, e.currentTarget vira null
+          const out = $('#teste-res', f); bt.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
           try {
             const r = await api('POST', '/api/dispositivos/testar', { id: d.id, ip: f.ip.value.trim(), porta: Number(f.porta.value), usuario: f.usuario.value, senha: f.senha.value || undefined, modelo: f.modelo.value });
             out.innerHTML = `<b style="color:var(--sucesso)">Conectado:</b> ${esc(r.modelo)} · S/N ${esc(r.serial || '—')} · ${esc(r.firmware)}`
@@ -1698,7 +1700,7 @@
                 : !r.confere ? `<br><span style="color:var(--alerta)">O modelo informado é diferente do equipamento (${esc(r.modelo)}).</span>` : '');
             if (r.homologado && !f.modelo.value) f.modelo.value = modelos.find((m) => m.modelo.toLowerCase() === r.modelo.toLowerCase())?.modelo || '';
           } catch (err) { out.innerHTML = `<span style="color:var(--erro)">Falha: ${esc(err.message)}</span>`; }
-          finally { e.currentTarget.disabled = false; }
+          finally { bt.disabled = false; }
         };
       });
   }
