@@ -129,6 +129,8 @@ const naoAutenticado = (res) => enviar(res, 401, { erro: 'Faça login para conti
 const semPermissao = (res, perm) => enviar(res, 403, { erro: `Seu perfil não tem a permissão: ${PERMISSOES[perm] || perm}`, codigo: 'permissao' });
 
 // --- Turmas
+const lerPeriodo = (v) => { const t = String(v ?? '').trim(); if (!t) return null;
+  if (!['Manhã', 'Tarde', 'Integral'].includes(t)) throw Object.assign(new Error('Período inválido (use Manhã, Tarde ou Integral)'), { status: 400 }); return t; };
 rota('GET', '/api/turmas', () => {
   const h = obterHorarios();
   return db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos
@@ -137,14 +139,14 @@ rota('GET', '/api/turmas', () => {
 rota('POST', '/api/turmas', async (req) => {
   const { nome, periodo, horario_saida } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
-  const r = db.prepare('INSERT INTO turmas (nome, periodo, horario_saida) VALUES (?, ?, ?)').run(nome.trim(), periodo || null, lerHora(horario_saida, 'Horário de saída'));
+  const r = db.prepare('INSERT INTO turmas (nome, periodo, horario_saida) VALUES (?, ?, ?)').run(nome.trim(), lerPeriodo(periodo), lerHora(horario_saida, 'Horário de saída'));
   return { id: Number(r.lastInsertRowid) };
 });
 rota('PUT', '/api/turmas/:id', async (req, p) => {
   const { nome, periodo, horario_saida } = await lerJson(req);
   if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
-  db.prepare('UPDATE turmas SET nome = ?, periodo = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), periodo || null, lerHora(horario_saida, 'Horário de saída'), p.id);
+  db.prepare('UPDATE turmas SET nome = ?, periodo = ?, horario_saida = ? WHERE id = ?').run(nome.trim(), lerPeriodo(periodo), lerHora(horario_saida, 'Horário de saída'), p.id);
   transmitirFila(); // painéis abertos mostram a turma nova na hora
   return { ok: true };
 });

@@ -53,12 +53,13 @@ if (!db.prepare('PRAGMA table_info(eventos)').all().some((c) => c.name === 'disp
 
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
-const HOST = /^[a-z0-9.-]{1,253}$/i;
+const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+const enderecoValido = (v) => IP.test(v) || (HOST.test(v) && !/^[\d.]+$/.test(v)); // só números e pontos tem de ser IP válido
 
 function validar(d, parcial) {
   if (!d.nome?.trim()) throw erro('Informe um nome (ex.: Portaria principal)');
   if (!MODELOS_HOMOLOGADOS.some((m) => m.modelo === d.modelo)) throw erro('Selecione um modelo homologado');
-  if (!IP.test(d.ip || '') && !HOST.test(d.ip || '')) throw erro('Endereço IP inválido');
+  if (!enderecoValido(String(d.ip || '').trim())) throw erro('Endereço IP inválido (ex.: 192.168.1.201)');
   const porta = Number(d.porta || 80);
   if (!Number.isInteger(porta) || porta < 1 || porta > 65535) throw erro('Porta inválida');
   if (!d.usuario?.trim()) throw erro('Informe o usuário do dispositivo');
@@ -284,6 +285,7 @@ export async function sincronizarAgora(rid) {
 export async function acaoDispositivo(id, acao) {
   const c = conexoes.get(Number(id));
   if (!c || !c.leitor) throw erro(c?.erro || 'Dispositivo pausado, sem licença válida ou não encontrado');
+  if (!c.conectado) throw erro('O leitor está desconectado. Confira se está ligado e na rede e tente de novo quando aparecer "Conectado".', 409);
   if (acao === 'hora') { const h = await c.leitor.sincronizarHora(0); c.hora = h; return { ...h, agora: new Date().toISOString() }; }
   if (acao === 'reiniciar') {
     await c.leitor.reiniciar();

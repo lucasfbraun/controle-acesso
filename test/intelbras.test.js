@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRegistros, parseChaveValor, formatarDataHora, traduzirErroFace } from '../src/intelbras.js';
-import { parseDesafio, montarAuthorization } from '../src/digest.js';
+import { parseDesafio, montarAuthorization, erroDeRede } from '../src/digest.js';
 import { createHash } from 'node:crypto';
 
 const md5 = (s) => createHash('md5').update(s).digest('hex');
@@ -33,4 +33,17 @@ test('[F16] tradução dos códigos de recusa de face', () => {
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686087]}}'), /nenhum rosto/);
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[288686092]}}'), /outra pessoa/);
   assert.match(traduzirErroFace('{"detail":{"FailCodes":[999]}}'), /código 999/);
+});
+
+test('[F33] erros de rede do leitor em português (com status para chegar à tela)', () => {
+  const rede = (code) => Object.assign(new TypeError('fetch failed'), { cause: { code } });
+  assert.match(erroDeRede(rede('ECONNREFUSED')).message, /recusou a conexão/);
+  assert.match(erroDeRede(rede('UND_ERR_CONNECT_TIMEOUT')).message, /não respondeu a tempo/);
+  assert.match(erroDeRede(rede('EHOSTUNREACH')).message, /fora da rede/);
+  assert.match(erroDeRede(Object.assign(new TypeError('Invalid URL'), { code: 'ERR_INVALID_URL' })).message, /Endereço do leitor inválido/);
+  assert.match(erroDeRede(Object.assign(new Error('x'), { name: 'TimeoutError' })).message, /não respondeu/);
+  assert.equal(erroDeRede(rede('ECONNREFUSED')).status, 400);
+  const abort = Object.assign(new Error('cancelado'), { name: 'AbortError' });
+  assert.equal(erroDeRede(abort), abort, 'cancelamento intencional passa intacto');
+  const outro = new Error('HTTP 401'); assert.equal(erroDeRede(outro), outro, 'outros erros passam intactos');
 });

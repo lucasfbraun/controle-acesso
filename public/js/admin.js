@@ -1328,7 +1328,8 @@
       (f) => {
         if (d.id) botaoExcluir(f, `Excluir o dispositivo ${d.nome}? A licença volta a ficar disponível para outro dispositivo.`, `/api/dispositivos/${d.id}`);
         $('#btn-testar', f).onclick = async (e) => {
-          const out = $('#teste-res', f); e.currentTarget.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
+          const bt = e.currentTarget; // depois do await, e.currentTarget vira null
+          const out = $('#teste-res', f); bt.disabled = true; out.textContent = 'Conectando…'; out.style.color = '';
           try {
             const r = await api('POST', '/api/dispositivos/testar', { id: d.id, ip: f.ip.value.trim(), porta: Number(f.porta.value), usuario: f.usuario.value, senha: f.senha.value || undefined, modelo: f.modelo.value });
             out.innerHTML = `<b style="color:var(--sucesso)">Conectado:</b> ${esc(r.modelo)} · S/N ${esc(r.serial || '—')} · ${esc(r.firmware)}`
@@ -1336,7 +1337,7 @@
                 : !r.confere ? `<br><span style="color:var(--alerta)">O modelo informado é diferente do equipamento (${esc(r.modelo)}).</span>` : '');
             if (r.homologado && !f.modelo.value) f.modelo.value = modelos.find((m) => m.modelo.toLowerCase() === r.modelo.toLowerCase())?.modelo || '';
           } catch (err) { out.innerHTML = `<span style="color:var(--erro)">Falha: ${esc(err.message)}</span>`; }
-          finally { e.currentTarget.disabled = false; }
+          finally { bt.disabled = false; }
         };
       });
   }

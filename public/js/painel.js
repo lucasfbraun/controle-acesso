@@ -1,5 +1,6 @@
 // Comportamento da página painel.html.
 (() => {
+  const duracao = (m) => { m = Math.abs(Math.round(Number(m) || 0)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
   const filaEl = document.getElementById('fila');
   const elementos = new Map(); // id -> elemento do item
   let audio = null, primeiraCarga = true;
@@ -35,7 +36,7 @@
     for (const el of elementos.values()) {
       const min = Math.max(0, Math.floor((agora - dataLocal(el.dataset.chegada)) / 60000));
       const s = el.querySelector('.espera');
-      s.innerHTML = `${icone('relogio')} ${min < 1 ? 'agora' : `aguardando há ${min} min`}`;
+      s.innerHTML = `${icone('relogio')} ${min < 1 ? 'agora' : `aguardando há ${duracao(min)}`}`;
       s.className = 'espera' + (min >= 10 ? ' longo' : min >= 5 ? ' medio' : '');
     }
     document.getElementById('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -87,7 +88,7 @@
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${f.atraso_min > 0 ? `<span class="selo-atraso" title="Saída da turma às ${esc(f.saida_prevista)}">${icone('relogio')} Atrasado ${f.atraso_min} min</span>` : ''}<span class="espera"></span></div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${f.atraso_min > 0 ? `<span class="selo-atraso" title="Saída da turma às ${esc(f.saida_prevista)}">${icone('relogio')} Atrasado ${duracao(f.atraso_min)}</span>` : ''}<span class="espera"></span></div>
         <div class="alunos">${blocoAlunos(f)}</div>
         <div class="acoes">
           <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">

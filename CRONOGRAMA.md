@@ -314,6 +314,7 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 
 | Data | Atualização |
 |---|---|
+| 10/12/2026 (42) | Correções do teste geral (bloco B): botão Testar conexão volta a ficar disponível depois do teste; mensagens de rede do leitor em português (não respondeu, recusou, fora da rede, endereço inválido) no lugar de fetch failed/ECONNREFUSED/Invalid URL; endereço do leitor validado (999.1.1.1, ... e -abc- recusados); ações (hora/reiniciar) com leitor desconectado respondem na hora com mensagem clara; vencimento de token inexistente (2099-02-30) recusado; período de turma só Manhã/Tarde/Integral; diferenças grandes em horas e minutos (ex.: 6 h 59 min). Teste F56 deixou de ser intermitente. |
 | 10/12/2026 (41) | Correções do teste geral (bloco A): cadastro de responsável/aluno com vínculo inexistente é recusado sem criar nada pela metade; desfazer entrega antiga com o responsável de novo na fila é recusado (não duplica o card); admin no celular sem largura extra (tabelas rolam no próprio quadro, formulário centralizado); usuário sem perfil dá 400 "Selecione um perfil"; quadro de foto vazio sem ícone de imagem quebrada. |
 | 10/12/2026 (40) | Campos obrigatórios marcados com * vermelho em todos os formulários do admin, com a legenda "* obrigatório · os demais campos são opcionais". Manual atualizado. |
 | 10/12/2026 (39) | Correções do teste independente (QA com evidências em C:\sipre-teste\evidencias\2026-12-10). Tela "Sem conexão com o servidor" sem barra de rolagem; manual corrigido (foto opcional). |
