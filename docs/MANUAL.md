@@ -16,6 +16,7 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    3. [Esqueci minha senha](#23-esqueci-minha-senha)
    4. [Tema claro e escuro](#24-tema-claro-e-escuro)
    5. [Configuração inicial recomendada](#25-configuração-inicial-recomendada)
+   6. [Instalar como aplicativo](#26-instalar-como-aplicativo)
 3. [Painel de retirada](#3-painel-de-retirada)
    1. [A tela do painel](#31-a-tela-do-painel)
    2. [Confirmar uma entrega](#32-confirmar-uma-entrega)
@@ -122,6 +123,15 @@ Na primeira vez, faça nesta ordem:
 4. **Usuários:** um usuário para cada pessoa da equipe.
 5. **Turmas → Alunos → Responsáveis** (nessa ordem).
 6. **Backup:** ative o backup automático e faça um teste.
+
+### 2.6 Instalar como aplicativo
+
+Na tela de login da administração aparece o card **Instalar como aplicativo** quando o navegador permite. Clique em **Instalar**: a administração ganha um atalho na área de trabalho e no menu Iniciar e abre em janela própria, sem barra de endereço.
+
+- Funciona no **Chrome** e no **Edge**. O navegador só permite instalar em conexão segura: no **computador do servidor** ou pelo endereço **https://** da escola. Em outros computadores, pelo endereço http comum, o card explica isso em vez de mostrar o botão.
+- **iPhone/iPad:** no Safari, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**.
+- O aplicativo usa sempre a versão do servidor: depois de uma atualização do sistema, não é preciso reinstalar. Se o servidor estiver desligado, aparece o aviso **Sem conexão com o servidor**.
+- Para remover: no aplicativo aberto, menu **⋯** → **Desinstalar**.
 
 ---
 

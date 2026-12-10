@@ -192,3 +192,15 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .opcoes-reset label:has(input:checked) { border-color: var(--primaria); }
 .opcoes-reset input { margin-top: 3px; accent-color: var(--primaria); }
 .opcoes-reset .sub { grid-column: 2; display: block; }
+
+/* Card "Instalar como aplicativo" (PWA) abaixo do login */
+.tela-login.login-com-instalar { flex-direction: column; gap: var(--s-md); }
+.instalar-cartao { width: min(400px, 100%); display: grid; grid-template-columns: 48px 1fr auto; gap: 6px var(--s-sm); align-items: center;
+  padding: var(--s-md) var(--s-lg); border-radius: var(--r-xl); border: 1px solid var(--hairline); background: var(--login-cartao);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); animation: surgir var(--t-lento) var(--ease-mola) both; }
+.instalar-cartao[hidden] { display: none; }
+.instalar-icone { width: 48px; height: 48px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--hairline); }
+.instalar-texto { display: grid; gap: 2px; font-size: 13px; color: var(--ink-muted); line-height: 1.35; }
+.instalar-texto b { font-size: 15px; color: var(--ink); font-weight: 600; }
+.instalar-cartao .btn { min-height: 40px; }
+.instalar-dica { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.4; }

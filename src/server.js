@@ -29,7 +29,7 @@ import { MODELOS_HOMOLOGADOS, listarDispositivos, statusDispositivos, iniciarTod
 const PUBLIC = join(RAIZ, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
-  '.json': 'application/json', '.ico': 'image/x-icon' };
+  '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 
 // ---------------- Dispositivos (leitores faciais licenciados) ----------------
 const statusLeitor = () => statusDispositivos();
@@ -60,6 +60,17 @@ async function lerJson(req) {
   try { return JSON.parse(b.toString('utf8')); } catch { throw Object.assign(new Error('Dados inválidos (JSON malformado)'), { status: 400 }); }
 }
 
+
+/** Manifesto do aplicativo instalável (PWA) da administração; o nome segue a identidade visual. */
+export function manifestoApp() {
+  const nome = String(obterIdentidade().nomeEscola || '').trim() || 'Retirada Escolar';
+  return {
+    id: '/admin', name: `${nome} · Administração`, short_name: nome.length > 20 ? 'Administração' : nome,
+    description: 'Administração do sistema de retirada escolar', lang: 'pt-BR',
+    start_url: '/admin', scope: '/', display: 'standalone', background_color: '#f4f6f3', theme_color: '#f4f6f3',
+    icons: [{ src: '/img/app-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/img/app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
+  };
+}
 
 function servirArquivo(res, caminho, cache = false) {
   if (!existsSync(caminho) || !statSync(caminho).isFile()) return enviar(res, 404, { erro: 'não encontrado' });
@@ -620,6 +631,8 @@ async function tratarRequisicao(req, res) {
     }
     if (caminho === '/') { res.writeHead(302, { Location: '/painel.html' }); return res.end(); }
     if (caminho === '/admin') return servirArquivo(res, join(PUBLIC, 'admin.html'));
+    if (caminho === '/sw.js') return servirArquivo(res, join(PUBLIC, 'js', 'sw.js'));
+    if (caminho === '/manifest.webmanifest') return enviar(res, 200, JSON.stringify(manifestoApp()), 'application/manifest+json; charset=utf-8');
     if (caminho === '/licenciador') return servirArquivo(res, join(PUBLIC, 'licenciador.html'));
     if (caminho === '/redefinir-senha') return servirArquivo(res, join(PUBLIC, 'redefinir-senha.html'));
     const alvo = normalize(join(PUBLIC, caminho));

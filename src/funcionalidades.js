@@ -26,6 +26,7 @@ export const FUNCIONALIDADES = [
   { id: 'F16', modulo: 'Leitores', nome: 'Sincronização de pessoas', onde: 'Automática', permissao: '—', descricao: 'Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar.' },
   { id: 'F17', modulo: 'Leitores', nome: 'Leitura de reconhecimentos', onde: 'Automática', permissao: '—', descricao: 'Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification).' },
 
+  { id: 'F60', modulo: 'Acesso', nome: 'Instalar a administração como aplicativo (PWA)', onde: 'Tela de login da administração → card Instalar como aplicativo', permissao: '—', descricao: 'Manifesto com o nome da escola (identidade visual) e ícones quadrados; service worker sem cache (atualizações valem na hora) com aviso de servidor fora do ar. O card aparece quando o navegador permite instalar (Chrome/Edge em conexão segura: computador do servidor ou https); fora disso explica como instalar (https, iPhone/iPad). Some quando já aberto como aplicativo.', validacaoManual: 'Abrir /admin no Chrome/Edge do servidor, clicar Instalar e abrir pelo atalho.' },
   // Painel
   { id: 'F18', modulo: 'Painel', nome: 'Fila de retirada', onde: 'Painel da TV', permissao: 'painel.ver', descricao: 'Responsável reconhecido entra uma vez na fila, em ordem de chegada, com alunos e turmas.' },
   { id: 'F19', modulo: 'Painel', nome: 'Confirmar entrega', onde: 'Painel da TV', permissao: 'painel.entregar', descricao: 'Entregue, observação e desfazer, registrando quem confirmou.' },
