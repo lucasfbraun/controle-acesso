@@ -99,10 +99,23 @@ Nos dois casos, cadastros, fotos, histórico, licenças e configurações são m
 
 ## 9. Desinstalar
 
+Na pasta extraída do pacote (pendrive) ou na máquina instalada:
+
 ```bash
-sudo bash /opt/sipre/linux/desinstalar.sh          # remove programa, serviço e atalhos; mantém os dados
-sudo bash /opt/sipre/linux/desinstalar.sh --tudo   # apaga também os dados (pede confirmação)
+sudo bash SIPRE-1.0.0/desinstalar.sh        # do pacote extraído
+sudo bash /opt/sipre/linux/desinstalar.sh   # ou o que está instalado
 ```
+
+A desinstalação é **completa** e pede para digitar **REMOVER**. Ela apaga, sem deixar vestígios:
+
+- programa, cadastros, fotos, histórico, configurações e licenças (`/opt/sipre`);
+- os backups (`/srv/sipre-backup` e a pasta escolhida no admin);
+- os serviços, a chave pública (`/etc/sipre`) e os scripts da tela (`/usr/local/lib/sipre`);
+- de cada usuário: atalhos, início automático, perfil do navegador do painel e os ajustes de tela feitos pelo painel (descanso, bloqueio, notificações), que voltam ao padrão;
+- o login automático (volta o arquivo de antes da instalação), o bloqueio de suspensão/hibernação e as regras do firewall do SIPRE;
+- o usuário e os grupos de sistema `sipre` e `sipre-backup`.
+
+No final ele confere e mostra **"SIPRE removido por completo desta máquina"**. Não são desfeitos o fuso horário/NTP nem o sudo retirado do usuário da tela (devolva com `sudo usermod -aG sudo <usuário>` se quiser). **Se quiser guardar os dados, copie um backup para fora da máquina antes.**
 
 ## 10. Problemas comuns
 

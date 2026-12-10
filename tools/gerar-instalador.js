@@ -26,6 +26,9 @@ const DIST = join(RAIZ, 'dist');
 const STAGE = join(DIST, 'instalador-tmp');
 const CACHE = join(RAIZ, 'instalador', 'cache');
 const SAIDA = join(DIST, `RetiradaEscolar-Instalador-${versao}.exe`);
+// Desinstalador avulso (remove tudo; serve também para instalações feitas por versões anteriores)
+const STAGE_DES = join(DIST, 'desinstalador-tmp');
+const SAIDA_DES = join(DIST, `RetiradaEscolar-Desinstalador-${versao}.exe`);
 const sha256 = (arq) => createHash('sha256').update(readFileSync(arq)).digest('hex');
 const mb = (b) => (b / 1024 / 1024).toFixed(1) + ' MB';
 
@@ -60,6 +63,10 @@ function montarApp() {
   for (const arq of ['package.json', 'config.example.json', 'README.md', 'iniciar-servidor.bat', 'parar-servidor.bat', 'instalar-atalhos.bat', 'instalar.bat']) {
     copyFileSync(join(RAIZ, arq), join(app, arq));
   }
+  // Desinstalador completo dentro da instalação (Configurações → Aplicativos → SIPRE → Desinstalar)
+  copyFileSync(join(RAIZ, 'instalador', 'desinstalar-sipre.ps1'), join(app, 'desinstalar.ps1'));
+  copyFileSync(join(RAIZ, 'instalador', 'funcoes-atualizacao.ps1'), join(app, 'funcoes-atualizacao.ps1'));
+  writeFileSync(join(app, 'desinstalar.bat'), '@echo off\r\nrem Remove o SIPRE deste computador por completo (pede confirmacao)\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0desinstalar.ps1"\r\n');
   for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && !['BLINDAGEM.md', 'GUIA-INSTALACAO.md'].includes(f))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
   // Identificação da versão: o instalador confere no final se o servidor no ar é esta (e o admin mostra o build)
   writeFileSync(join(app, 'BUILD'), JSON.stringify({ versao, build: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }));
@@ -70,8 +77,9 @@ function montarApp() {
 }
 
 // ---------- 3. IExpress ----------
-function gerarExe(arquivos) {
-  const sed = join(STAGE, 'instalador.sed');
+function gerarExe(arquivos, { stage = STAGE, saida = SAIDA, pergunta = `Instalar a Retirada Escolar ${versao} neste computador?`,
+  nome = `Retirada Escolar ${versao}`, script = 'instalar-retirada.ps1' } = {}) {
+  const sed = join(stage, 'instalador.sed');
   const linhas = [
     '[Version]', 'Class=IEXPRESS', 'SEDVersion=3',
     '[Options]', 'PackagePurpose=InstallApp', 'ShowInstallProgramWindow=1', 'HideExtractAnimation=0', 'UseLongFileName=1',
@@ -80,20 +88,32 @@ function gerarExe(arquivos) {
     'FriendlyName=%FriendlyName%', 'AppLaunched=%AppLaunched%', 'PostInstallCmd=%PostInstallCmd%',
     'AdminQuietInstCmd=%AdminQuietInstCmd%', 'UserQuietInstCmd=%UserQuietInstCmd%', 'SourceFiles=SourceFiles',
     '[Strings]',
-    `InstallPrompt=Instalar a Retirada Escolar ${versao} neste computador?`,
+    `InstallPrompt=${pergunta}`,
     'DisplayLicense=', 'FinishMessage=',
-    `TargetName=${SAIDA}`,
-    `FriendlyName=Retirada Escolar ${versao}`,
-    'AppLaunched=powershell.exe -NoProfile -ExecutionPolicy Bypass -File instalar-retirada.ps1',
+    `TargetName=${saida}`,
+    `FriendlyName=${nome}`,
+    `AppLaunched=powershell.exe -NoProfile -ExecutionPolicy Bypass -File ${script}`,
     'PostInstallCmd=<None>', 'AdminQuietInstCmd=', 'UserQuietInstCmd=',
     ...arquivos.map((a, i) => `FILE${i}="${basename(a)}"`),
-    '[SourceFiles]', `SourceFiles0=${STAGE}\\`,
+    '[SourceFiles]', `SourceFiles0=${stage}\\`,
     '[SourceFiles0]', ...arquivos.map((_, i) => `%FILE${i}%=`),
   ];
   writeFileSync(sed, linhas.join('\r\n') + '\r\n');
-  rmSync(SAIDA, { force: true });
+  rmSync(saida, { force: true });
   execFileSync(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'iexpress.exe'), ['/N', '/Q', sed], { stdio: 'inherit' });
-  if (!existsSync(SAIDA)) throw new Error('O IExpress não gerou o instalador');
+  if (!existsSync(saida)) throw new Error('O IExpress não gerou o ' + basename(saida));
+}
+
+function gerarDesinstalador() {
+  rmSync(STAGE_DES, { recursive: true, force: true });
+  mkdirSync(STAGE_DES, { recursive: true });
+  copyFileSync(join(RAIZ, 'instalador', 'desinstalar-sipre.ps1'), join(STAGE_DES, 'desinstalar.ps1'));
+  copyFileSync(join(RAIZ, 'instalador', 'funcoes-atualizacao.ps1'), join(STAGE_DES, 'funcoes-atualizacao.ps1'));
+  gerarExe([join(STAGE_DES, 'desinstalar.ps1'), join(STAGE_DES, 'funcoes-atualizacao.ps1')], {
+    stage: STAGE_DES, saida: SAIDA_DES, pergunta: 'Remover o SIPRE deste computador por completo (programa, dados e backups)?',
+    nome: `SIPRE - desinstalador ${versao}`, script: 'desinstalar.ps1',
+  });
+  rmSync(STAGE_DES, { recursive: true, force: true });
 }
 
 try {
@@ -118,6 +138,8 @@ try {
   rmSync(STAGE, { recursive: true, force: true });
   console.log(`\nInstalador gerado: ${SAIDA}`);
   console.log(`  Tamanho: ${mb(statSync(SAIDA).size)} · SHA-256: ${sha256(SAIDA)}`);
+  gerarDesinstalador();
+  console.log(`Desinstalador gerado: ${SAIDA_DES} (${mb(statSync(SAIDA_DES).size)})`);
   console.log('  Leve este único arquivo para a máquina nova e dê dois cliques.');
 } catch (e) {
   console.error('Falha ao gerar o instalador:', e.message);

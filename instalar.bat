@@ -27,8 +27,8 @@ if errorlevel 1 goto falhou
 rem ---- Firewall (somente como Administrador)
 net session >nul 2>&1
 if errorlevel 1 goto sem_admin
-netsh advfirewall firewall delete rule name="Retirada Escolar" >nul 2>&1
-netsh advfirewall firewall add rule name="Retirada Escolar" dir=in action=allow protocol=TCP localport=3000,3443 profile=any >nul
+netsh advfirewall firewall delete rule name="SIPRE" >nul 2>&1
+netsh advfirewall firewall add rule name="SIPRE" dir=in action=allow protocol=TCP localport=3000,3443 profile=any >nul
 echo  [ok] Firewall liberado nas portas 3000 e 3443.
 goto atalhos
 :sem_admin

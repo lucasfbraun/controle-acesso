@@ -67,6 +67,7 @@ function montar(node) {
   writeFileSync(join(app, 'BUILD'), JSON.stringify({ versao, build: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }));
   copyFileSync(join(RAIZ, 'public', 'img', 'sipre-logo-claro.png'), join(app, 'linux', 'sipre.png'));
   copiarLF(join(LINUX, 'instalar.sh'), join(PASTA, 'instalar.sh'));
+  copiarLF(join(LINUX, 'desinstalar.sh'), join(PASTA, 'desinstalar.sh'));
   copiarLF(join(RAIZ, 'docs', 'INSTALACAO-LINUX.md'), join(PASTA, 'LEIA-ME.md'));
   copyFileSync(node, join(PASTA, node.split(/[\\/]/).pop()));
   const cfg = existsSync(join(RAIZ, 'config.json')) ? JSON.parse(readFileSync(join(RAIZ, 'config.json'), 'utf8')) : {};

@@ -5,14 +5,15 @@ Detalhes técnicos: [INSTALACAO-LINUX.md](INSTALACAO-LINUX.md) (Ubuntu), [INSTAL
 
 | | **Linux (Ubuntu)** — recomendado | **Windows** |
 |---|---|---|
-| Arquivo a levar | `dist/SIPRE-Linux-<versão>.tar.gz` | `dist/SIPRE-Instalador-<versão>.exe` |
+| Arquivo a levar | `dist/SIPRE-Linux-<versão>.tar.gz` | `dist/SIPRE-Instalador-<versão>-<AAAAMMDDhhmm>.exe` (data/hora do build no nome) |
+| Desinstalar (remove tudo) | `sudo bash SIPRE-1.0.0/desinstalar.sh` | Aplicativos → SIPRE → Desinstalar, ou `SIPRE-Desinstalador.exe` |
 | Precisa de internet na escola | Não | Não |
 | Sistema sobe ao ligar | Sim, antes de qualquer login (serviço) | Sim, ao entrar no Windows |
 | Painel abre sozinho | Sim, em tela cheia no Firefox | Não (atalho na Área de Trabalho; dá para colocar na inicialização) |
 | Atualização pelo navegador (`.sipre`) | Sim | Não — roda-se o instalador novo |
 | Proteção do programa e dos dados | Alta (pasta fechada para o usuário da tela) | Básica |
 
-> Os dois arquivos são gerados no **seu PC** (branch `sipre`): `npm run instalador:linux` e `npm run instalador:gerar` (renomeie o `.exe` para `SIPRE-Instalador-<versão>.exe`). Eles levam o seu login de licenciador: **apague-os do pendrive e da máquina depois de instalar.**
+> Os dois arquivos são gerados no **seu PC** (branch `sipre`): `npm run instalador:linux` e `npm run instalador:gerar` (renomeie o `.exe` para `SIPRE-Instalador-<versão>-<AAAAMMDDhhmm>.exe`, com a data/hora do build, e o desinstalador para `SIPRE-Desinstalador.exe`). Eles levam o seu login de licenciador: **apague-os do pendrive e da máquina depois de instalar.**
 
 ---
 

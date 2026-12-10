@@ -146,6 +146,22 @@ Depois acesse `https://<ip-do-computador>:3443/admin`. Se o IP do servidor mudar
 - [ ] Senha do admin trocada; usuários individuais criados
 - [ ] Senha de backup e `config.json` guardados em local seguro (cópia fora do computador)
 
+## Desinstalar
+
+**Configurações → Aplicativos → SIPRE → Desinstalar**, ou dois cliques no `SIPRE-Desinstalador.exe` (serve também para instalações feitas por versões anteriores, que não aparecem em Aplicativos), ou `desinstalar.bat` na pasta da instalação.
+
+A desinstalação é **completa** e pede para digitar **REMOVER**. Remove, sem deixar vestígios:
+
+- o servidor em execução e o serviço (tarefa agendada);
+- a regra do firewall;
+- os atalhos de todos os usuários (Área de Trabalho e Inicialização);
+- a **pasta da instalação inteira** (programa, cadastros, fotos, histórico, configuração, licenças e logs);
+- os backups da pasta escolhida no admin;
+- o registro em Aplicativos;
+- o Node.js, **somente se foi instalado pelo SIPRE**.
+
+O desinstalador **recusa** pastas que não sejam do SIPRE (por exemplo, outra instalação do sistema de retirada). No final ele confere e mostra **"SIPRE removido por completo deste computador"**. **Se quiser guardar os dados, copie um backup para fora do computador antes.**
+
 ## Problemas comuns
 
 | Sintoma | O que verificar |
