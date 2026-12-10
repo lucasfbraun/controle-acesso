@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **59 funcionalidades**, 65 testes.
+Total: **60 funcionalidades**, 66 testes.
 
 ## Acesso
 
@@ -15,6 +15,7 @@ Total: **59 funcionalidades**, 65 testes.
 | F04 | **Usuários** — Cadastro, edição, desativação e exclusão de usuários; desativar derruba as sessões. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
 | F05 | **Perfis e permissões** — Perfis com permissões; proteção contra remover o último administrador; API bloqueia o que o perfil não pode. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
 | F06 | **Licenciador com acesso total** — Usuário oculto do fornecedor com todas as permissões da aplicação, inclusive rotas futuras. | /licenciador e Admin | `todas` | licenciador alcança todas as rotas e todos os dados<br>licenciador acessa fotos, logos, SSE e downloads<br>licenciador: troca de login revoga o antigo, backup não ressuscita e não sequestra usuário da escola |
+| F60 | **Instalar a administração como aplicativo (PWA)** — Manifesto com o nome da escola (identidade visual) e ícones quadrados; service worker sem cache (atualizações valem na hora) com aviso de servidor fora do ar. O card aparece quando o navegador permite instalar (Chrome/Edge em conexão segura: computador do servidor ou https); fora disso explica como instalar (https, iPhone/iPad). Some quando já aberto como aplicativo. | Tela de login da administração → card Instalar como aplicativo | `—` | admin instalável como aplicativo (PWA): manifesto, ícones, service worker e card no login |
 | F42 | **Esqueceu a senha?** — Link de uso único por e-mail, válido por 30 min; resposta igual para quem não existe; limite por IP; e-mail opcional no cadastro de usuário. | Telas de login (admin e painel) → /redefinir-senha | `—` | e-mail do usuário, SMTP do licenciador e "Esqueceu a senha?" |
 
 ## Cadastros
