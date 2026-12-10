@@ -219,12 +219,18 @@ function lerContraturno(dados, atual, turmaId) {
   return { id, dias, entrada: lerHora(v('contraturno_entrada'), 'Entrada no contraturno'), saida: lerHora(v('contraturno_saida'), 'Saída no contraturno') };
 }
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
-function gravarResponsaveisDoAluno(alunoId, responsaveis) {
-  if (!Array.isArray(responsaveis)) return;
+/** Confere os responsáveis do vínculo (antes de gravar o aluno). null = não mexer nos vínculos. */
+function validarResponsaveisDoAluno(responsaveis) {
+  if (!Array.isArray(responsaveis)) return null;
   const ids = [...new Set(responsaveis.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
   const validos = new Set(db.prepare("SELECT id FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover'").all().map((r) => r.id));
   const invalidos = ids.filter((id) => !validos.has(id));
   if (invalidos.length) throw Object.assign(new Error(`Responsável inexistente: ${invalidos.join(', ')}`), { status: 400 });
+  return ids;
+}
+function gravarResponsaveisDoAluno(alunoId, responsaveis) {
+  const ids = validarResponsaveisDoAluno(responsaveis);
+  if (!ids) return;
   db.prepare('DELETE FROM responsavel_aluno WHERE aluno_id = ?').run(alunoId);
   const ins = db.prepare('INSERT OR IGNORE INTO responsavel_aluno (responsavel_id, aluno_id) VALUES (?, ?)');
   for (const id of ids) ins.run(id, alunoId);
@@ -233,6 +239,7 @@ rota('POST', '/api/alunos', async (req) => {
   const dados = await lerJson(req);
   const { foto, responsaveis } = dados;
   const { nome, cpf, turmaId, hr, ct } = validarAluno(dados);
+  validarResponsaveisDoAluno(responsaveis);
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
   const r = db.prepare(`INSERT INTO alunos (nome, cpf, turma_id, foto, horario_entrada, horario_saida, contraturno_turma_id, contraturno_dias, contraturno_entrada, contraturno_saida)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(nome, cpf, turmaId, arq, hr.entrada, hr.saida, ct.id, ct.dias, ct.entrada, ct.saida);
@@ -248,6 +255,7 @@ rota('PUT', '/api/alunos/:id', async (req, p) => {
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
   const { nome, cpf, turmaId, hr, ct } = validarAluno(dados, atual, Number(p.id));
   let arq = atual.foto;
+  validarResponsaveisDoAluno(responsaveis);
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
   db.prepare(`UPDATE alunos SET nome = ?, cpf = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ?,
               contraturno_turma_id = ?, contraturno_dias = ?, contraturno_entrada = ?, contraturno_saida = ? WHERE id = ?`)
@@ -280,7 +288,15 @@ function lerDispositivosPermitidos(valor) {
   return JSON.stringify(ids);
 }
 
+/** Confere os alunos do vínculo (antes de gravar o responsável). */
+function validarAlunosDoVinculo(alunos) {
+  if (!Array.isArray(alunos)) return;
+  const existentes = new Set(db.prepare('SELECT id FROM alunos').all().map((a) => a.id));
+  const invalidos = [...new Set(alunos.map(Number))].filter((id) => !existentes.has(id));
+  if (invalidos.length) throw Object.assign(new Error(`Aluno inexistente: ${invalidos.join(', ')} (atualize a página e marque de novo)`), { status: 400 });
+}
 function gravarVinculos(id, alunos = []) {
+  validarAlunosDoVinculo(alunos);
   db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(id);
   const ins = db.prepare('INSERT OR IGNORE INTO responsavel_aluno (responsavel_id, aluno_id) VALUES (?, ?)');
   for (const a of alunos) ins.run(id, Number(a));
@@ -332,6 +348,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     const { nome, documento, telefone, parentesco, cargo, vinculo, hr } = validarPessoa(dados);
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
+    if (tipo === 'responsavel') validarAlunosDoVinculo(alunos);
     const f = foto ? salvarFoto(foto, prefixoFoto) : { nome: null }; // foto opcional: pode ser cadastrada depois
     const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, vinculo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(nome, documento, telefone, parentesco, cargo, vinculo, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
@@ -349,6 +366,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     const consentimentoEm = consentimento === undefined ? atual.consentimento_em : consentimento ? (atual.consentimento_em || agoraLocal()) : null;
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
+    if (tipo === 'responsavel') validarAlunosDoVinculo(alunos);
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
     db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, vinculo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, horario_entrada = ?, horario_saida = ?, sync_status = 'pendente' WHERE id = ?")
       .run(nome, documento, telefone, parentesco, cargo, vinculo, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);

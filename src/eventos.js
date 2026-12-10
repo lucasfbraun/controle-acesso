@@ -144,6 +144,10 @@ export function marcarEntregue(id, observacao, usuario) {
 }
 
 export function desfazerEntrega(id, usuario = null) {
+  const atual = db.prepare('SELECT responsavel_id FROM fila_retirada WHERE id = ?').get(id);
+  if (atual && db.prepare("SELECT 1 FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando' AND id <> ? AND date(chegada) = date('now','localtime')").get(atual.responsavel_id, id)) {
+    throw Object.assign(new Error('Este responsável já voltou para a fila (passou no leitor de novo). Use o card que está na fila.'), { status: 409 });
+  }
   const f = db.prepare('SELECT movimento FROM fila_retirada WHERE id = ?').get(id);
   db.prepare("UPDATE fila_retirada SET status = 'aguardando', entregue_em = NULL, entregue_por = NULL, entregue_por_nome = NULL WHERE id = ?").run(id);
   if (f) desfazerRecadosDaPassagem(Number(id), f.movimento, usuario);
