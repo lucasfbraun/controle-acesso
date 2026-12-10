@@ -199,7 +199,7 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 - **Aviso sem conferência:** só aparece; ao entregar o aluno fica registrado como **exibido na saída**.
 - Enquanto houver algo para conferir, o botão mostra **Confira os recados** e fica bloqueado. Recados iguais de irmãos aparecem numa linha só (uma conferência vale para todos).
 
-**Validade:** avisos valem até o fim do dia; itens para devolver ficam em aberto até a baixa (inclusive nos dias seguintes).
+**Data do recado:** no Admin → Recados, o formulário traz o campo **Data**, já preenchido com o dia de hoje e que pode ser alterado (até 365 dias à frente; não aceita datas passadas). Avisos aparecem no painel **somente na data escolhida**; itens para devolver aparecem **a partir da data escolhida** e ficam em aberto até a baixa (inclusive nos dias seguintes). Recados com data futura ficam na seção **Agendados** e aparecem no painel sozinhos quando chega o dia. Recados registrados no painel (entrada/portaria) são sempre do dia.
 
 **Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). Se o responsável veio buscar o aluno mais cedo, clique **É uma retirada?** no cartão; se veio entregar atrasado, **É uma entrega?**. Os recados passam a ser conferidos nesse cartão.
 

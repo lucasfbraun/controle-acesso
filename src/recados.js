@@ -2,7 +2,9 @@
 // Regras:
 //  - O recado é do ALUNO (não da passagem): aparece em todo card seguinte do aluno, com qualquer responsável autorizado.
 //  - Origem: "entrada" (observação digitada no card de entrega), "portaria" (item registrado no painel) ou "admin" (secretaria).
-//  - Aviso vale só no dia em que foi criado; item para devolver fica em aberto até a baixa (mesmo em outros dias).
+//  - Data do recado (padrão: hoje; a secretaria pode escolher um dia futuro): o aviso vale só nesse dia; o item para
+//    devolver aparece a partir desse dia e fica em aberto até a baixa. Antes do dia, o recado fica "agendado".
+//    Recados do painel (portaria/observação da entrada) são sempre do dia.
 //  - "Conferir na saída" (sempre ligado para item) bloqueia o "Entregue" de um card de retirada até o conferente agir:
 //    aviso → "Li e conferi"; item → "Devolvido" ou "Não devolvido" (com motivo).
 //  - Aviso sem conferência só aparece; ao confirmar a retirada ele é marcado como "visto".
@@ -33,6 +35,10 @@ db.exec(`
 `);
 // Log de alterações do recado (ex.: baixa desfeita), uma linha por alteração.
 if (!db.prepare('PRAGMA table_info(recados)').all().some((c) => c.name === 'alteracoes')) db.exec('ALTER TABLE recados ADD COLUMN alteracoes TEXT');
+// Data do recado (AAAA-MM-DD): os recados anteriores valem no dia em que foram criados.
+if (!db.prepare('PRAGMA table_info(recados)').all().some((c) => c.name === 'data')) {
+  db.exec("ALTER TABLE recados ADD COLUMN data TEXT; UPDATE recados SET data = date(criado_em) WHERE data IS NULL; CREATE INDEX IF NOT EXISTS idx_recados_data ON recados(data);");
+}
 
 export const TIPOS = { aviso: 'Aviso', item: 'Item para devolver' };
 export const CATEGORIAS = { remedio: 'Remédio', objeto: 'Objeto', documento: 'Documento', outro: 'Outro' };
@@ -40,21 +46,44 @@ export const ORIGENS = { entrada: 'Observação da entrada', portaria: 'Portaria
 /** Situação exibida (inclui as derivadas: aviso de outro dia não resolvido). */
 export const SITUACOES = {
   aberto: 'Em aberto', conferido: 'Conferido', devolvido: 'Devolvido', nao_devolvido: 'Não devolvido',
-  visto: 'Exibido na saída', expirado: 'Expirou sem saída', nao_conferido: 'Não conferido',
+  visto: 'Exibido na saída', expirado: 'Expirou sem saída', nao_conferido: 'Não conferido', agendado: 'Agendado',
 };
+/** Até quantos dias à frente a data do recado pode ser marcada. */
+export const DIAS_MAX_AGENDAR = 365;
 const TEXTO_MAX = 300, MOTIVO_MAX = 200;
 const erro = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const hoje = () => new Date().toLocaleDateString('sv-SE');
 
-/** Vigente = ainda vale: item em aberto (qualquer dia) ou aviso em aberto criado hoje. */
-const VIGENTE = `r.status = 'aberto' AND (r.tipo = 'item' OR date(r.criado_em) = date('now','localtime'))`;
+const DATA = `COALESCE(r.data, date(r.criado_em))`;
+/** Vigente = vale agora: item em aberto a partir da sua data, ou aviso em aberto cuja data é hoje. */
+const VIGENTE = `r.status = 'aberto' AND ((r.tipo = 'item' AND ${DATA} <= date('now','localtime')) OR (r.tipo <> 'item' AND ${DATA} = date('now','localtime')))`;
+/** Agendado = em aberto, com data futura (ainda não aparece no painel). */
+const AGENDADO = `r.status = 'aberto' AND ${DATA} > date('now','localtime')`;
 /** Exige ação do conferente na saída. */
 export const exigeConferencia = (r) => r.status === 'aberto' && (r.tipo === 'item' || !!r.conferir);
 
-/** Situação efetiva: aviso aberto de dia anterior vira "não conferido" (se exigia) ou "expirou". */
+const dataDo = (r) => r.data || String(r.criado_em).slice(0, 10);
+/** Situação efetiva: em aberto com data futura = "agendado"; aviso aberto de dia anterior vira "não conferido" (se exigia) ou "expirou". */
 export function situacao(r) {
-  if (r.status !== 'aberto' || r.tipo === 'item' || String(r.criado_em).slice(0, 10) === hoje()) return r.status;
+  if (r.status !== 'aberto') return r.status;
+  const d = dataDo(r), h = hoje();
+  if (d > h) return 'agendado';
+  if (r.tipo === 'item' || d === h) return r.status;
   return r.conferir ? 'nao_conferido' : 'expirado';
+}
+
+/** Data escolhida para o recado: AAAA-MM-DD, de hoje até DIAS_MAX_AGENDAR dias à frente. Vazio = hoje. */
+function lerData(valor, atual = null) {
+  const v = String(valor ?? '').trim();
+  if (!v) return atual || hoje();
+  if (v === atual) return v; // mantém a data que já estava (mesmo que já tenha passado)
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  const d = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (!d || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) throw erro('Data do recado inválida');
+  if (v < hoje()) throw erro('A data do recado não pode ser anterior a hoje');
+  const max = new Date(); max.setDate(max.getDate() + DIAS_MAX_AGENDAR);
+  if (v > max.toLocaleDateString('sv-SE')) throw erro(`A data do recado pode ser no máximo ${DIAS_MAX_AGENDAR} dias à frente`);
+  return v;
 }
 
 const SELECT = `SELECT r.*, a.nome AS aluno, t.nome AS turma FROM recados r
@@ -114,9 +143,10 @@ export function criarRecados({ alunos, origem = 'admin', filaId = null, usuario 
   if (!ORIGENS[origem]) throw erro('Origem inválida');
   const ids = lerAlunos(alunos);
   const c = lerConteudo(dados);
-  const ins = db.prepare(`INSERT INTO recados (aluno_id, tipo, categoria, texto, conferir, origem, fila_origem_id, criado_por_nome)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
-  return ids.map((id) => Number(ins.run(id, c.tipo, c.categoria, c.texto, c.conferir, origem, filaId, usuario?.nome ?? null).lastInsertRowid));
+  const data = origem === 'admin' ? lerData(dados.data) : hoje(); // do painel: sempre do dia
+  const ins = db.prepare(`INSERT INTO recados (aluno_id, tipo, categoria, texto, conferir, origem, fila_origem_id, criado_por_nome, data)
+                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  return ids.map((id) => Number(ins.run(id, c.tipo, c.categoria, c.texto, c.conferir, origem, filaId, usuario?.nome ?? null, data).lastInsertRowid));
 }
 
 export function obterRecado(id) {
@@ -125,12 +155,13 @@ export function obterRecado(id) {
   return comSituacao(r);
 }
 
-/** Editar (só em aberto): texto, categoria e conferência. */
+/** Editar (só em aberto): texto, categoria, conferência e data. */
 export function editarRecado(id, dados) {
   const r = obterRecado(id);
   if (r.status !== 'aberto') throw erro('Recado já resolvido: não pode ser alterado', 409);
   const c = lerConteudo({ tipo: r.tipo, categoria: dados.categoria ?? r.categoria, texto: dados.texto ?? r.texto, conferir: dados.conferir ?? r.conferir });
-  db.prepare('UPDATE recados SET categoria = ?, texto = ?, conferir = ? WHERE id = ?').run(c.categoria, c.texto, c.conferir, r.id);
+  const data = dados.data === undefined ? dataDo(r) : lerData(dados.data, dataDo(r));
+  db.prepare('UPDATE recados SET categoria = ?, texto = ?, conferir = ?, data = ? WHERE id = ?').run(c.categoria, c.texto, c.conferir, data, r.id);
   return obterRecado(r.id);
 }
 
@@ -214,13 +245,14 @@ export function recadosDoDia() {
   return { abertos: lista.filter((r) => r.status === 'aberto').length, pendentes: lista.filter((r) => r.exige).length, lista };
 }
 
-/** Histórico (admin): período pela criação; abertos sempre aparecem se a situação pedida for "aberto". */
+/** Histórico (admin): período pela data do recado; "aberto" (vale agora) e "agendado" ignoram o período. */
 export function consultarRecados({ inicio, fim, situacao: sit, tipo, categoria, busca, limite = 5000 } = {}) {
   const w = [], p = [];
   if (sit === 'aberto') w.push(VIGENTE);
+  else if (sit === 'agendado') w.push(AGENDADO);
   else {
-    if (inicio) { w.push('date(r.criado_em) >= ?'); p.push(inicio); }
-    if (fim) { w.push('date(r.criado_em) <= ?'); p.push(fim); }
+    if (inicio) { w.push(`${DATA} >= ?`); p.push(inicio); }
+    if (fim) { w.push(`${DATA} <= ?`); p.push(fim); }
   }
   if (tipo) { w.push('r.tipo = ?'); p.push(tipo); }
   if (categoria) { w.push('r.categoria = ?'); p.push(categoria); }
@@ -228,20 +260,22 @@ export function consultarRecados({ inicio, fim, situacao: sit, tipo, categoria, 
     w.push(`lower(COALESCE(a.nome,'') || ' ' || COALESCE(t.nome,'') || ' ' || r.texto || ' ' || COALESCE(r.criado_por_nome,'') || ' ' || COALESCE(r.resolvido_por_nome,'') || ' ' || COALESCE(r.resolvido_responsavel,'') || ' ' || COALESCE(r.motivo,'') || ' ' || COALESCE(r.alteracoes,'')) LIKE ?`);
     p.push(`%${t}%`);
   }
-  let lista = db.prepare(`${SELECT}${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY r.criado_em DESC, r.id DESC LIMIT ?`).all(...p, Math.min(Number(limite) || 5000, 5000)).map(comSituacao);
+  const ordem = sit === 'agendado' ? `${DATA}, r.criado_em, r.id` : `${DATA} DESC, r.criado_em DESC, r.id DESC`;
+  let lista = db.prepare(`${SELECT}${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY ${ordem} LIMIT ?`).all(...p, Math.min(Number(limite) || 5000, 5000)).map(comSituacao);
   if (sit && sit !== 'aberto') lista = lista.filter((r) => r.situacao === sit);
   const resumo = { total: lista.length };
   for (const k of Object.keys(SITUACOES)) resumo[k] = lista.filter((r) => r.situacao === k).length;
-  const abertos = db.prepare(`SELECT r.tipo, r.conferir, r.criado_em FROM recados r WHERE ${VIGENTE}`).all();
+  const abertos = db.prepare(`SELECT r.tipo, r.conferir, ${DATA} AS data FROM recados r WHERE ${VIGENTE}`).all();
   resumo.abertosAgora = abertos.length;
   resumo.itensAbertos = abertos.filter((r) => r.tipo === 'item').length;
-  resumo.itensAntigos = abertos.filter((r) => r.tipo === 'item' && String(r.criado_em).slice(0, 10) < hoje()).length;
+  resumo.itensAntigos = abertos.filter((r) => r.tipo === 'item' && r.data < hoje()).length;
+  resumo.agendadosAgora = db.prepare(`SELECT COUNT(*) AS n FROM recados r WHERE ${AGENDADO}`).get().n;
   return { lista, resumo };
 }
 
 /** Quantos itens em aberto cada aluno tem (selo na lista de alunos). */
 export function itensAbertosPorAluno() {
-  return new Map(db.prepare("SELECT aluno_id, COUNT(*) AS n FROM recados WHERE tipo = 'item' AND status = 'aberto' GROUP BY aluno_id").all().map((x) => [x.aluno_id, x.n]));
+  return new Map(db.prepare(`SELECT r.aluno_id, COUNT(*) AS n FROM recados r WHERE r.tipo = 'item' AND ${VIGENTE} GROUP BY r.aluno_id`).all().map((x) => [x.aluno_id, x.n]));
 }
 
 export function apagarRecadosDoAluno(alunoId) {
@@ -252,17 +286,18 @@ const fmtDH = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} $
 /** Planilha do histórico de recados (mesmos filtros da aba). */
 export function exportarRecadosXlsx(filtros, nomeEscola = '', aviso = '') {
   const { lista } = consultarRecados(filtros);
-  const per = filtros.situacao === 'aberto' ? 'em aberto' : [filtros.inicio, filtros.fim].filter(Boolean).map((d) => d.split('-').reverse().join('/')).join(' a ');
+  const especial = { aberto: ['em aberto', 'em-aberto'], agendado: ['agendados', 'agendados'] }[filtros.situacao];
+  const per = especial ? especial[0] : [filtros.inicio, filtros.fim].filter(Boolean).map((d) => d.split('-').reverse().join('/')).join(' a ');
   return {
-    nome: `recados_${filtros.situacao === 'aberto' ? 'em-aberto' : `${filtros.inicio || ''}_${filtros.fim || ''}`}.xlsx`,
+    nome: `recados_${especial ? especial[1] : `${filtros.inicio || ''}_${filtros.fim || ''}`}.xlsx`,
     buffer: gerarXlsx({
       titulo: `${nomeEscola ? nomeEscola + ' — ' : ''}Recados e itens — ${per}`,
       nomeAba: 'Recados',
-      colunas: [{ titulo: 'Registrado em', largura: 17 }, { titulo: 'Aluno', largura: 30 }, { titulo: 'Turma', largura: 14 }, { titulo: 'Tipo', largura: 18 },
+      colunas: [{ titulo: 'Data do recado', largura: 12 }, { titulo: 'Registrado em', largura: 17 }, { titulo: 'Aluno', largura: 30 }, { titulo: 'Turma', largura: 14 }, { titulo: 'Tipo', largura: 18 },
         { titulo: 'Categoria', largura: 12 }, { titulo: 'Recado', largura: 44 }, { titulo: 'Conferir na saída', largura: 10 }, { titulo: 'Origem', largura: 22 },
         { titulo: 'Registrado por', largura: 22 }, { titulo: 'Situação', largura: 18 }, { titulo: 'Resolvido em', largura: 17 }, { titulo: 'Resolvido por', largura: 22 },
         { titulo: 'Responsável presente', largura: 28 }, { titulo: 'Motivo', largura: 30 }, { titulo: 'Alterações', largura: 50 }],
-      linhas: lista.map((r) => [fmtDH(r.criado_em), r.aluno || `Aluno ${r.aluno_id}`, r.turma || '', TIPOS[r.tipo], CATEGORIAS[r.categoria] || '', r.texto,
+      linhas: lista.map((r) => [dataDo(r).split('-').reverse().join('/'), fmtDH(r.criado_em), r.aluno || `Aluno ${r.aluno_id}`, r.turma || '', TIPOS[r.tipo], CATEGORIAS[r.categoria] || '', r.texto,
         r.tipo === 'item' || r.conferir ? 'Sim' : 'Não', ORIGENS[r.origem] || r.origem, r.criado_por_nome || '', SITUACOES[r.situacao] || r.situacao,
         fmtDH(r.resolvido_em), r.resolvido_por_nome || '', r.resolvido_responsavel || '', r.motivo || '', r.alteracoes || '']),
       rodape: aviso ? [aviso] : [],

@@ -33,7 +33,8 @@
   const TIPO_REC = { aviso: 'Aviso', item: 'Item para devolver' };
   const ORIGEM_REC = { entrada: 'Observação da entrada', portaria: 'Portaria', admin: 'Secretaria' };
   const SIT_REC = { aberto: ['selo-alerta', 'Em aberto'], conferido: ['selo-ok', 'Conferido'], devolvido: ['selo-ok', 'Devolvido'], nao_devolvido: ['selo-erro', 'Não devolvido'],
-    visto: ['', 'Exibido na saída'], expirado: ['', 'Expirou sem saída'], nao_conferido: ['selo-erro', 'Não conferido'] };
+    visto: ['', 'Exibido na saída'], expirado: ['', 'Expirou sem saída'], nao_conferido: ['selo-erro', 'Não conferido'], agendado: ['selo-info', 'Agendado'] };
+  const dataRec = (r) => (r.data || String(r.criado_em || '').slice(0, 10)).split('-').reverse().join('/');
   const fmtDHrec = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
   const rotuloRec = (r) => (r.tipo === 'item' ? `Devolver · ${CAT_REC[r.categoria] || 'Item'}` : r.origem === 'entrada' ? 'Obs. da entrada' : 'Recado');
   const baixaRec = (r) => [r.resolvido_em && fmtDHrec(r.resolvido_em), r.resolvido_por_nome && `por ${r.resolvido_por_nome}`,
@@ -44,11 +45,11 @@
     recFiltros.situacao = f.situacao.value; recFiltros.tipo = f.tipo.value; recFiltros.categoria = f.categoria.value; recFiltros.busca = f.busca.value.trim();
   }
   function tabelaRecados(lista, msg) {
-    return `<table class="tabela"><tr><th>Criado</th><th>Aluno</th><th>Recado</th><th>Situação</th><th></th></tr>
-      ${lista.map((r) => `<tr><td>${esc(fmtDHrec(r.criado_em))}<div class="sub">${esc(ORIGEM_REC[r.origem] || '')}${r.criado_por_nome ? ' · ' + esc(r.criado_por_nome) : ''}</div></td>
+    return `<table class="tabela"><tr><th>Data</th><th>Aluno</th><th>Recado</th><th>Situação</th><th></th></tr>
+      ${lista.map((r) => `<tr><td><b>${esc(dataRec(r))}</b><div class="sub">Criado ${esc(fmtDHrec(r.criado_em))} · ${esc(ORIGEM_REC[r.origem] || '')}${r.criado_por_nome ? ' · ' + esc(r.criado_por_nome) : ''}</div></td>
         <td><span class="nome-linha">${esc(r.aluno || '—')}</span><div class="sub">${esc(r.turma || '')}</div></td>
         <td><span class="selo ${r.tipo === 'item' ? 'selo-alerta' : 'selo-info'}">${esc(rotuloRec(r))}</span> ${esc(r.texto)}${r.tipo === 'aviso' && r.conferir ? '<div class="sub">Conferir na saída</div>' : ''}</td>
-        <td><span class="selo ${SIT_REC[r.situacao]?.[0] || ''}">${esc(SIT_REC[r.situacao]?.[1] || r.situacao)}</span>${baixaRec(r) ? `<div class="sub">${esc(baixaRec(r))}</div>` : ''}${r.alteracoes ? `<div class="sub rec-log" title="${esc(r.alteracoes)}">Alterado: ${esc(r.alteracoes.split(/\n/).pop())}</div>` : ''}</td>
+        <td><span class="selo selo-sit ${SIT_REC[r.situacao]?.[0] || ''}">${esc(SIT_REC[r.situacao]?.[1] || r.situacao)}</span>${baixaRec(r) ? `<div class="sub">${esc(baixaRec(r))}</div>` : ''}${r.alteracoes ? `<div class="sub rec-log" title="${esc(r.alteracoes)}">Alterado: ${esc(r.alteracoes.split(/\n/).pop())}</div>` : ''}</td>
         <td class="acoes">${r.status === 'aberto' ? `<button class="btn btn-secundario" data-acao="baixa-recado" data-id="${r.id}">Dar baixa</button>
           <button class="btn btn-secundario" data-acao="edit-recado" data-id="${r.id}">Editar</button>
           <button class="btn btn-terciario" data-acao="excluir-recado" data-id="${r.id}">Excluir</button>` : ''}</td></tr>`).join('') || vazio(5, msg)}
@@ -148,12 +149,12 @@
     let titulo, cab, linhas, resumo = '';
     if (tipo === 'recados') {
       const { lista, resumo: rs } = recadosAtual;
-      titulo = recFiltros.situacao === 'aberto' ? 'Recados em aberto' : 'Relatório de recados e itens para devolver';
-      periodo = recFiltros.situacao === 'aberto' ? 'em aberto agora' : recFiltros.inicio === recFiltros.fim ? fmtD(recFiltros.inicio) : `${fmtD(recFiltros.inicio)} a ${fmtD(recFiltros.fim)}`;
-      resumo = `<div class="resumo">${[['Recados', rs.total], ['Em aberto', rs.aberto], ['Conferidos', rs.conferido], ['Devolvidos', rs.devolvido], ['Não devolvidos', rs.nao_devolvido], ['Exibidos na saída', rs.visto], ['Sem saída / não conferidos', (rs.expirado || 0) + (rs.nao_conferido || 0)]]
+      titulo = recFiltros.situacao === 'aberto' ? 'Recados em aberto' : recFiltros.situacao === 'agendado' ? 'Recados agendados' : 'Relatório de recados e itens para devolver';
+      periodo = recFiltros.situacao === 'aberto' ? 'em aberto agora' : recFiltros.situacao === 'agendado' ? 'datas futuras' : recFiltros.inicio === recFiltros.fim ? fmtD(recFiltros.inicio) : `${fmtD(recFiltros.inicio)} a ${fmtD(recFiltros.fim)}`;
+      resumo = `<div class="resumo">${[['Recados', rs.total], ['Em aberto', rs.aberto], ['Conferidos', rs.conferido], ['Devolvidos', rs.devolvido], ['Não devolvidos', rs.nao_devolvido], ['Exibidos na saída', rs.visto], ['Sem saída / não conferidos', (rs.expirado || 0) + (rs.nao_conferido || 0)], ['Agendados', rs.agendado]]
         .map(([t, n]) => `<div><span>${t}</span><b>${n ?? 0}</b></div>`).join('')}</div>`;
-      cab = ['Criado em', 'Aluno (turma)', 'Tipo', 'Recado', 'Origem', 'Situação', 'Baixa', 'Alterações'];
-      linhas = lista.map((r) => [`${fmtDHrec(r.criado_em)}${r.criado_por_nome ? ' · ' + r.criado_por_nome : ''}`, `${r.aluno || '—'}${r.turma ? ' (' + r.turma + ')' : ''}`, rotuloRec(r),
+      cab = ['Data', 'Criado em', 'Aluno (turma)', 'Tipo', 'Recado', 'Origem', 'Situação', 'Baixa', 'Alterações'];
+      linhas = lista.map((r) => [dataRec(r), `${fmtDHrec(r.criado_em)}${r.criado_por_nome ? ' · ' + r.criado_por_nome : ''}`, `${r.aluno || '—'}${r.turma ? ' (' + r.turma + ')' : ''}`, rotuloRec(r),
         `${r.texto}${r.tipo === 'aviso' && r.conferir ? ' (conferir na saída)' : ''}`, ORIGEM_REC[r.origem] || '', SIT_REC[r.situacao]?.[1] || r.situacao, baixaRec(r), r.alteracoes || '']);
     } else if (tipo === 'retiradas') {
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
@@ -461,33 +462,37 @@
         </table>`;
     },
     async recados() {
-      const [hist, ab] = await Promise.all([api('GET', `/api/recados?${new URLSearchParams(recFiltros)}`), api('GET', '/api/recados?situacao=aberto')]);
+      const [hist, ab, ag] = await Promise.all([api('GET', `/api/recados?${new URLSearchParams(recFiltros)}`), api('GET', '/api/recados?situacao=aberto'), api('GET', '/api/recados?situacao=agendado')]);
       retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
-      recadosAtual = { ...hist, abertos: ab.lista };
+      recadosAtual = { ...hist, abertos: [...ab.lista, ...ag.lista] };
       const rs = ab.resumo, h = hist.resumo;
       const sel = (nome, mapa, todos) => `<select class="campo" name="${nome}"><option value="">${todos}</option>${Object.entries(mapa).map(([v, t]) => `<option value="${v}" ${recFiltros[nome] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-      const soAbertos = recFiltros.situacao === 'aberto';
+      const soAbertos = recFiltros.situacao === 'aberto' || recFiltros.situacao === 'agendado';
       return `<div class="barra"><h2>Recados e itens para devolver</h2><button class="btn btn-primario" data-acao="novo-recado">Novo recado</button></div>
-        <p class="dica" style="margin:-4px 0 var(--s-md)">O recado fica no <b>aluno</b>: aparece no card de qualquer responsável autorizado que vier buscá-lo. Avisos valem até o fim do dia; itens para devolver ficam em aberto até a baixa.
+        <p class="dica" style="margin:-4px 0 var(--s-md)">O recado fica no <b>aluno</b>: aparece no card de qualquer responsável autorizado que vier buscá-lo. Cada recado tem uma <b>data</b> (hoje, ou um dia futuro):
+          o aviso aparece só nesse dia; o item para devolver aparece a partir desse dia e fica em aberto até a baixa. Antes do dia, o recado fica em <b>Agendados</b>.
           Itens e avisos marcados com "conferir na saída" bloqueiam o botão Entregue do painel até o porteiro conferir.</p>
         <div class="resumo">
           <div class="cartao"><div class="t-eyebrow">Em aberto agora</div><div class="num">${rs.abertosAgora}</div></div>
           <div class="cartao"><div class="t-eyebrow">Itens para devolver</div><div class="num">${rs.itensAbertos}</div></div>
           <div class="cartao"><div class="t-eyebrow">Itens de dias anteriores</div><div class="num"${rs.itensAntigos ? ' style="color:var(--alerta)"' : ''}>${rs.itensAntigos}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Agendados</div><div class="num">${rs.agendadosAgora ?? 0}</div></div>
         </div>
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Em aberto agora</h3></div>
           ${tabelaRecados(ab.lista, 'Nenhum recado em aberto.')}</div>
+        ${ag.lista.length ? `<div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Agendados (aparecem no painel na data marcada)</h3></div>
+          ${tabelaRecados(ag.lista, '')}</div>` : ''}
         <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Histórico</h3>
             <button class="btn btn-secundario" data-exportar="recados" data-formato="xlsx">${icone('planilha')} Excel</button>
             <button class="btn btn-secundario" data-exportar="recados" data-formato="pdf">${icone('documento')} PDF</button></div>
           <form class="cartao filtros" id="form-recados">
-            <label class="l">De<input class="campo" type="date" name="inicio" value="${recFiltros.inicio}" ${soAbertos ? 'disabled' : ''}></label>
+            <label class="l">Data do recado: de<input class="campo" type="date" name="inicio" value="${recFiltros.inicio}" ${soAbertos ? 'disabled' : ''}></label>
             <label class="l">Até<input class="campo" type="date" name="fim" value="${recFiltros.fim}" ${soAbertos ? 'disabled' : ''}></label>
             <div class="atalhos"><span class="dica">Atalhos</span><div>
               <button type="button" class="btn btn-terciario" data-periodo="hoje">Hoje</button>
               <button type="button" class="btn btn-terciario" data-periodo="7">7 dias</button>
               <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
-            <label class="l">Situação${sel('situacao', Object.fromEntries(Object.entries(SIT_REC).map(([k, v]) => [k, k === 'aberto' ? 'Em aberto agora (qualquer data)' : v[1]])), 'Todas')}</label>
+            <label class="l">Situação${sel('situacao', Object.fromEntries(Object.entries(SIT_REC).map(([k, v]) => [k, k === 'aberto' ? 'Em aberto agora (qualquer data)' : k === 'agendado' ? 'Agendados (datas futuras)' : v[1]])), 'Todas')}</label>
             <label class="l">Tipo${sel('tipo', TIPO_REC, 'Todos')}</label>
             <label class="l">Categoria${sel('categoria', CAT_REC, 'Todas')}</label>
             <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Aluno, turma, texto, quem registrou ou deu baixa, responsável, motivo…" value="${esc(recFiltros.busca)}"></label>
@@ -1417,12 +1422,15 @@
         <div class="linha"><label class="l">Tipo<select class="campo" name="tipo"><option value="aviso">Aviso</option><option value="item">Item para devolver</option></select></label>`
         : `<p class="dica" style="margin:0">${esc(r.aluno || '')} · ${esc(rotuloRec(r))}</p><div class="linha">`}
         <label class="l" data-categoria>Categoria<select class="campo" name="categoria">${Object.entries(CAT_REC).map(([v, t]) => `<option value="${v}" ${r.categoria === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label class="l">Data do recado<input class="campo" type="date" name="data" required value="${esc(r.data || hojeISO())}"
+          min="${r.data && r.data < hojeISO() ? esc(r.data) : hojeISO()}" max="${new Date(Date.now() + 365 * 864e5).toLocaleDateString('sv-SE')}">
+        <span class="dica" data-dica-data></span></label>
       <label class="l">Texto<textarea class="campo" name="texto" maxlength="300" rows="3" required placeholder="Ex.: Entregar bilhete da reunião de pais">${esc(r.texto || '')}</textarea></label>
       <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="conferir" ${r.conferir ? 'checked' : ''}> Conferir na saída (bloqueia o botão Entregue até o porteiro conferir)</label>
       <p class="dica" style="margin:0" data-dica-item>Itens para devolver sempre exigem conferência: na saída o porteiro marca Devolvido ou Não devolvido (com motivo).</p>`,
       async (f) => {
         const tipo = novo ? f.tipo.value : r.tipo;
-        const corpo = { categoria: tipo === 'item' ? f.categoria.value : null, texto: f.texto.value, conferir: f.conferir.checked };
+        const corpo = { categoria: tipo === 'item' ? f.categoria.value : null, texto: f.texto.value, conferir: f.conferir.checked, data: f.data.value };
         if (novo) {
           const alunos = [...f.querySelectorAll('[name=rec-aluno]:checked')].map((i) => Number(i.value));
           if (!alunos.length) throw new Error('Selecione ao menos um aluno');
@@ -1435,7 +1443,12 @@
           const item = (novo ? f.tipo.value : r.tipo) === 'item';
           f.querySelector('[data-categoria]').hidden = !item; f.querySelector('[data-dica-item]').hidden = !item;
           if (item) f.conferir.checked = true; f.conferir.disabled = item;
+          const d = f.data.value, hoje = hojeISO(), dd = d ? d.split('-').reverse().join('/') : '';
+          f.querySelector('[data-dica-data]').textContent = !d ? '' : item
+            ? (d > hoje ? `aparece no painel a partir de ${dd} e fica até a baixa` : 'aparece no painel a partir de hoje e fica até a baixa')
+            : (d > hoje ? `aparece no painel só em ${dd}` : 'aparece no painel só hoje');
         };
+        f.data.oninput = ajustar;
         if (novo) {
           f.tipo.onchange = () => { if (f.tipo.value === 'aviso') f.conferir.checked = false; ajustar(); };
           const b = f.querySelector('[data-rec-busca]');

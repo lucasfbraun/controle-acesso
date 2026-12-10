@@ -48,6 +48,7 @@ main { max-width: 1200px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(
 .nome-linha { font-weight: 600; }
 .sub { font-size: 13px; color: var(--ink-muted); }
 .selo + .selo { margin-left: 4px; }
+.selo-sit { white-space: nowrap; }
 
 dialog { border: 0; border-radius: var(--r-xxl); padding: 0; width: min(660px, 96vw); background: var(--surface-1); color: var(--ink); }
 dialog[open] { animation: janela-abrir var(--t-lento) var(--ease-mola); }

@@ -1309,6 +1309,62 @@ test('[F59] recados do aluno: observação da entrada na saída, itens para devo
   assert.ok(!(await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).lista.some((r) => r.aluno_id === beto));
 });
 
+test('[F59] data do recado: padrão hoje, agendar para outro dia, validações, painel e histórico', async () => {
+  const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE');
+  const hoje = hojeTxt(), amanha = dia(1);
+  const tur = (await adm('POST', '/api/turmas', { nome: 'Turma Data Recado' })).corpo.id;
+  const caio = (await adm('POST', '/api/alunos', { nome: 'Caio Data', turma_id: tur, horario_entrada: '00:00', horario_saida: '00:01' })).corpo.id;
+  const pai = (await adm('POST', '/api/responsaveis', { nome: 'Pai Data', parentesco: 'Pai', foto: FOTO, alunos: [caio], consentimento: true })).corpo.id;
+  const lista = async (q) => (await adm('GET', `/api/recados?${q}`)).corpo;
+
+  // Sem data: vale hoje. Datas inválidas, passadas ou além de 1 ano: recusadas
+  const [semData] = (await adm('POST', '/api/recados', { alunos: [caio], tipo: 'aviso', texto: 'Sem data' })).corpo.ids;
+  assert.equal((await lista('situacao=aberto')).lista.find((r) => r.id === semData)?.data, hoje, 'padrão: data de hoje');
+  for (const [data, msg] of [['2026-02-30', /inválida/], ['ontem', /inválida/], [dia(-1), /anterior a hoje/], [dia(400), /no máximo 365 dias/]]) {
+    const r = await adm('POST', '/api/recados', { alunos: [caio], tipo: 'aviso', texto: 'x', data });
+    assert.equal(r.status, 400, data); assert.match(r.corpo.erro, msg);
+  }
+
+  // Agendados para amanhã: aviso e item não aparecem hoje; ficam em "Agendados"
+  const [avisoAm] = (await adm('POST', '/api/recados', { alunos: [caio], tipo: 'aviso', texto: 'Amanhã sai mais cedo', data: amanha })).corpo.ids;
+  const [itemAm] = (await adm('POST', '/api/recados', { alunos: [caio], tipo: 'item', categoria: 'objeto', texto: 'Devolver casaco', data: amanha })).corpo.ids;
+  const ag = await lista('situacao=agendado');
+  assert.deepEqual(ag.lista.filter((r) => r.aluno_id === caio).map((r) => r.id).sort(), [avisoAm, itemAm].sort());
+  assert.ok(ag.lista.every((r) => r.situacao === 'agendado'));
+  assert.ok(ag.resumo.agendadosAgora >= 2);
+  const abertos = (await lista('situacao=aberto')).lista.map((r) => r.id);
+  assert.ok(!abertos.includes(avisoAm) && !abertos.includes(itemAm), 'agendado não está "em aberto agora"');
+  assert.equal((await lista(`inicio=${amanha}&fim=${amanha}`)).lista.filter((r) => r.aluno_id === caio).length, 2, 'histórico filtra pela data do recado');
+  assert.ok(!(await lista(`inicio=${hoje}&fim=${hoje}`)).lista.some((r) => r.id === avisoAm));
+
+  // No painel, o card de hoje só traz o recado de hoje
+  await adm('POST', `/api/simular/${pai}`);
+  let card = (await port('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel_id === pai);
+  await port('POST', `/api/fila/${card.id}/movimento`, { movimento: 'retirada' });
+  card = (await port('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel_id === pai);
+  assert.deepEqual(card.recados.map((r) => r.id), [semData], 'agendado não aparece no card antes do dia');
+
+  // Recado da portaria (painel) é sempre do dia, mesmo que mande outra data
+  const [daPortaria] = (await port('POST', `/api/fila/${card.id}/recados`, { tipo: 'item', categoria: 'outro', texto: 'Mochila', alunos: [caio], data: amanha })).corpo.ids;
+  assert.equal((await lista('situacao=aberto')).lista.find((r) => r.id === daPortaria)?.data, hoje);
+
+  // Editar a data: trazer o item para hoje faz ele aparecer no card; data passada é recusada
+  assert.equal((await adm('PUT', `/api/recados/${itemAm}`, { data: dia(-1) })).status, 400);
+  const ed = (await adm('PUT', `/api/recados/${itemAm}`, { data: hoje })).corpo;
+  assert.equal(ed.data, hoje); assert.equal(ed.situacao, 'aberto');
+  card = (await port('GET', '/api/fila')).corpo.aguardando.find((x) => x.responsavel_id === pai);
+  assert.ok(card.recados.some((r) => r.id === itemAm), 'item com a data de hoje aparece no card');
+  assert.ok(card.pendentes >= 1, 'item exige conferência na saída');
+  // Editar só o texto mantém a data
+  assert.equal((await adm('PUT', `/api/recados/${avisoAm}`, { texto: 'Amanhã sai às 10h' })).corpo.data, amanha);
+
+  // Planilha traz a coluna da data do recado
+  const x = await adm('GET', '/api/recados/exportar.xlsx?situacao=agendado');
+  assert.equal(x.status, 200); assert.equal(x.corpo.subarray(0, 2).toString(), 'PK');
+  for (const id of [semData, avisoAm, itemAm, daPortaria]) await adm('DELETE', `/api/recados/${id}`);
+  await port('POST', `/api/fila/${card.id}/entregar`, {}).catch(() => {});
+});
+
 test('[F54] saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado)', async () => {
   const chamadas = [];
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
