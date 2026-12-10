@@ -374,7 +374,7 @@ export function opcoesHistorico() {
     turmas: db.prepare('SELECT id, nome, periodo FROM turmas ORDER BY nome').all(),
     entregadores: db.prepare('SELECT DISTINCT entregue_por_nome AS nome FROM fila_retirada WHERE entregue_por_nome IS NOT NULL ORDER BY entregue_por_nome').all().map((r) => r.nome),
     leitores: db.prepare('SELECT id, nome FROM dispositivos ORDER BY nome').all(),
-    cargos: db.prepare("SELECT DISTINCT trim(cargo) AS c FROM responsaveis WHERE tipo = 'funcionario' AND sync_status <> 'remover' AND trim(COALESCE(cargo, '')) <> '' ORDER BY lower(trim(cargo))").all().map((r) => r.c),
+    cargos: db.prepare("SELECT MIN(trim(cargo)) AS c FROM responsaveis WHERE tipo = 'funcionario' AND sync_status <> 'remover' AND trim(COALESCE(cargo, '')) <> '' GROUP BY lower(trim(cargo)) ORDER BY lower(trim(cargo))").all().map((r) => r.c),
   };
 }
 

@@ -1041,6 +1041,9 @@ test('[F61] tipo do funcionário (interno/prestador) e filtros de tipo e cargo n
   await adm('PUT', `/api/funcionarios/${fp}`, { nome: 'Func Prestadora' });
   assert.equal((await adm('GET', '/api/funcionarios')).corpo.find((f) => f.id === fp).vinculo, 'prestador', 'edição parcial mantém o tipo');
   assert.ok((await adm('GET', '/api/historico/opcoes')).corpo.cargos.includes('Jardinagem'), 'cargos para o filtro');
+  const fj = (await adm('POST', '/api/funcionarios', { nome: 'Func Jardim 2', vinculo: 'prestador', cargo: 'jardinagem ', foto: FOTO })).corpo.id;
+  assert.equal((await adm('GET', '/api/historico/opcoes')).corpo.cargos.filter((c) => c.toLowerCase() === 'jardinagem').length, 1, 'cargo não se repete por maiúsculas/espaços');
+  await adm('DELETE', `/api/funcionarios/${fj}`);
   const agoraUtc = Math.floor(Date.now() / 1000) - 60;
   for (const id of [fi, fp]) await fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: agoraUtc, UserID: String(id), Status: 1, Method: 15, ErrorCode: 0 } }] }) });
@@ -1206,6 +1209,7 @@ test('[F59] recados do aluno: observação da entrada na saída, itens para devo
   assert.equal(c1.obs_conferir, true);
   assert.equal((await port('POST', `/api/fila/${c1.id}/entregar`, {})).status, 200);
   assert.equal((await port('POST', `/api/fila/${c1.id}/movimento`, { movimento: 'retirada' })).status, 409, 'card já confirmado não muda de tipo');
+  assert.equal((await port('DELETE', `/api/fila/${c1.id}/recados/${rem}`)).status, 409, 'entrega confirmada: o painel não apaga mais o item');
 
   // Secretaria: aviso sem conferência para o Beto
   assert.equal((await port('POST', '/api/recados', { alunos: [beto], tipo: 'aviso', texto: 'x' })).status, 403, 'portaria não usa a aba Recados');
@@ -1260,6 +1264,14 @@ test('[F59] recados do aluno: observação da entrada na saída, itens para devo
   // Painel: lista do dia (só leitura) chega junto com a fila
   const dia = (await port('GET', '/api/fila')).corpo.recadosDia;
   assert.ok(dia.lista.some((r) => r.id === rem && r.situacao === 'devolvido'), 'lista do dia no painel');
+  // Recados só são conferidos no card de retirada (no de entrega, só aparecem)
+  const caio = (await adm('POST', '/api/alunos', { nome: 'Caio Recado', turma_id: tur, horario_entrada: '07:30', horario_saida: '12:00' })).corpo.id;
+  const paiCaio = (await adm('POST', '/api/responsaveis', { nome: 'Pai Caio', parentesco: 'Pai', foto: FOTO, alunos: [caio], consentimento: true })).corpo.id;
+  const [soSaida] = (await adm('POST', '/api/recados', { alunos: [caio], tipo: 'aviso', texto: 'Conferir só na saída', conferir: true })).corpo.ids;
+  const cEnt = await passar(paiCaio, 'entrega');
+  const rEnt = await port('POST', `/api/fila/${cEnt.id}/recados/${soSaida}/resolver`, { acao: 'conferido' });
+  assert.equal(rEnt.status, 409, 'card de entrega não dá baixa'); assert.match(rEnt.corpo.erro, /na saída/);
+  await port('POST', `/api/fila/${cEnt.id}/entregar`, {});
   // Excluir o aluno apaga os recados dele
   await adm('DELETE', `/api/alunos/${beto}`);
   assert.ok(!(await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).lista.some((r) => r.aluno_id === beto));

@@ -41,19 +41,20 @@
     const autor = r.criado_por_nome ? ` · ${esc(r.criado_por_nome)}` : '';
     let acoes = '';
     if (registrado) acoes = podeEntregar() ? `<button type="button" class="btn btn-terciario" data-rec-remover="${ids}" title="Registrado por engano">Remover</button>` : '';
+    else if (f.movimento === 'entrega') acoes = '';
     else if (podeEntregar() && r.tipo === 'item') acoes = `<button type="button" class="btn btn-secundario" data-rec="${ids}" data-acao-rec="devolvido">${icone('check')} Devolvido</button>
       <button type="button" class="btn btn-terciario" data-rec="${ids}" data-acao-rec="nao_devolvido">Não devolvido</button>`;
     else if (podeEntregar() && r.conferir) acoes = `<label class="rec-check"><input type="checkbox" data-rec="${ids}" data-acao-rec="conferido"> Li e conferi</label>`;
     return `<div class="rec rec-${r.tipo}${r.exige && f.movimento !== 'entrega' ? ' exige' : ''}">
       <span class="rec-tag">${r.tipo === 'item' ? icone('alerta') : icone('nota')} ${rotuloRecado(r)}</span>
-      <div class="rec-txt">${aluno}${esc(r.texto)} <small>${quando(r.criado_em)}${autor}${!registrado && r.conferir && r.tipo === 'aviso' ? ' · conferir na saída' : ''}</small></div>
+      <div class="rec-txt">${aluno}${esc(r.texto)} <small>${quando(r.criado_em)}${autor}${!registrado && f.movimento === 'entrega' && (r.tipo === 'item' || r.conferir) ? ' · conferir na saída' : !registrado && r.conferir && r.tipo === 'aviso' ? ' · conferir na saída' : ''}</small></div>
       ${acoes ? `<div class="rec-acoes">${acoes}</div>` : ''}</div>`;
   }
   // O mesmo recado para vários alunos do card (ex.: observação da entrada dos irmãos) vira uma linha só.
   function agrupar(lista) {
     const grupos = new Map();
     for (const r of lista) {
-      const k = [r.tipo, r.categoria, r.texto, r.criado_em, r.conferir, r.status, r.exige ? 1 : 0].join('|');
+      const k = [r.tipo, r.categoria, String(r.texto || '').trim().toLowerCase(), r.conferir, r.status, r.exige ? 1 : 0].join('|');
       const g = grupos.get(k);
       if (g) { g.ids.push(r.id); g.nomes.push(r.aluno); } else grupos.set(k, { ...r, ids: [r.id], nomes: [r.aluno] });
     }

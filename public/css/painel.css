@@ -104,7 +104,7 @@ header .marca .nome-escola { font-size: 22px; }
 .rec:first-of-type { border-top: 0; }
 .rec-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border-radius: var(--r-pill); padding: 2px 8px; white-space: nowrap; background: var(--selo-info-fundo, #e6effa); color: var(--info); }
 .rec.rec-item .rec-tag, .rec-tag.tag-item { background: var(--selo-alerta-fundo, #fdf0dc); color: var(--alerta); }
-.rec-txt { flex: 1 1 180px; min-width: 0; line-height: 1.3; } .rec-txt small { display: block; color: var(--ink-muted); font-size: 12px; }
+.rec-txt { flex: 1 1 100%; min-width: 0; line-height: 1.3; } .rec-txt small { display: block; color: var(--ink-muted); font-size: 12px; }
 .rec.exige .rec-txt { font-weight: 600; }
 .rec-acoes { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .rec-acoes .btn { min-height: 40px; padding: 6px 12px; font-size: 14px; }
