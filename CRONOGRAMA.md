@@ -320,9 +320,9 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 ### Fase 10 — Recados e itens para devolver (SIPRE) — em andamento
 Regra: a observação digitada na entrega e os recados cadastrados pela secretaria aparecem em todo card seguinte do aluno, com qualquer responsável autorizado. O que foi marcado "Conferir na saída" e todo item para devolver bloqueiam o "Entregue" da saída até o conferente marcar "Li e conferi" ou "Devolvido"/"Não devolvido" (com motivo). Aviso vale no dia; item fica em aberto até a baixa.
 - [x] Etapa 1 — Banco e regras no servidor: tabela de recados ligada ao aluno, validade (aviso no dia, item até a baixa), recados nos cards, bloqueio do "Entregue" no servidor, correção de tipo da passagem, permissão "recados", tempo real
-- [ ] Etapa 2 — Painel — card de entrega: observação vira recado do aluno, "Conferir na saída", "+ Item para devolver" (categoria e descrição, escolha dos irmãos)
-- [ ] Etapa 3 — Painel — card de saída: bloco "Recados" (observação da entrada, recados da secretaria, itens em aberto), "Li e conferi", "Devolvido"/"Não devolvido" com motivo, "Entregue" bloqueado até conferir
-- [ ] Etapa 4 — Painel — apoio: "Mudar para retirada/entrega" no card e contador "Recados (N)" com a lista do dia (só leitura)
+- [x] Etapa 2 — Painel — card de entrega: observação vira recado do aluno, "Conferir na saída", "+ Item para devolver" (categoria e descrição, escolha dos irmãos)
+- [x] Etapa 3 — Painel — card de saída: bloco "Recados" (observação da entrada, recados da secretaria, itens em aberto), "Li e conferi", "Devolvido"/"Não devolvido" com motivo, "Entregue" bloqueado até conferir
+- [x] Etapa 4 — Painel — apoio: "Mudar para retirada/entrega" no card e contador "Recados (N)" com a lista do dia (só leitura)
 - [ ] Etapa 5 — Admin — aba "Recados": em aberto agora, criar/editar/excluir, dar baixa, histórico com filtros, Excel e PDF; selo de item em aberto na lista de alunos
 - [ ] Etapa 6 — Integração: retenção (LGPD), backup, redefinir banco, exclusão de aluno, perfis padrão
 - [ ] Etapa 7 — Testes automáticos, conferência no navegador, documentação, pacotes (.sipre, Linux, .exe)

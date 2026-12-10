@@ -89,8 +89,41 @@ header .marca .nome-escola { font-size: 22px; }
 .criancas.lista .selo-retirado .hora { display: none; }
 .sem-vinculo { display: flex; align-items: center; gap: var(--s-xs); color: var(--ink); font-size: 15px; background: var(--surface-2); border-left: 4px solid var(--primaria); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); }
 
-.acoes { display: flex; gap: var(--s-sm); margin-top: auto; }
-.acoes .campo { flex: 1; min-width: 0; min-height: 52px; font-size: 16px; }
+.acoes { display: flex; gap: var(--s-sm); margin-top: auto; flex-wrap: wrap; align-items: center; }
+.acoes .btn-entregue:disabled { opacity: 1; background: var(--selo-alerta-fundo, #fdf0dc); color: var(--alerta); border-color: var(--alerta); cursor: not-allowed; }
+.obs-conferir { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; white-space: nowrap; }
+.obs-conferir input, .rec-check input { width: 20px; height: 20px; accent-color: var(--primaria); }
+/* Recados do aluno no card */
+.recados { display: grid; gap: 6px; border: 1px solid var(--hairline); border-left: 4px solid var(--info); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); background: var(--surface-3); }
+.recados.pendente { border-color: var(--alerta); border-left-width: 6px; background: var(--selo-alerta-fundo, #fdf0dc); }
+.rec-titulo { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.rec-titulo.rec-sub { font-size: 13px; font-weight: 600; color: var(--ink-muted); margin-top: 4px; }
+.rec-pend { background: var(--alerta); color: #fff; border-radius: var(--r-pill); padding: 1px 10px; font-size: 13px; }
+:root[data-tema="escuro"] .rec-pend { color: #111; }
+.rec { display: flex; flex-wrap: wrap; gap: 4px var(--s-sm); align-items: baseline; font-size: 16px; padding: 6px 0; border-top: 1px solid var(--hairline); }
+.rec:first-of-type { border-top: 0; }
+.rec-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border-radius: var(--r-pill); padding: 2px 8px; white-space: nowrap; background: var(--selo-info-fundo, #e6effa); color: var(--info); }
+.rec.rec-item .rec-tag, .rec-tag.tag-item { background: var(--selo-alerta-fundo, #fdf0dc); color: var(--alerta); }
+.rec-txt { flex: 1 1 180px; min-width: 0; line-height: 1.3; } .rec-txt small { display: block; color: var(--ink-muted); font-size: 12px; }
+.rec.exige .rec-txt { font-weight: 600; }
+.rec-acoes { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.rec-acoes .btn { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.rec-check { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.rec-form { display: grid; gap: var(--s-xs); border: 1px dashed var(--alerta); border-radius: var(--r-md); padding: var(--s-sm); }
+.rec-form-linha { display: flex; gap: var(--s-xs); align-items: center; flex-wrap: wrap; } .rec-form-linha .campo[name=texto] { flex: 1; min-width: 200px; }
+.rec-form-linha .dica { margin-right: auto; } .rec-form-alunos { display: flex; gap: var(--s-md); flex-wrap: wrap; font-size: 15px; }
+.mudar-mov { border: 0; background: none; color: var(--link, var(--info)); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0; }
+.so-leitura .mudar-mov, .so-leitura .rec-acoes { display: none; }
+@media (max-width: 720px) { .rec-acoes { justify-content: flex-start; } }
+/* Botão e lista "Recados do dia" */
+.btn-recados .n { font-weight: 700; } .btn-recados.com-pendencia { border-color: var(--alerta); color: var(--alerta); }
+.dlg-recados { width: min(900px, 94vw); max-height: 86vh; border: 1px solid var(--hairline); border-radius: var(--r-xl); padding: var(--s-lg); background: var(--surface-1); color: var(--ink); }
+.dlg-recados::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dlg-topo { display: flex; justify-content: space-between; align-items: center; } .dlg-topo h2 { margin: 0; }
+.dlg-recados h3 { font-size: 15px; margin: var(--s-md) 0 var(--s-xs); }
+.tab-rec { width: 100%; border-collapse: collapse; font-size: 14px; } .tab-rec td { padding: 6px; border-top: 1px solid var(--hairline); vertical-align: top; }
+.tab-rec tr.aberto td:first-child { border-left: 3px solid var(--alerta); } .tab-rec .sub { color: var(--ink-muted); font-size: 12px; }
+.acoes .campo { flex: 1 1 220px; min-width: 0; min-height: 52px; font-size: 16px; }
 .btn-entregue { min-height: 52px; padding: 0 28px; font-size: 17px; }
 
 .foto { object-fit: cover; background: var(--surface-2); display: block; }

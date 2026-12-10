@@ -29,8 +29,54 @@
     return entrega;
   };
 
+  // ---- Recados do aluno (observação da entrada, secretaria, itens para devolver) ----
+  const CAT = { remedio: 'Remédio', objeto: 'Objeto', documento: 'Documento', outro: 'Outro' };
+  const hojeTxt = () => new Date().toLocaleDateString('sv-SE');
+  const quando = (s) => (String(s).slice(0, 10) === hojeTxt() ? hhmm(s) : `${s.slice(8, 10)}/${s.slice(5, 7)} ${hhmm(s)}`);
+  const rotuloRecado = (r) => (r.tipo === 'item' ? `Devolver · ${CAT[r.categoria] || 'Item'}` : r.origem === 'entrada' ? 'Obs. da entrada' : 'Recado');
+  function linhaRecado(r, f, registrado) {
+    const varios = f.criancas.length > 1;
+    const aluno = varios ? `<b>${r.nomes.map((n) => esc(String(n || '').split(' ')[0])).join(', ')}:</b> ` : '';
+    const ids = r.ids.join(',');
+    const autor = r.criado_por_nome ? ` · ${esc(r.criado_por_nome)}` : '';
+    let acoes = '';
+    if (registrado) acoes = podeEntregar() ? `<button type="button" class="btn btn-terciario" data-rec-remover="${ids}" title="Registrado por engano">Remover</button>` : '';
+    else if (podeEntregar() && r.tipo === 'item') acoes = `<button type="button" class="btn btn-secundario" data-rec="${ids}" data-acao-rec="devolvido">${icone('check')} Devolvido</button>
+      <button type="button" class="btn btn-terciario" data-rec="${ids}" data-acao-rec="nao_devolvido">Não devolvido</button>`;
+    else if (podeEntregar() && r.conferir) acoes = `<label class="rec-check"><input type="checkbox" data-rec="${ids}" data-acao-rec="conferido"> Li e conferi</label>`;
+    return `<div class="rec rec-${r.tipo}${r.exige && f.movimento !== 'entrega' ? ' exige' : ''}">
+      <span class="rec-tag">${r.tipo === 'item' ? icone('alerta') : icone('nota')} ${rotuloRecado(r)}</span>
+      <div class="rec-txt">${aluno}${esc(r.texto)} <small>${quando(r.criado_em)}${autor}${!registrado && r.conferir && r.tipo === 'aviso' ? ' · conferir na saída' : ''}</small></div>
+      ${acoes ? `<div class="rec-acoes">${acoes}</div>` : ''}</div>`;
+  }
+  // O mesmo recado para vários alunos do card (ex.: observação da entrada dos irmãos) vira uma linha só.
+  function agrupar(lista) {
+    const grupos = new Map();
+    for (const r of lista) {
+      const k = [r.tipo, r.categoria, r.texto, r.criado_em, r.conferir, r.status, r.exige ? 1 : 0].join('|');
+      const g = grupos.get(k);
+      if (g) { g.ids.push(r.id); g.nomes.push(r.aluno); } else grupos.set(k, { ...r, ids: [r.id], nomes: [r.aluno] });
+    }
+    return [...grupos.values()];
+  }
+  function blocoRecados(f) {
+    const recados = agrupar(f.recados || []), registrados = agrupar(f.registrados || []);
+    if (!recados.length && !registrados.length) return '';
+    const nPend = f.pendentes ? recados.filter((r) => r.exige).length || f.pendentes : 0;
+    const pend = nPend ? `<span class="rec-pend">${nPend === 1 ? '1 para conferir' : `${nPend} para conferir`}</span>` : '';
+    return `<div class="recados${f.pendentes ? ' pendente' : ''}">
+      ${recados.length ? `<div class="rec-titulo">${icone('nota')} Recados ${pend}</div>${recados.map((r) => linhaRecado(r, f, false)).join('')}` : ''}
+      ${registrados.length ? `<div class="rec-titulo rec-sub">Registrado nesta entrega (aparece na saída)</div>${registrados.map((r) => linhaRecado(r, f, true)).join('')}` : ''}</div>`;
+  }
+  const assinaturaRecados = (f) => JSON.stringify([(f.recados || []).map((r) => [r.id, r.status]), (f.registrados || []).map((r) => r.id), f.pendentes, f.criancas.length]);
+
   document.getElementById('ativar').innerHTML = `${icone('som')} Ativar som`;
 
+  async function del(url) {
+    const r = await fetch(url, { method: 'DELETE' });
+    if (r.status === 401) { mostrarLogin('Sessão expirada. Entre novamente.'); throw new Error('Sessão expirada'); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Erro');
+  }
   async function post(url, corpo) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
     if (r.status === 401) { mostrarLogin('Sessão expirada. Entre novamente.'); throw new Error('Sessão expirada'); }
@@ -86,7 +132,14 @@
   function aplicarRetirado(el, f) {
     el.classList.toggle('ja-retirado', todosRetirados(f));
     el.classList.toggle('parcial', !!f.jaRetirados && !todosRetirados(f));
+    el.classList.toggle('com-pendencia', !!f.pendentes);
     const b = el.querySelector('.btn-entregue');
+    if (f.pendentes) {
+      b.innerHTML = `${icone('alerta')} Confira os recados`; b.disabled = true;
+      b.title = 'Marque "Li e conferi" ou "Devolvido/Não devolvido" em cada recado para liberar a entrega';
+      return;
+    }
+    if (!el.classList.contains('saindo')) b.disabled = false;
     b.innerHTML = todosRetirados(f) ? `${icone('check')} Ciente` : `${icone('check')} Entregue`;
     b.title = todosRetirados(f) ? 'Remove da fila (nenhum aluno a entregar)' : '';
   }
@@ -97,30 +150,64 @@
     el.dataset.chegada = f.chegada;
     el.dataset.ret = assinaturaRetirado(f);
     el.dataset.alunos = f.criancas.map((c) => c.id).join(',');
+    el.dataset.mov = f.movimento || '';
+    el.dataset.rec = assinaturaRecados(f);
     const r = f.responsavel;
+    const entrega = f.movimento === 'entrega';
+    // O tipo vem do horário do aluno; o porteiro corrige uma saída antecipada (ou uma entrega fora de hora).
+    const mudar = podeEntregar() ? `<button type="button" class="mudar-mov" data-mudar-mov="${entrega ? 'retirada' : 'entrega'}"
+      title="O sistema classificou pelo horário do aluno${f.movimento_corrigido_por ? ` (corrigido por ${esc(f.movimento_corrigido_por)})` : ''}">${entrega ? 'É uma retirada?' : 'É uma entrega?'}</button>` : '';
+    const alunosItem = f.criancas.filter((c) => !c.retirado);
     el.innerHTML = `
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${seloHorario(f)}<span class="espera"></span></div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${seloHorario(f)}<span class="espera"></span>${mudar}</div>
         <div class="alunos">${blocoAlunos(f)}</div>
+        <div class="recados-card">${blocoRecados(f)}</div>
+        ${entrega ? `<form class="rec-form" hidden>
+          <div class="rec-form-linha"><select class="campo" name="categoria">${Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+            <input class="campo" name="texto" maxlength="300" placeholder="O que foi deixado? Ex.: Amoxicilina, 1 frasco" required></div>
+          ${alunosItem.length > 1 ? `<div class="rec-form-alunos">${alunosItem.map((c) => `<label><input type="checkbox" name="alunos" value="${c.id}" checked> ${esc(c.nome.split(' ')[0])}</label>`).join('')}</div>` : ''}
+          <div class="rec-form-linha"><span class="dica">Fica em aberto até ser devolvido na saída.</span><button type="button" class="btn btn-terciario" data-rec-cancelar>Cancelar</button><button class="btn btn-primario">Registrar item</button></div>
+        </form>` : ''}
         <div class="acoes">
-          <input class="campo" type="text" maxlength="200" placeholder="Observação (opcional)" value="${esc(f.observacao || '')}">
+          <input class="campo" type="text" maxlength="200" placeholder="${entrega ? 'Observação da entrada (aparece na saída)' : 'Observação (opcional)'}" value="${esc(f.observacao || '')}">
+          ${entrega ? `<label class="obs-conferir" title="Na saída, o conferente precisa marcar que leu antes de entregar"><input type="checkbox" ${f.obs_conferir ? 'checked' : ''}> Conferir na saída</label>
+          <button type="button" class="btn btn-secundario" data-rec-novo title="Remédio, objeto ou documento deixado para devolver na saída">+ Item para devolver</button>` : ''}
           <button class="btn btn-primario btn-entregue"></button>
         </div>
       </div>`;
     aplicarRetirado(el, f);
     el._f = f;
-    const input = el.querySelector('input');
-    const salvarObs = () => { if (input.value !== (input.dataset.salvo ?? (f.observacao || ''))) { input.dataset.salvo = input.value; post(`/api/fila/${f.id}/observacao`, { observacao: input.value }).catch(() => {}); } };
-    input.addEventListener('blur', salvarObs);
+    const input = el.querySelector('.acoes input.campo');
+    const conferir = el.querySelector('.obs-conferir input');
+    const salvarObs = (forcar) => {
+      if (!forcar && input.value === (input.dataset.salvo ?? (f.observacao || ''))) return;
+      input.dataset.salvo = input.value;
+      post(`/api/fila/${f.id}/observacao`, conferir ? { observacao: input.value, conferir: conferir.checked } : { observacao: input.value }).catch(() => {});
+    };
+    if (conferir) conferir.onchange = () => salvarObs(true);
+    const form = el.querySelector('.rec-form');
+    if (form) {
+      el.querySelector('[data-rec-novo]').onclick = () => { form.hidden = !form.hidden; if (!form.hidden) form.texto.focus(); };
+      form.querySelector('[data-rec-cancelar]').onclick = () => { form.hidden = true; form.reset(); };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const alunos = [...form.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value));
+        if (form.querySelector('[name=alunos]') && !alunos.length) return alert('Marque ao menos um aluno');
+        try { await post(`/api/fila/${f.id}/recados`, { tipo: 'item', categoria: form.categoria.value, texto: form.texto.value, ...(alunos.length ? { alunos } : {}) }); form.hidden = true; form.reset(); }
+        catch (err) { alert('Não foi possível registrar: ' + err.message); }
+      };
+    }
+    input.addEventListener('blur', () => salvarObs());
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
     el.querySelector('.btn-entregue').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true;
       // Nenhum aluno a entregar: registra o motivo se a observação estiver vazia.
       const obs = input.value.trim() || (todosRetirados(el._f) ? 'Aluno(s) já retirado(s) anteriormente' : '');
       try { el.classList.add('saindo'); await post(`/api/fila/${f.id}/entregar`, { observacao: obs }); }
-      catch (err) { el.classList.remove('saindo'); b.disabled = false; alert('Não foi possível registrar: ' + err.message); }
+      catch (err) { el.classList.remove('saindo'); b.disabled = false; aplicarRetirado(el, el._f); alert('Não foi possível registrar: ' + err.message); }
     };
     return el;
   }
@@ -131,12 +218,17 @@
     let novos = 0;
     fila.aguardando.forEach((f, i) => {
       let el = elementos.get(f.id);
+      if (el && el.dataset.mov !== (f.movimento || '')) { const novo = criarItem(f); el.replaceWith(novo); elementos.set(f.id, novo); el = novo; }
       if (!el) {
         el = criarItem(f); elementos.set(f.id, el);
         if (!primeiraCarga) { novos++; el.classList.add('novo'); setTimeout(() => el.classList.remove('novo'), 8000); }
       } else {
-        const input = el.querySelector('input');
+        el._f = f;
+        const input = el.querySelector('.acoes input.campo');
         if (document.activeElement !== input) { input.value = f.observacao || ''; input.dataset.salvo = input.value; }
+        const conf = el.querySelector('.obs-conferir input'); if (conf) conf.checked = !!f.obs_conferir;
+        const recAss = assinaturaRecados(f);
+        if (el.dataset.rec !== recAss) { el.dataset.rec = recAss; el.querySelector('.recados-card').innerHTML = blocoRecados(f); aplicarRetirado(el, f); }
         // Outro responsável retirou um aluno enquanto este aguardava (ou vínculos mudaram): redesenha só a lista de alunos.
         const ass = assinaturaRetirado(f), lista = f.criancas.map((c) => c.id).join(',');
         if (el.dataset.ret !== ass || el.dataset.alunos !== lista) {
@@ -155,6 +247,7 @@
     const cont = document.getElementById('contador');
     if (cont.textContent !== String(fila.aguardando.length)) { cont.textContent = fila.aguardando.length; cont.classList.remove('pulo'); void cont.offsetWidth; cont.classList.add('pulo'); }
     renderEntregues(fila.entregues);
+    renderRecadosDia(fila.recadosDia);
     atualizarEspera();
     if (novos) bip();
     primeiraCarga = false;
@@ -170,6 +263,60 @@
         ${podeEntregar() ? `<button class="btn btn-secundario btn-icone" data-desfazer="${f.id}" title="Voltar para a fila" aria-label="Voltar para a fila">${icone('desfazer')}</button>` : '<span></span>'}</div>`).join('')
       || '<div class="vazio-lat">Nenhuma entrega ainda.</div>';
   }
+
+  filaEl.addEventListener('click', async (e) => {
+    const card = e.target.closest('.item'); if (!card?._f) return;
+    const f = card._f;
+    const mov = e.target.closest('[data-mudar-mov]');
+    if (mov) {
+      const para = mov.dataset.mudarMov;
+      if (!confirm(para === 'retirada' ? 'Este responsável veio RETIRAR o aluno (saída antecipada)? Os recados passam a ser conferidos neste card.' : 'Este responsável veio ENTREGAR o aluno?')) return;
+      return post(`/api/fila/${f.id}/movimento`, { movimento: para }).catch((err) => alert(err.message));
+    }
+    const rem = e.target.closest('[data-rec-remover]');
+    if (rem) { if (confirm('Remover este item registrado por engano?')) Promise.all(rem.dataset.recRemover.split(',').map((id) => del(`/api/fila/${f.id}/recados/${id}`))).catch((err) => alert(err.message)); return; }
+    const b = e.target.closest('button[data-acao-rec]'); if (!b) return;
+    let motivo;
+    if (b.dataset.acaoRec === 'nao_devolvido') {
+      motivo = prompt('Por que o item não foi devolvido? (ex.: responsável preferiu deixar na escola)');
+      if (motivo === null) return;
+      if (!motivo.trim()) return alert('Informe o motivo.');
+    }
+    b.disabled = true;
+    try { for (const id of b.dataset.rec.split(',')) await post(`/api/fila/${f.id}/recados/${id}/resolver`, { acao: b.dataset.acaoRec, motivo }); }
+    catch (err) { b.disabled = false; alert(err.message); }
+  });
+  filaEl.addEventListener('change', async (e) => {
+    const c = e.target.closest('input[data-acao-rec="conferido"]'); if (!c || !c.checked) return;
+    const f = c.closest('.item')?._f; if (!f) return;
+    c.disabled = true;
+    try { for (const id of c.dataset.rec.split(',')) await post(`/api/fila/${f.id}/recados/${id}/resolver`, { acao: 'conferido' }); }
+    catch (err) { c.checked = false; c.disabled = false; alert(err.message); }
+  });
+
+  // Lista do dia (só leitura): recados e itens em aberto e o que já foi resolvido hoje.
+  const SIT = { aberto: 'Em aberto', conferido: 'Conferido', devolvido: 'Devolvido', nao_devolvido: 'Não devolvido', visto: 'Exibido na saída' };
+  let recadosDia = { abertos: 0, pendentes: 0, lista: [] };
+  function renderRecadosDia(d) {
+    if (d) recadosDia = d;
+    const btn = document.getElementById('btn-recados');
+    btn.hidden = !recadosDia.lista.length;
+    btn.classList.toggle('com-pendencia', recadosDia.pendentes > 0);
+    btn.innerHTML = `${icone('nota')} Recados <span class="n">${recadosDia.abertos}</span>`;
+    btn.title = `${recadosDia.abertos} em aberto${recadosDia.pendentes ? ` · ${recadosDia.pendentes} exigem conferência na saída` : ''}`;
+    const dlg = document.getElementById('dlg-recados');
+    if (!dlg.open) return;
+    const linha = (r) => `<tr class="${r.status === 'aberto' ? 'aberto' : ''}"><td><b>${esc(r.aluno || '')}</b><div class="sub">${esc(r.turma || '')}</div></td>
+      <td><span class="rec-tag tag-${r.tipo}">${rotuloRecado(r)}</span></td><td>${esc(r.texto)}<div class="sub">${quando(r.criado_em)}${r.criado_por_nome ? ' · ' + esc(r.criado_por_nome) : ''}</div></td>
+      <td>${r.status === 'aberto' ? (r.exige ? '<span class="selo selo-alerta">Conferir na saída</span>' : '<span class="selo">Em aberto</span>')
+        : `<span class="selo ${r.status === 'nao_devolvido' ? 'selo-erro' : 'selo-ok'}">${SIT[r.status] || r.status}</span><div class="sub">${r.resolvido_em ? hhmm(r.resolvido_em) : ''}${r.resolvido_responsavel ? ' · ' + esc(r.resolvido_responsavel) : ''}${r.motivo ? ' · ' + esc(r.motivo) : ''}</div>`}</td></tr>`;
+    const abertos = recadosDia.lista.filter((r) => r.status === 'aberto'), feitos = recadosDia.lista.filter((r) => r.status !== 'aberto');
+    document.getElementById('lista-recados').innerHTML = `
+      <h3>Em aberto (${abertos.length})</h3>${abertos.length ? `<table class="tab-rec">${abertos.map(linha).join('')}</table>` : '<p class="dica">Nada em aberto.</p>'}
+      ${feitos.length ? `<h3>Resolvidos hoje (${feitos.length})</h3><table class="tab-rec">${feitos.map(linha).join('')}</table>` : ''}`;
+  }
+  document.getElementById('btn-recados').onclick = () => { document.getElementById('dlg-recados').showModal(); renderRecadosDia(); };
+  document.getElementById('fechar-recados').onclick = () => document.getElementById('dlg-recados').close();
 
   document.getElementById('entregues').addEventListener('click', (e) => {
     const b = e.target.closest('[data-desfazer]');
