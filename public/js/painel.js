@@ -250,6 +250,7 @@
     if (cont.textContent !== String(fila.aguardando.length)) { cont.textContent = fila.aguardando.length; cont.classList.remove('pulo'); void cont.offsetWidth; cont.classList.add('pulo'); }
     renderEntregues(fila.entregues);
     renderRecadosDia(fila.recadosDia);
+    renderDemo(fila.demonstracao);
     atualizarEspera();
     if (novos) bip();
     primeiraCarga = false;
@@ -317,6 +318,47 @@
       <h3>Em aberto (${abertos.length})</h3>${abertos.length ? `<table class="tab-rec">${abertos.map(linha).join('')}</table>` : '<p class="dica">Nada em aberto.</p>'}
       ${feitos.length ? `<h3>Resolvidos hoje (${feitos.length})</h3><table class="tab-rec">${feitos.map(linha).join('')}</table>` : ''}`;
   }
+  // ---- Modo demonstração (ligado em Admin → Diagnóstico): apaga as passagens de teste ----
+  const btnDemo = document.getElementById('btn-demo'), dlgDemo = document.getElementById('dlg-demo');
+  btnDemo.innerHTML = `${icone('restaurar')} Limpar demonstração`;
+  function renderDemo(ativo) {
+    btnDemo.hidden = !ativo || !podeEntregar();
+    if (btnDemo.hidden && dlgDemo.open) dlgDemo.close();
+    else if (dlgDemo.open) carregarDemo();
+  }
+  async function carregarDemo() {
+    const anteriores = document.getElementById('demo-anteriores').checked;
+    const lista = document.getElementById('lista-demo');
+    try {
+      const r = await fetch(`/api/fila/demonstracao${anteriores ? '?anteriores=1' : ''}`);
+      if (r.status === 401) return mostrarLogin('Sessão expirada. Entre novamente.');
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.erro || 'Erro');
+      const quando = anteriores ? 'registrada' : 'hoje';
+      const tipo = (p) => (p.tipo === 'funcionario' ? `Funcionário${p.cargo ? ' · ' + esc(p.cargo) : ''}` : `Responsável${p.parentesco ? ' · ' + esc(p.parentesco) : ''}`);
+      const n = (p) => [p.passagens ? `${p.passagens} no painel` : '', p.acessos ? `${p.acessos} acesso(s) no leitor` : ''].filter(Boolean).join(' · ');
+      lista.innerHTML = d.pessoas.length || d.outros
+        ? `<div class="demo-tudo"><span>${d.pessoas.length} pessoa(s) com passagem ${quando}${d.outros ? ` e ${d.outros} acesso(s) não identificado(s)` : ''}</span>
+            <button type="button" class="btn btn-primario" data-demo-limpar="">Limpar tudo</button></div>
+          <table class="tab-rec">${d.pessoas.map((p) => `<tr><td><b>${esc(p.nome)}</b><div class="sub">${tipo(p)}</div></td><td class="sub">${n(p)}</td>
+            <td class="acao"><button type="button" class="btn btn-secundario" data-demo-limpar="${p.id}" data-nome="${esc(p.nome)}">Limpar</button></td></tr>`).join('')}</table>`
+        : `<p class="dica">Nenhuma passagem ${quando}. Está tudo limpo.</p>`;
+    } catch (err) { lista.innerHTML = `<p class="erro-txt">${esc(err.message)}</p>`; }
+  }
+  btnDemo.onclick = () => { dlgDemo.showModal(); carregarDemo(); };
+  document.getElementById('fechar-demo').onclick = () => dlgDemo.close();
+  document.getElementById('demo-anteriores').onchange = carregarDemo;
+  document.getElementById('lista-demo').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-demo-limpar]'); if (!b) return;
+    const anteriores = document.getElementById('demo-anteriores').checked;
+    const pessoa = b.dataset.demoLimpar ? Number(b.dataset.demoLimpar) : null;
+    const periodo = anteriores ? 'de todos os dias' : 'de hoje';
+    if (!confirm(pessoa ? `Apagar as passagens ${periodo} de ${b.dataset.nome}?` : `Apagar TODAS as passagens ${periodo} (painel e históricos)?`)) return;
+    b.disabled = true;
+    try { await post('/api/fila/demonstracao/limpar', { pessoa, anteriores }); await carregarDemo(); }
+    catch (err) { b.disabled = false; alert('Não foi possível limpar: ' + err.message); }
+  });
+
   document.getElementById('btn-recados').onclick = () => { document.getElementById('dlg-recados').showModal(); renderRecadosDia(); };
   document.getElementById('fechar-recados').onclick = () => document.getElementById('dlg-recados').close();
 

@@ -1664,6 +1664,92 @@ test('[F09] [F08] [F19] [F04] correções do teste independente (bloco A)', asyn
   assert.equal((await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rp).length, 1, 'um card só');
 });
 
+test('[F63] modo demonstração: limpar as passagens pelo painel (painel e históricos)', async () => {
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  const pausa = () => new Promise((r) => setTimeout(r, 1100));
+  const push = (utc, uid) => fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: utc, UserID: String(uid), Status: 1, Method: 15, ErrorCode: 0 } }] }) });
+  const acessosHoje = async () => (await adm('GET', `/api/eventos?inicio=${hoje}`)).corpo;
+
+  // Desligado por padrão: o painel não limpa nada; só quem tem Diagnóstico liga
+  assert.equal((await port('GET', '/api/fila')).corpo.demonstracao, false);
+  assert.equal((await port('POST', '/api/fila/demonstracao/limpar', {})).status, 409, 'desligado: recusa');
+  assert.equal((await port('PUT', '/api/demonstracao', { ativo: true })).status, 403, 'portaria não liga');
+  assert.equal((await adm('PUT', '/api/demonstracao', { ativo: 'sim' })).status, 400);
+  assert.deepEqual((await adm('PUT', '/api/demonstracao', { ativo: true })).corpo, { ativo: true });
+  assert.equal((await port('GET', '/api/fila')).corpo.demonstracao, true, 'o painel fica sabendo (mostra o botão)');
+  assert.equal((await adm('GET', '/api/demonstracao')).corpo.ativo, true);
+  const verif = (await adm('POST', '/api/diagnostico/verificar')).corpo.itens.find((i) => i.funcionalidade === 'F63');
+  assert.equal(verif.status, 'alerta', 'Verificar sistema avisa que está ligado');
+
+  // Cenário do showroom: o pai passa (retirada), é confirmado, passa de novo e o aluno aparece como já retirado
+  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Demo', periodo: 'Manhã' })).corpo.id;
+  const al = (await adm('POST', '/api/alunos', { nome: 'Caio Demo', turma_id: turma, horario_entrada: '00:00', horario_saida: '00:01' })).corpo.id;
+  const pai = (await adm('POST', '/api/responsaveis', { nome: 'Pai Demo', parentesco: 'Pai', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  const mae = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Demo', parentesco: 'Mãe', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  const func = (await adm('POST', '/api/funcionarios', { nome: 'Recepção Demo', cargo: 'Recepção', foto: FOTO })).corpo.id;
+  await adm('POST', '/api/recados', { alunos: [al], tipo: 'aviso', texto: 'Recado da demonstração', conferir: true });
+  await adm('POST', `/api/simular/${pai}`);
+  const c1 = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === pai);
+  const rid = c1.recados.find((r) => r.texto === 'Recado da demonstração').id;
+  assert.equal((await port('POST', `/api/fila/${c1.id}/recados/${rid}/resolver`, { acao: 'conferido' })).status, 200);
+  assert.equal((await port('POST', `/api/fila/${c1.id}/entregar`, {})).status, 200);
+  await pausa();
+  await adm('POST', `/api/simular/${pai}`);
+  const c2 = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === pai);
+  assert.ok(c2.criancas[0].retirado, 'antes de limpar: aparece "já retirado"');
+  await adm('POST', `/api/simular/${mae}`);
+  const utcF = Math.floor(Date.now() / 1000);
+  await push(utcF, func);
+
+  // Lista do painel: quem passou hoje
+  assert.equal((await anon('GET', '/api/fila/demonstracao')).status, 401);
+  const lista = (await port('GET', '/api/fila/demonstracao')).corpo;
+  const lp = lista.pessoas.find((x) => x.id === pai);
+  assert.deepEqual([lp.passagens, lp.acessos, lp.tipo], [2, 2, 'responsavel']);
+  assert.ok(lista.pessoas.some((x) => x.id === func && x.tipo === 'funcionario' && x.acessos === 1 && x.passagens === 0));
+  assert.ok((await port('GET', '/api/fila/demonstracao?anteriores=1')).corpo.pessoas.some((x) => x.id === pai), 'todos os dias inclui hoje');
+  assert.equal((await port('POST', '/api/fila/demonstracao/limpar', { pessoa: 'x' })).status, 400);
+  assert.equal((await port('POST', '/api/fila/demonstracao/limpar', { pessoa: 999999 })).status, 404);
+
+  // Limpar só o pai: some do painel e dos históricos; a mãe e o funcionário continuam
+  const r1 = (await port('POST', '/api/fila/demonstracao/limpar', { pessoa: pai })).corpo;
+  assert.deepEqual([r1.passagens, r1.acessos, r1.reabertos], [2, 2, 1]);
+  const fila = (await port('GET', '/api/fila')).corpo;
+  assert.ok(!fila.aguardando.some((f) => f.responsavel_id === pai) && !fila.entregues.some((f) => f.responsavel_id === pai), 'sumiu do painel');
+  const cMae = fila.aguardando.find((f) => f.responsavel_id === mae);
+  assert.ok(cMae && !cMae.criancas[0].retirado, 'o aluno não aparece mais como já retirado');
+  assert.ok(!(await adm('GET', `/api/retiradas?inicio=${hoje}`)).corpo.some((f) => f.responsavel_id === pai), 'histórico de alunos');
+  const ac = await acessosHoje();
+  assert.ok(!ac.some((e) => e.user_id === String(pai)), 'histórico de acessos');
+  assert.ok(ac.some((e) => e.user_id === String(func)) && ac.some((e) => e.user_id === String(mae)), 'os outros continuam');
+  const rec = (await adm('GET', '/api/recados?situacao=aberto')).corpo.lista.find((r) => r.id === rid);
+  assert.ok(rec, 'recado conferido na passagem apagada volta a pendente');
+  assert.match((await adm('GET', `/api/recados?busca=${encodeURIComponent('limpeza da demonstração')}`)).corpo.lista.map((r) => r.id).join(','), new RegExp(`\\b${rid}\\b`), 'com log');
+
+  // Limpar tudo: painel vazio, sem acessos de hoje (inclui funcionário)
+  const r2 = (await port('POST', '/api/fila/demonstracao/limpar', {})).corpo;
+  assert.ok(r2.passagens >= 1 && r2.acessos >= 2);
+  const vazia = (await port('GET', '/api/fila')).corpo;
+  assert.equal(vazia.aguardando.length + vazia.entregues.length, 0, 'painel vazio');
+  assert.equal((await acessosHoje()).length, 0, 'sem acessos de hoje');
+  assert.equal((await port('GET', '/api/fila/demonstracao')).corpo.pessoas.length, 0);
+
+  // O leitor é relido a partir do último horário: o acesso apagado não volta
+  await push(utcF, func);
+  assert.equal((await acessosHoje()).length, 0, 'acesso apagado não volta ao reler o leitor');
+  // Uma passagem nova entra normalmente
+  await pausa();
+  await adm('POST', `/api/simular/${pai}`);
+  const nova = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === pai);
+  assert.ok(nova && !nova.criancas[0].retirado, 'nova demonstração começa do zero');
+
+  // Desligar: o painel não limpa mais
+  assert.deepEqual((await adm('PUT', '/api/demonstracao', { ativo: false })).corpo, { ativo: false });
+  assert.equal((await port('GET', '/api/fila')).corpo.demonstracao, false);
+  assert.equal((await port('POST', '/api/fila/demonstracao/limpar', { pessoa: pai })).status, 409);
+});
+
 test('[F50] licenciador redefine o banco de dados (escola volta ao estado de instalação nova)', async () => {
   const tur = (await adm('POST', '/api/turmas', { nome: 'Redefinir T1' })).corpo.id;
   const al = (await adm('POST', '/api/alunos', { nome: 'Aluno Redefinir', turma_id: tur, foto: FOTO })).corpo.id;

@@ -88,6 +88,7 @@ export async function verificarSistema() {
 
   // Acesso
   const trocar = db.prepare('SELECT COUNT(*) AS n FROM usuarios WHERE trocar_senha = 1 AND oculto = 0 AND ativo = 1').get().n;
+  add('F63', 'Modo demonstração', getEstado('modo_demonstracao') === '1' ? 'alerta' : 'ok', getEstado('modo_demonstracao') === '1' ? 'Ligado: o painel permite apagar passagens. Na escola, desligue em Diagnóstico → Modo demonstração' : 'Desligado');
   add('F02', 'Senhas a trocar', trocar ? 'alerta' : 'ok', trocar ? `${trocar} usuário(s) ainda com senha inicial ou redefinida` : 'Nenhum');
   const comPadrao = db.prepare('SELECT login, senha_hash FROM usuarios WHERE oculto = 0 AND ativo = 1').all().filter((u) => conferirSenha(config.admin.senha, u.senha_hash));
   if (comPadrao.length) add('F02', 'Senha inicial do sistema em uso', 'erro', `Usuário(s) com a senha do config.json: ${comPadrao.map((u) => u.login).join(', ')}`);

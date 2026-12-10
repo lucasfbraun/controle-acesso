@@ -116,6 +116,11 @@ header .marca .nome-escola { font-size: 22px; }
 .so-leitura .mudar-mov, .so-leitura .rec-acoes { display: none; }
 @media (max-width: 720px) { .rec-acoes { justify-content: flex-start; } }
 /* Botão e lista "Recados do dia" */
+.btn-demo { border-color: var(--alerta); color: var(--alerta); font-weight: 600; }
+.dlg-demo { width: min(640px, 94vw); }
+.demo-anteriores { display: flex; gap: var(--s-xs); align-items: center; font-size: 14px; margin: var(--s-sm) 0; }
+.demo-tudo { display: flex; justify-content: space-between; align-items: center; gap: var(--s-md); padding: var(--s-sm) 0; border-top: 1px solid var(--hairline); }
+.tab-rec td.acao { text-align: right; width: 1%; white-space: nowrap; }
 .btn-recados .n { font-weight: 700; } .btn-recados.com-pendencia { border-color: var(--alerta); color: var(--alerta); }
 .dlg-recados { width: min(900px, 94vw); max-height: 86vh; border: 1px solid var(--hairline); border-radius: var(--r-xl); padding: var(--s-lg); background: var(--surface-1); color: var(--ink); }
 .dlg-recados::backdrop { background: rgba(0, 0, 0, 0.45); }

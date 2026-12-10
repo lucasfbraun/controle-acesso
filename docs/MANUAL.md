@@ -24,6 +24,7 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    4. [Avisos especiais](#34-avisos-especiais)
    5. [Som e tela cheia](#35-som-e-tela-cheia)
    6. [Recados e itens para devolver](#36-recados-e-itens-para-devolver)
+   7. [Modo demonstração (showroom)](#37-modo-demonstração-showroom)
 4. [Cadastros](#4-cadastros)
    1. [Turmas e tolerâncias de horário](#41-turmas-e-tolerâncias-de-horário)
    2. [Alunos](#42-alunos)
@@ -204,6 +205,18 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 **Recados do dia:** o botão **Recados (N)** no topo do painel lista o que está em aberto e o que já foi resolvido hoje (só leitura).
 
 ---
+
+### 3.7 Modo demonstração (showroom)
+
+Para equipamento de **demonstração** (feira, showroom), em que as mesmas pessoas passam no leitor várias vezes ao longo do dia. Sem limpar, na segunda volta o painel mostra que o aluno **já foi retirado** e o histórico acumula as passagens de teste.
+
+1. Em **Administração → Diagnóstico → Modo demonstração**, clique em **Ligar** (só quem tem a permissão Diagnóstico).
+2. O painel passa a mostrar o botão **Limpar demonstração** no topo (para quem pode confirmar entregas).
+3. O botão abre a lista de quem passou hoje (responsáveis e funcionários). Use **Limpar** numa pessoa ou **Limpar tudo**. Marque **Incluir os dias anteriores** para apagar também as passagens de outros dias.
+
+A limpeza apaga as passagens do painel (fila e Entregues hoje), do **Histórico alunos** e do **Histórico funcionários**, as fotos desses acessos e os recados registrados nesses cards; um recado que tinha sido conferido numa passagem apagada volta a ficar pendente (com registro). **Cadastros, fotos das pessoas e vínculos não mudam**, e a pessoa continua cadastrada no leitor. Um acesso apagado não volta quando o sistema relê o leitor; a próxima passagem entra normalmente, como se fosse a primeira.
+
+> **Na escola, deixe desligado.** O que é apagado não volta (só restaurando um backup). Enquanto estiver ligado, **Verificar sistema** mostra o aviso "Modo demonstração".
 
 ## 4. Cadastros
 
@@ -463,6 +476,7 @@ Em **Backup → Retenção**: por quanto tempo o histórico e as fotos de evento
 - **Verificar sistema:** confere banco de dados, leitores, licenças, backup, senhas, LGPD e o serviço, sem alterar nada. Itens em **Atenção** ou **Problema** trazem a orientação.
 - **Executar testes:** roda os testes automáticos num ambiente separado, sem mexer nos dados reais.
 - **Mapa de funcionalidades:** tudo o que o sistema faz e onde fica.
+- **Modo demonstração (showroom):** liga o botão **Limpar demonstração** no painel (seção [3.7](#37-modo-demonstração-showroom)). Na escola, mantenha desligado.
 
 ### 7.6 Atualização do sistema
 

@@ -21,6 +21,7 @@
   <div class="direita">
     <div class="status"><span class="ponto" id="ponto-servidor"></span><span id="txt-servidor">Servidor</span></div>
     <div class="status"><span class="ponto" id="ponto-leitor"></span><span id="txt-leitor">Leitor facial</span></div>
+    <button type="button" class="btn btn-secundario btn-demo" id="btn-demo" hidden title="Modo demonstração: apagar as passagens de teste"></button>
     <button type="button" class="btn btn-secundario btn-recados" id="btn-recados" hidden></button>
     <div class="usuario" id="usuario"></div>
     <div id="relogio">--:--</div>
@@ -31,6 +32,12 @@
   <div class="dlg-topo"><h2>Recados do dia</h2><button type="button" class="btn btn-terciario" id="fechar-recados">Fechar</button></div>
   <p class="dica">Avisos e itens para devolver dos alunos. A baixa é feita no card do responsável, na saída.</p>
   <div id="lista-recados"></div>
+</dialog>
+<dialog id="dlg-demo" class="dlg-recados dlg-demo" aria-label="Limpar demonstração">
+  <div class="dlg-topo"><h2>Limpar demonstração</h2><button type="button" class="btn btn-terciario" id="fechar-demo">Fechar</button></div>
+  <p class="dica">Apaga as passagens (entradas e saídas) do painel e dos históricos de alunos e funcionários, para a próxima demonstração começar do zero. Os cadastros e as fotos das pessoas não mudam.</p>
+  <label class="demo-anteriores"><input type="checkbox" id="demo-anteriores"> Incluir os dias anteriores (não só hoje)</label>
+  <div id="lista-demo"></div>
 </dialog>
 <div class="corpo">
   <main id="fila"></main>

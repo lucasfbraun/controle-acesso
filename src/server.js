@@ -22,6 +22,7 @@ import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAc
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, PERM_SUPORTE, listarGeradores, salvarGerador, excluirGerador,
   podeGerarTokens, tipoLicenciamento, codigoInstalacao } from './licencas.js';
 import { estadoAtualizacao, receberAtualizacao } from './atualizacao.js';
+import { demonstracaoAtiva, definirDemonstracao, pessoasDaDemonstracao, limparDemonstracao } from './demonstracao.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
@@ -588,6 +589,16 @@ rota('GET', '/api/painel/stream', (req, params, res) => {
   return undefined;
 });
 rota('GET', '/api/fila', () => listarFila());
+// Modo demonstração (showroom): liga/desliga no admin; no painel, limpa as passagens de teste
+rota('GET', '/api/demonstracao', () => ({ ativo: demonstracaoAtiva() }), { perm: 'diagnostico' });
+rota('PUT', '/api/demonstracao', async (req) => { const r = definirDemonstracao((await lerJson(req)).ativo, req.usuario); transmitirFila(); return r; }, { perm: 'diagnostico' });
+rota('GET', '/api/fila/demonstracao', (req) => pessoasDaDemonstracao({ anteriores: new URL(req.url, 'http://x').searchParams.get('anteriores') === '1' }), { perm: 'painel.entregar' });
+rota('POST', '/api/fila/demonstracao/limpar', async (req) => {
+  const d = await lerJson(req);
+  const r = limparDemonstracao({ pessoa: d.pessoa, anteriores: d.anteriores === true }, req.usuario);
+  transmitirFila();
+  return r;
+}, { perm: 'painel.entregar' });
 rota('POST', '/api/fila/:id/entregar', async (req, p) => {
   const { observacao } = await lerJson(req);
   if (!marcarEntregue(Number(p.id), observacao, req.usuario)) throw Object.assign(new Error('Item não encontrado'), { status: 404 });

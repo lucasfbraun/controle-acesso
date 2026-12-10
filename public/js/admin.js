@@ -815,7 +815,7 @@
         </table></div>`;
     },
     async diagnostico() {
-      const [d, at] = await Promise.all([api('GET', '/api/diagnostico'), api('GET', '/api/atualizacao').catch(() => null)]);
+      const [d, at, demo] = await Promise.all([api('GET', '/api/diagnostico'), api('GET', '/api/atualizacao').catch(() => null), api('GET', '/api/demonstracao').catch(() => null)]);
       const u = d.ultimo;
       const quando = (s) => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
       const SEL = { ok: '<span class="selo selo-ok">OK</span>', alerta: '<span class="selo selo-alerta">Atenção</span>', erro: '<span class="selo selo-erro">Problema</span>',
@@ -830,6 +830,10 @@
         <p class="dica" style="margin:-4px 0 var(--s-md)"><b>Verificar sistema</b> confere o ambiente em uso (banco, leitores, licenças, backup, senhas, LGPD, serviço) sem alterar nada.
           <b>Executar testes</b> roda a bateria automatizada em um servidor isolado, com dados temporários — não mexe nos dados reais nem nos leitores.</p>
         ${at ? blocoAtualizacao(at) : ''}
+        ${demo ? `<div class="secao cartao" style="margin-bottom:var(--s-md)"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Modo demonstração (showroom) ${demo.ativo ? '<span class="selo selo-alerta">Ligado</span>' : '<span class="selo">Desligado</span>'}</h3>
+            <button class="btn ${demo.ativo ? 'btn-primario' : 'btn-secundario'}" data-acao="demo-alternar" data-ativo="${demo.ativo ? '1' : ''}">${demo.ativo ? 'Desligar' : 'Ligar'}</button></div>
+          <p class="dica" style="margin:0">Ligado, o painel de retirada mostra o botão <b>Limpar demonstração</b>, que apaga as passagens (entradas e saídas) do painel e dos históricos de alunos e funcionários, por pessoa ou todas, para a próxima demonstração começar do zero. Os cadastros não mudam.
+            <b>Use só em equipamento de demonstração: na escola, mantenha desligado</b> (o histórico apagado não volta).</p></div>` : ''}
         <div class="resumo">
           <div class="cartao"><div class="t-eyebrow">Funcionalidades mapeadas</div><div class="num">${d.funcionalidades.length}</div><div class="sub">${cobertas} cobertas por testes</div></div>
           <div class="cartao"><div class="t-eyebrow">Últimos testes</div><div class="num" style="${u && u.falhou ? 'color:var(--erro)' : ''}">${u ? `${u.passou}/${u.total}` : '—'}</div>
@@ -1815,6 +1819,10 @@
         case 'abrir-painel': e.preventDefault(); return abrirPainel();
         case 'tela-cheia': return document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : telaCheia();
         case 'limpar-filtros': Object.assign(filtros, { busca: '', dispositivo: '', turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', status: '', resultado: '', tipo: '' }); return render();
+        case 'demo-alternar': {
+          const ligar = !b.dataset.ativo;
+          if (ligar && !confirm('Ligar o modo demonstração? O painel passa a mostrar o botão "Limpar demonstração", que APAGA passagens do painel e dos históricos. Use só em equipamento de demonstração (showroom), nunca na escola.')) return;
+          await api('PUT', '/api/demonstracao', { ativo: ligar }); toast(ligar ? 'Modo demonstração ligado' : 'Modo demonstração desligado'); return render(); }
         case 'verificar-sistema': { b.disabled = true; b.textContent = 'Verificando…'; verificacaoAtual = await api('POST', '/api/diagnostico/verificar');
           toast(`Verificação concluída: ${verificacaoAtual.resumo.ok} OK, ${verificacaoAtual.resumo.alerta} atenção, ${verificacaoAtual.resumo.erro} problema(s)`); return render(); }
         case 'executar-testes': {

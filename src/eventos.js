@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
 import { calcularSituacao, horarioDoDia, estaNoContraturno } from './horarios.js';
+import { demonstracaoAtiva, acessoApagado } from './demonstracao.js';
 import { recadosDoCard, pendenciasDaSaida, recadoDaEntrada, marcarVistos, desfazerRecadosDaPassagem, recadosDoDia } from './recados.js';
 
 // ---------------- Hub SSE ----------------
@@ -90,6 +91,7 @@ export function listarFila() {
     aguardando: itens.filter((f) => f.status === 'aguardando').map(montar).filter((f) => f.responsavel).map(marcar),
     entregues: itens.filter((f) => f.status === 'entregue').reverse().slice(0, 30).map(montar).filter((f) => f.responsavel),
     recadosDia: recadosDoDia(),
+    demonstracao: demonstracaoAtiva(),
   };
 }
 
@@ -189,6 +191,8 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   const responsavelId = uid && /^\d+$/.test(uid) ? Number(uid) : null;
   const pessoa = responsavelId && db.prepare('SELECT tipo FROM responsaveis WHERE id = ?').get(responsavelId);
   const existe = !!pessoa;
+  // Acesso apagado na limpeza da demonstração: não volta ao reler o leitor
+  if (acessoApagado(utc, uid)) return { novo: false, exibido: false };
 
   // Foto do evento: nome montado só com números (nunca com texto vindo do leitor) e tamanho limitado.
   let fotoEvento = null;
