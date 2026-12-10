@@ -88,6 +88,7 @@ Sem essa configuração a instalação não valida tokens nem tem acesso de lice
 - **Dispositivos com acesso**: "Todos" (inclusive os cadastrados depois) ou só os selecionados.
 - **Horários de entrada e saída**: no aluno (entrada = entrega, saída própria vale antes da da turma na retirada) e no funcionário (jornada).
 - O histórico tem duas abas: **Histórico alunos** (retiradas e acessos de responsáveis/não identificados) e **Histórico funcionários** (frequência diária: o meio da jornada separa as batidas — 1ª antes do meio = entrada, última depois do meio = saída, as do meio = intervalo; entrada e saída adiantadas/no horário/atrasadas com as tolerâncias; sem entrada, sem saída e "em expediente"; passagens no leitor; Excel/PDF).
+- **Recados e itens para devolver:** observação da entrada, itens deixados pelo responsável (remédio, objeto, documento) e avisos da secretaria ficam no aluno e aparecem no card de qualquer responsável que vier buscá-lo; os que exigem conferência bloqueiam o **Entregue** até o porteiro conferir (Devolvido / Não devolvido com motivo / Li e conferi). Aba **Recados** no admin com em aberto, histórico, Excel e PDF.
 
 ## LGPD
 - **Retenção:** acessos e retiradas são mantidos por 12 meses e fotos registradas pelos leitores por 30 dias (configurável em Admin → Backup → Retenção de dados); depois são eliminados automaticamente. A política aparece no Histórico, no Excel e no PDF.

@@ -25,6 +25,34 @@
   const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '' };
   let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
+  // Recados e itens para devolver (aba Recados)
+  const recFiltros = { inicio: hojeISO(), fim: hojeISO(), situacao: '', tipo: '', categoria: '', busca: '' };
+  let recadosAtual = { lista: [], abertos: [], resumo: {} };
+  const CAT_REC = { remedio: 'Remédio', objeto: 'Objeto', documento: 'Documento', outro: 'Outro' };
+  const TIPO_REC = { aviso: 'Aviso', item: 'Item para devolver' };
+  const ORIGEM_REC = { entrada: 'Observação da entrada', portaria: 'Portaria', admin: 'Secretaria' };
+  const SIT_REC = { aberto: ['selo-alerta', 'Em aberto'], conferido: ['selo-ok', 'Conferido'], devolvido: ['selo-ok', 'Devolvido'], nao_devolvido: ['selo-erro', 'Não devolvido'],
+    visto: ['', 'Exibido na saída'], expirado: ['', 'Expirou sem saída'], nao_conferido: ['selo-erro', 'Não conferido'] };
+  const fmtDHrec = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}` : '');
+  const rotuloRec = (r) => (r.tipo === 'item' ? `Devolver · ${CAT_REC[r.categoria] || 'Item'}` : r.origem === 'entrada' ? 'Obs. da entrada' : 'Recado');
+  const baixaRec = (r) => [r.resolvido_em && fmtDHrec(r.resolvido_em), r.resolvido_por_nome && `por ${r.resolvido_por_nome}`,
+    r.resolvido_responsavel && `responsável ${r.resolvido_responsavel}`, r.motivo && `motivo: ${r.motivo}`].filter(Boolean).join(' · ');
+  const recPorId = (id) => [...recadosAtual.abertos, ...recadosAtual.lista].find((r) => r.id === id);
+  function lerFiltrosRec(f) {
+    recFiltros.inicio = f.inicio.value || hojeISO(); recFiltros.fim = f.fim.value || recFiltros.inicio;
+    recFiltros.situacao = f.situacao.value; recFiltros.tipo = f.tipo.value; recFiltros.categoria = f.categoria.value; recFiltros.busca = f.busca.value.trim();
+  }
+  function tabelaRecados(lista, msg) {
+    return `<table class="tabela"><tr><th>Criado</th><th>Aluno</th><th>Recado</th><th>Situação</th><th></th></tr>
+      ${lista.map((r) => `<tr><td>${esc(fmtDHrec(r.criado_em))}<div class="sub">${esc(ORIGEM_REC[r.origem] || '')}${r.criado_por_nome ? ' · ' + esc(r.criado_por_nome) : ''}</div></td>
+        <td><span class="nome-linha">${esc(r.aluno || '—')}</span><div class="sub">${esc(r.turma || '')}</div></td>
+        <td><span class="selo ${r.tipo === 'item' ? 'selo-alerta' : 'selo-info'}">${esc(rotuloRec(r))}</span> ${esc(r.texto)}${r.tipo === 'aviso' && r.conferir ? '<div class="sub">Conferir na saída</div>' : ''}</td>
+        <td><span class="selo ${SIT_REC[r.situacao]?.[0] || ''}">${esc(SIT_REC[r.situacao]?.[1] || r.situacao)}</span>${baixaRec(r) ? `<div class="sub">${esc(baixaRec(r))}</div>` : ''}</td>
+        <td class="acoes">${r.status === 'aberto' ? `<button class="btn btn-secundario" data-acao="baixa-recado" data-id="${r.id}">Dar baixa</button>
+          <button class="btn btn-secundario" data-acao="edit-recado" data-id="${r.id}">Editar</button>
+          <button class="btn btn-terciario" data-acao="excluir-recado" data-id="${r.id}">Excluir</button>` : ''}</td></tr>`).join('') || vazio(5, msg)}
+      </table>`;
+  }
   let verificacaoAtual = null;
   let dadosUsuarios = { usuarios: [], perfis: [] };
   let dadosDispositivos = { dispositivos: [], modelos: [], resumo: {} };
@@ -100,7 +128,7 @@
       : tipo === 'acessos-func' ? `${queryFunc().replace(/&atrasados=1?/, '')}&resultado=${filtros.resultadoF}&tipo=funcionario`
       : `${queryHistorico()}&resultado=${filtros.resultado}&tipo=${tipoAcessosAlunos()}`;
     const rel = tipo === 'acessos-func' ? 'acessos' : tipo;
-    const r = await fetch(`/api/relatorio/${rel}.xlsx?${qs}`, { credentials: 'same-origin' });
+    const r = await fetch(tipo === 'recados' ? `/api/recados/exportar.xlsx?${new URLSearchParams(recFiltros)}` : `/api/relatorio/${rel}.xlsx?${qs}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Falha ao gerar planilha');
     const nome = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '')?.[1] || `${tipo}.xlsx`;
     const url = URL.createObjectURL(await r.blob());
@@ -113,10 +141,19 @@
     const w = window.open('', '_blank');
     if (!w) return toast('Permita pop-ups para gerar o PDF');
     const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
-    const periodo = filtros.inicio === filtros.fim ? fmtD(filtros.inicio) : `${fmtD(filtros.inicio)} a ${fmtD(filtros.fim)}`;
+    let periodo = filtros.inicio === filtros.fim ? fmtD(filtros.inicio) : `${fmtD(filtros.inicio)} a ${fmtD(filtros.fim)}`;
     const marca = identidade.logo ? `<img src="${location.origin}/marca/${encodeURIComponent(identidade.logo)}" alt="">` : `<strong>${esc(identidade.nomeEscola)}</strong>`;
     let titulo, cab, linhas, resumo = '';
-    if (tipo === 'retiradas') {
+    if (tipo === 'recados') {
+      const { lista, resumo: rs } = recadosAtual;
+      titulo = recFiltros.situacao === 'aberto' ? 'Recados em aberto' : 'Relatório de recados e itens para devolver';
+      periodo = recFiltros.situacao === 'aberto' ? 'em aberto agora' : recFiltros.inicio === recFiltros.fim ? fmtD(recFiltros.inicio) : `${fmtD(recFiltros.inicio)} a ${fmtD(recFiltros.fim)}`;
+      resumo = `<div class="resumo">${[['Recados', rs.total], ['Em aberto', rs.aberto], ['Conferidos', rs.conferido], ['Devolvidos', rs.devolvido], ['Não devolvidos', rs.nao_devolvido], ['Exibidos na saída', rs.visto], ['Sem saída / não conferidos', (rs.expirado || 0) + (rs.nao_conferido || 0)]]
+        .map(([t, n]) => `<div><span>${t}</span><b>${n ?? 0}</b></div>`).join('')}</div>`;
+      cab = ['Criado em', 'Aluno (turma)', 'Tipo', 'Recado', 'Origem', 'Situação', 'Baixa'];
+      linhas = lista.map((r) => [`${fmtDHrec(r.criado_em)}${r.criado_por_nome ? ' · ' + r.criado_por_nome : ''}`, `${r.aluno || '—'}${r.turma ? ' (' + r.turma + ')' : ''}`, rotuloRec(r),
+        `${r.texto}${r.tipo === 'aviso' && r.conferir ? ' (conferir na saída)' : ''}`, ORIGEM_REC[r.origem] || '', SIT_REC[r.situacao]?.[1] || r.situacao, baixaRec(r)]);
+    } else if (tipo === 'retiradas') {
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
@@ -151,7 +188,7 @@
         e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
     }
     const nomeLeitorFiltro = filtros.dispositivo ? (dados.dispositivos.find((d) => String(d.id) === String(filtros.dispositivo))?.nome || '') : '';
-    const filtrosTxt = [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`,
+    const filtrosTxt = tipo === 'recados' ? [recFiltros.situacao && SIT_REC[recFiltros.situacao]?.[1], recFiltros.tipo && TIPO_REC[recFiltros.tipo], recFiltros.categoria && CAT_REC[recFiltros.categoria], recFiltros.busca && `busca "${recFiltros.busca}"`].filter(Boolean).join(' · ') : [nomeLeitorFiltro && `leitor ${nomeLeitorFiltro}`,
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
@@ -387,7 +424,7 @@
           <button class="btn btn-primario" data-acao="novo-aluno">Novo aluno</button></div>
         <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Horário</th><th>Responsáveis</th><th></th></tr>
         ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.cpf, a.turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}">
-          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}</td><td>${esc(a.turma || '—')}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
+          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}${a.itens_abertos ? ` <span class="selo selo-alerta" title="Itens para devolver em aberto (aba Recados)">${a.itens_abertos === 1 ? '1 item a devolver' : a.itens_abertos + ' itens a devolver'}</span>` : ''}</td><td>${esc(a.turma || '—')}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
           <td>${resps(a).map((r) => `<span class="selo">${esc(r.nome)}</span>`).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum aluno cadastrado.')}
         <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum aluno encontrado.</td></tr>
@@ -417,6 +454,51 @@
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
         <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhuma turma encontrada.</td></tr>
         </table>`;
+    },
+    async recados() {
+      const [hist, ab] = await Promise.all([api('GET', `/api/recados?${new URLSearchParams(recFiltros)}`), api('GET', '/api/recados?situacao=aberto')]);
+      retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
+      recadosAtual = { ...hist, abertos: ab.lista };
+      const rs = ab.resumo, h = hist.resumo;
+      const sel = (nome, mapa, todos) => `<select class="campo" name="${nome}"><option value="">${todos}</option>${Object.entries(mapa).map(([v, t]) => `<option value="${v}" ${recFiltros[nome] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+      const soAbertos = recFiltros.situacao === 'aberto';
+      return `<div class="barra"><h2>Recados e itens para devolver</h2><button class="btn btn-primario" data-acao="novo-recado">Novo recado</button></div>
+        <p class="dica" style="margin:-4px 0 var(--s-md)">O recado fica no <b>aluno</b>: aparece no card de qualquer responsável autorizado que vier buscá-lo. Avisos valem até o fim do dia; itens para devolver ficam em aberto até a baixa.
+          Itens e avisos marcados com "conferir na saída" bloqueiam o botão Entregue do painel até o porteiro conferir.</p>
+        <div class="resumo">
+          <div class="cartao"><div class="t-eyebrow">Em aberto agora</div><div class="num">${rs.abertosAgora}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Itens para devolver</div><div class="num">${rs.itensAbertos}</div></div>
+          <div class="cartao"><div class="t-eyebrow">Itens de dias anteriores</div><div class="num"${rs.itensAntigos ? ' style="color:var(--alerta)"' : ''}>${rs.itensAntigos}</div></div>
+        </div>
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Em aberto agora</h3></div>
+          ${tabelaRecados(ab.lista, 'Nenhum recado em aberto.')}</div>
+        <div class="secao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Histórico</h3>
+            <button class="btn btn-secundario" data-exportar="recados" data-formato="xlsx">${icone('planilha')} Excel</button>
+            <button class="btn btn-secundario" data-exportar="recados" data-formato="pdf">${icone('documento')} PDF</button></div>
+          <form class="cartao filtros" id="form-recados">
+            <label class="l">De<input class="campo" type="date" name="inicio" value="${recFiltros.inicio}" ${soAbertos ? 'disabled' : ''}></label>
+            <label class="l">Até<input class="campo" type="date" name="fim" value="${recFiltros.fim}" ${soAbertos ? 'disabled' : ''}></label>
+            <div class="atalhos"><span class="dica">Atalhos</span><div>
+              <button type="button" class="btn btn-terciario" data-periodo="hoje">Hoje</button>
+              <button type="button" class="btn btn-terciario" data-periodo="7">7 dias</button>
+              <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
+            <label class="l">Situação${sel('situacao', Object.fromEntries(Object.entries(SIT_REC).map(([k, v]) => [k, k === 'aberto' ? 'Em aberto agora (qualquer data)' : v[1]])), 'Todas')}</label>
+            <label class="l">Tipo${sel('tipo', TIPO_REC, 'Todos')}</label>
+            <label class="l">Categoria${sel('categoria', CAT_REC, 'Todas')}</label>
+            <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Aluno, turma, texto, quem registrou ou deu baixa, responsável, motivo…" value="${esc(recFiltros.busca)}"></label>
+            <button class="btn btn-primario">Filtrar</button>
+            <button type="button" class="btn btn-terciario" data-acao="limpar-recados">Limpar filtros</button>
+          </form>
+          <div class="resumo">
+            <div class="cartao"><div class="t-eyebrow">Recados</div><div class="num">${h.total}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Conferidos</div><div class="num">${h.conferido}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Devolvidos</div><div class="num">${h.devolvido}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Não devolvidos</div><div class="num">${h.nao_devolvido}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Exibidos na saída</div><div class="num">${h.visto}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Sem saída / não conferidos</div><div class="num">${h.expirado + h.nao_conferido}</div></div>
+          </div>
+          ${tabelaRecados(hist.lista, soAbertos ? 'Nenhum recado em aberto.' : 'Nenhum recado no período.')}</div>
+        ${retencaoAtual ? `<p class="dica">${esc(retencaoAtual.texto)}</p>` : ''}`;
     },
     async eventos() {
       const qs = queryHistorico();
@@ -1114,6 +1196,21 @@
       $('#f-status').onchange = (e) => { filtros.status = e.target.value; render(); };
       $('#f-resultado').onchange = (e) => { filtros.resultado = e.target.value; render(); };
     }
+    const frc = $('#form-recados');
+    if (frc) {
+      frc.onsubmit = (e) => { e.preventDefault(); lerFiltrosRec(frc); render(); };
+      for (const n of ['situacao', 'tipo', 'categoria']) frc[n].onchange = () => frc.requestSubmit();
+      frc.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
+        lerFiltrosRec(frc);
+        const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
+        recFiltros.fim = iso(hoje);
+        recFiltros.inicio = b.dataset.periodo === 'hoje' ? iso(hoje)
+          : b.dataset.periodo === '7' ? iso(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6))
+          : iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+        if (recFiltros.situacao === 'aberto') recFiltros.situacao = '';
+        render();
+      });
+    }
     const fu = $('#form-func');
     if (fu) {
       const ler = () => { filtros.inicio = fu.inicio.value || hojeISO(); filtros.fim = fu.fim.value || filtros.inicio; filtros.busca = fu.busca.value.trim();
@@ -1271,6 +1368,61 @@
     $('#f-extra', f).innerHTML = '<button type="button" class="btn btn-perigo" data-del>Excluir</button>';
     $('[data-del]', f).onclick = async () => { if (confirm(msg)) { await api('DELETE', url); $('#dlg').close(); await carregar(); render(); } };
   };
+
+  function formRecado(r = {}) {
+    const novo = !r.id;
+    abrirDialogo(`<h3>${novo ? 'Novo recado' : 'Editar recado'}</h3>
+      ${novo ? `<div class="l">Alunos <span class="dica">o recado aparece para qualquer responsável que vier buscá-los</span>
+          ${dados.alunos.length ? '<input class="campo busca-alunos" type="search" data-rec-busca placeholder="Pesquisar aluno ou turma" autocomplete="off">' : ''}
+          <div class="lista-alunos">${dados.alunos.map((a) => `<label data-txt="${esc([a.nome, a.turma].join(' ').toLowerCase())}"><input type="checkbox" name="rec-aluno" value="${a.id}">${esc(a.nome)} <span class="dica">${esc(a.turma || '')}</span></label>`).join('')
+            || '<span class="dica">Nenhum aluno cadastrado.</span>'}</div></div>
+        <div class="linha"><label class="l">Tipo<select class="campo" name="tipo"><option value="aviso">Aviso</option><option value="item">Item para devolver</option></select></label>`
+        : `<p class="dica" style="margin:0">${esc(r.aluno || '')} · ${esc(rotuloRec(r))}</p><div class="linha">`}
+        <label class="l" data-categoria>Categoria<select class="campo" name="categoria">${Object.entries(CAT_REC).map(([v, t]) => `<option value="${v}" ${r.categoria === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label class="l">Texto<textarea class="campo" name="texto" maxlength="300" rows="3" required placeholder="Ex.: Entregar bilhete da reunião de pais">${esc(r.texto || '')}</textarea></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="conferir" ${r.conferir ? 'checked' : ''}> Conferir na saída (bloqueia o botão Entregue até o porteiro conferir)</label>
+      <p class="dica" style="margin:0" data-dica-item>Itens para devolver sempre exigem conferência: na saída o porteiro marca Devolvido ou Não devolvido (com motivo).</p>`,
+      async (f) => {
+        const tipo = novo ? f.tipo.value : r.tipo;
+        const corpo = { categoria: tipo === 'item' ? f.categoria.value : null, texto: f.texto.value, conferir: f.conferir.checked };
+        if (novo) {
+          const alunos = [...f.querySelectorAll('[name=rec-aluno]:checked')].map((i) => Number(i.value));
+          if (!alunos.length) throw new Error('Selecione ao menos um aluno');
+          await api('POST', '/api/recados', { ...corpo, tipo, alunos });
+          toast(alunos.length > 1 ? `Recado criado para ${alunos.length} alunos` : 'Recado criado');
+        } else { await api('PUT', `/api/recados/${r.id}`, corpo); toast('Recado salvo'); }
+      },
+      (f) => {
+        const ajustar = () => {
+          const item = (novo ? f.tipo.value : r.tipo) === 'item';
+          f.querySelector('[data-categoria]').hidden = !item; f.querySelector('[data-dica-item]').hidden = !item;
+          if (item) f.conferir.checked = true; f.conferir.disabled = item;
+        };
+        if (novo) {
+          f.tipo.onchange = () => { if (f.tipo.value === 'aviso') f.conferir.checked = false; ajustar(); };
+          const b = f.querySelector('[data-rec-busca]');
+          if (b) b.oninput = () => { const t = b.value.toLowerCase().trim(); f.querySelectorAll('.lista-alunos label').forEach((l) => { l.hidden = !!t && !l.dataset.txt.includes(t); }); };
+        }
+        ajustar();
+      });
+  }
+  function baixaRecado(r) {
+    const item = r.tipo === 'item';
+    abrirDialogo(`<h3>Dar baixa</h3><p style="margin:0">${esc(r.aluno || '')}: <b>${esc(r.texto)}</b></p>
+      ${item ? `<div class="linha"><label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="radio" name="acao" value="devolvido" checked> Devolvido</label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="radio" name="acao" value="nao_devolvido"> Não devolvido</label></div>
+        <label class="l" data-motivo hidden>Motivo<input class="campo" name="motivo" maxlength="200" placeholder="Ex.: responsável preferiu deixar na escola"></label>`
+        : '<p class="dica" style="margin:0">O aviso fica registrado como conferido por você.</p>'}`,
+      async (f) => {
+        const acao = item ? f.acao.value : 'conferido';
+        await api('POST', `/api/recados/${r.id}/resolver`, { acao, motivo: item ? f.motivo.value : undefined });
+        toast('Baixa registrada');
+      },
+      (f) => {
+        if (item) f.querySelectorAll('[name=acao]').forEach((x) => { x.onchange = () => { const nd = f.acao.value === 'nao_devolvido'; f.querySelector('[data-motivo]').hidden = !nd; f.motivo.required = nd; }; });
+      });
+    $('#f-salvar').textContent = 'Dar baixa';
+  }
 
   function formTurma(t = {}) {
     abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
@@ -1576,6 +1728,8 @@
         Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked });
         if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
       }
+      const frc = $('#form-recados');
+      if (frc) { const antes = JSON.stringify(recFiltros); lerFiltrosRec(frc); if (JSON.stringify(recFiltros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); } }
       if (ex.dataset.formato === 'pdf') return gerarPdf(ex.dataset.exportar);
       ex.disabled = true;
       try { await baixarExcel(ex.dataset.exportar); toast('Planilha gerada'); } catch (err) { toast('Erro: ' + err.message); } finally { ex.disabled = false; }
@@ -1611,6 +1765,15 @@
         case 'edit-usuario': return formUsuario(dadosUsuarios.usuarios.find((u) => u.id === id));
         case 'novo-perfil': return formPerfil();
         case 'edit-perfil': return formPerfil(dadosUsuarios.perfis.find((p) => p.id === id));
+        case 'novo-recado': return formRecado();
+        case 'edit-recado': return formRecado(recPorId(id));
+        case 'baixa-recado': return baixaRecado(recPorId(id));
+        case 'excluir-recado': {
+          const r = recPorId(id);
+          if (!confirm(`Excluir o recado de ${r?.aluno || 'aluno'}?\n\n"${r?.texto || ''}"\n\nUse só para recado registrado por engano: o que teve baixa fica no histórico.`)) return;
+          await api('DELETE', `/api/recados/${id}`); toast('Recado excluído'); await carregar(); return render();
+        }
+        case 'limpar-recados': Object.assign(recFiltros, { situacao: '', tipo: '', categoria: '', busca: '' }); return render();
         case 'nova-turma': return formTurma();
         case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
         case 'novo-aluno': return formAluno();

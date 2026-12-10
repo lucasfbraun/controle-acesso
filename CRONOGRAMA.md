@@ -29,7 +29,7 @@
 | 7 | Implantação: serviço Windows, senha inicial, guia de instalação, testes automatizados | 28/11 | Concluído (falta instalar o serviço no PC da escola) |
 | 8 | LGPD e segurança (termo, retenção de dados, cifrar senhas dos leitores, HTTPS) | 28/11 | Concluído (falta a escola colher os termos) |
 | 9 | Piloto na escola (uma turma, uma semana) e ajustes | 08/12 – 19/12 | Pendente |
-| 10 | Recados do aluno e itens para devolver (observação da entrada na saída, conferência obrigatória) — só SIPRE | 09/12 – 10/12 | Em andamento |
+| 10 | Recados do aluno e itens para devolver (observação da entrada na saída, conferência obrigatória) — só SIPRE | 09/12 – 10/12 | Concluído |
 
 ---
 
@@ -317,15 +317,15 @@ Tudo o que dependia de desenvolvimento foi resolvido em 28/11. O que resta depen
 - [x] Guia de instalação completo em `docs/INSTALACAO.md`
 - [x] 10 testes automatizados (`npm test`), incluindo integração com servidor isolado
 
-### Fase 10 — Recados e itens para devolver (SIPRE) — em andamento
+### Fase 10 — Recados e itens para devolver (SIPRE) — concluído
 Regra: a observação digitada na entrega e os recados cadastrados pela secretaria aparecem em todo card seguinte do aluno, com qualquer responsável autorizado. O que foi marcado "Conferir na saída" e todo item para devolver bloqueiam o "Entregue" da saída até o conferente marcar "Li e conferi" ou "Devolvido"/"Não devolvido" (com motivo). Aviso vale no dia; item fica em aberto até a baixa.
 - [x] Etapa 1 — Banco e regras no servidor: tabela de recados ligada ao aluno, validade (aviso no dia, item até a baixa), recados nos cards, bloqueio do "Entregue" no servidor, correção de tipo da passagem, permissão "recados", tempo real
 - [x] Etapa 2 — Painel — card de entrega: observação vira recado do aluno, "Conferir na saída", "+ Item para devolver" (categoria e descrição, escolha dos irmãos)
 - [x] Etapa 3 — Painel — card de saída: bloco "Recados" (observação da entrada, recados da secretaria, itens em aberto), "Li e conferi", "Devolvido"/"Não devolvido" com motivo, "Entregue" bloqueado até conferir
 - [x] Etapa 4 — Painel — apoio: "Mudar para retirada/entrega" no card e contador "Recados (N)" com a lista do dia (só leitura)
-- [ ] Etapa 5 — Admin — aba "Recados": em aberto agora, criar/editar/excluir, dar baixa, histórico com filtros, Excel e PDF; selo de item em aberto na lista de alunos
-- [ ] Etapa 6 — Integração: retenção (LGPD), backup, redefinir banco, exclusão de aluno, perfis padrão
-- [ ] Etapa 7 — Testes automáticos, conferência no navegador, documentação, pacotes (.sipre, Linux, .exe)
+- [x] Etapa 5 — Admin — aba "Recados": em aberto agora, criar/editar/excluir, dar baixa, histórico com filtros, Excel e PDF; selo de item em aberto na lista de alunos
+- [x] Etapa 6 — Integração: retenção (LGPD), backup, redefinir banco, exclusão de aluno, perfis padrão
+- [x] Etapa 7 — Testes automáticos, conferência no navegador, documentação, pacotes (.sipre, Linux, .exe)
 
 ### Fase 8 — LGPD e segurança — concluída
 - [x] Retenção configurável com eliminação automática a cada 6 horas; política exibida no Histórico, Excel e PDF, com alerta quando o período escolhido é anterior ao limite
@@ -345,6 +345,7 @@ Regra: a observação digitada na entrega e os recados cadastrados pela secretar
 
 | Data | Atualização |
 |---|---|
+| 09/12/2026 (50) | Fase 10 concluída — Recados e itens para devolver. O recado fica no aluno e aparece no card de qualquer responsável autorizado (pai entrega, avó retira: a avó vê). Painel: observação da entrada com "Conferir na saída", "+ Item para devolver" (remédio, objeto, documento), bloco Recados na saída com Li e conferi / Devolvido / Não devolvido (motivo) e o Entregue bloqueado até conferir; recados iguais de irmãos agrupados; "É uma retirada?/É uma entrega?"; botão Recados (N) com a lista do dia. Admin: aba Recados (permissão `recados`, já no perfil Secretaria) com em aberto agora, novo recado para vários alunos, editar, excluir, dar baixa, histórico com filtros, Excel/PDF e selo "item a devolver" na lista de alunos. Retenção (itens em aberto preservados), redefinição e exclusão do aluno. Teste F59; conferido em navegador nos dois modos. |
 | 09/12/2026 (49) | Cores por item do menu do admin (Identidade visual): cada aba com fonte e fundo próprios, normal e ao passar o mouse (também na aba aberta), separados para o modo claro e o escuro (`menuItens`; CSS por `nav button[data-aba]` com variáveis `--mi-*` e `initial` para cair na cor geral sem vazar entre modos). Tabela com alternância de modo, copiar do outro modo, × e Limpar; prévia do menu completo com aviso de contraste por item. Sem cor de mouse, o item mantém a sua cor. Conferido em navegador nos dois modos; teste F23 ampliado. |
 | 09/12/2026 (48) | Identidade visual → Menu da administração: cor da fonte das abas e cor ao passar o mouse (também na aba aberta), separadas para o modo claro e o escuro; em branco = cor padrão do tema (`--menu-texto`/`--menu-hover` em /identidade.css, o bloco do escuro sempre emitido para a cor do claro não vazar). Prévia do menu nos dois modos com aviso de pouco contraste; "Restaurar cores padrão" inclui o menu. Conferido em navegador nos dois modos; teste F23 ampliado. |
 | 09/12/2026 (47) | Cadastros com campos obrigatórios e CPF do aluno. Aluno: nome, CPF, turma, horário de entrada e de saída (a saída da turma vem sugerida). Responsável: nome, parentesco, CPF e telefone. Funcionário: nome, cargo, documento, telefone e jornada. CPF com máscara no formulário, conferência dos dígitos verificadores no servidor, gravado como 000.000.000-00 e único entre alunos e entre responsáveis. Edição parcial pela API mantém os campos não enviados; cadastros antigos incompletos continuam funcionando e são completados ao editar. Novo teste de validação; demais testes completam os campos automaticamente. |

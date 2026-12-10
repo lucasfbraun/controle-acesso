@@ -1138,6 +1138,10 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
 
 test('[F59] recados do aluno: observação da entrada na saída, itens para devolver e conferência obrigatória', async () => {
   const espera = () => new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
+  // Telas: aba Recados no admin; contador e lista do dia no painel
+  assert.match(await (await fetch(B + '/admin')).text(), /data-aba="recados" data-perm="recados"/);
+  const painelHtml = await (await fetch(B + '/painel.html')).text();
+  assert.match(painelHtml, /id="btn-recados"/); assert.match(painelHtml, /id="dlg-recados"/);
   const tur = (await adm('POST', '/api/turmas', { nome: 'Turma Recados', periodo: 'Manhã', horario_saida: '12:00' })).corpo.id;
   const ana = (await adm('POST', '/api/alunos', { nome: 'Ana Recado', turma_id: tur, horario_entrada: '07:30', horario_saida: '12:00' })).corpo.id;
   const beto = (await adm('POST', '/api/alunos', { nome: 'Beto Recado', turma_id: tur, horario_entrada: '07:30', horario_saida: '12:00' })).corpo.id;

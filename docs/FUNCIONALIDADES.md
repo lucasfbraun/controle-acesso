@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **58 funcionalidades**, 64 testes.
+Total: **59 funcionalidades**, 65 testes.
 
 ## Acesso
 
@@ -52,6 +52,7 @@ Total: **58 funcionalidades**, 64 testes.
 | F19 | **Confirmar entrega** — Entregue, observação e desfazer, registrando quem confirmou. | Painel da TV | `painel.entregar` | fila de retirada, entrega, observação e desfazer |
 | F20 | **Atualização em tempo real** — Fila e status dos leitores enviados por SSE com reconexão automática. | Painel da TV | `painel.ver` | atualização em tempo real (SSE) |
 | F38 | **Som, relógio e tempo de espera** — Aviso sonoro a cada chegada, relógio e contador de espera com cores. | Painel da TV | `painel.ver` | — |
+| F59 | **Recados e itens para devolver** — Recado fica no aluno e aparece no card de qualquer responsável autorizado: observação da entrada (opção conferir na saída), itens deixados na entrega (remédio, objeto, documento) e avisos da secretaria. Na saída o Entregue fica bloqueado até Li e conferi / Devolvido / Não devolvido (com motivo); avisos valem o dia, itens até a baixa; correção É uma retirada?/É uma entrega?; recados do dia no painel; aba Recados com em aberto, baixa, edição, histórico, Excel/PDF e selo na lista de alunos; retenção, redefinição e exclusão do aluno. | Painel (cards e botão Recados) · Admin → Recados | `painel.entregar / recados` | recados do aluno: observação da entrada na saída, itens para devolver e conferência obrigatória |
 | F47 | **Aviso de aluno já retirado hoje** — Aluno pode ter vários responsáveis. Se já foi entregue hoje e outro responsável (ou o mesmo) passa no leitor, o card fica invertido na paleta SIPRE (preto/claro com faixa verde) com "já foi retirado(a) hoje por X às HH:MM"; com vários alunos, só os já retirados ficam marcados. Vale só para o dia; desfazer a entrega remove o aviso. | Painel de retirada | `painel` | aluno com vários responsáveis: painel avisa que já foi retirado hoje<br>retirado só vale para hoje |
 
 ## Relatórios

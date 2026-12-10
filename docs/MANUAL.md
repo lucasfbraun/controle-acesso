@@ -22,6 +22,7 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    3. [Observações e desfazer](#33-observações-e-desfazer)
    4. [Avisos especiais](#34-avisos-especiais)
    5. [Som e tela cheia](#35-som-e-tela-cheia)
+   6. [Recados e itens para devolver](#36-recados-e-itens-para-devolver)
 4. [Cadastros](#4-cadastros)
    1. [Turmas, horários de saída e tolerâncias](#41-turmas-horários-de-saída-e-tolerâncias)
    2. [Alunos](#42-alunos)
@@ -30,6 +31,7 @@ Este manual explica como usar o sistema no dia a dia da escola: o painel de reti
    5. [Fotos: como tirar uma boa foto](#45-fotos-como-tirar-uma-boa-foto)
    6. [Inativar, reativar e excluir](#46-inativar-reativar-e-excluir)
    7. [Termo de consentimento (LGPD)](#47-termo-de-consentimento-lgpd)
+   8. [Recados da secretaria](#48-recados-da-secretaria)
 5. [Leitores faciais (Dispositivos)](#5-leitores-faciais-dispositivos)
    1. [Licenças](#51-licenças)
    2. [Cadastrar um leitor](#52-cadastrar-um-leitor)
@@ -150,7 +152,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
 ### 3.3 Observações e desfazer
 
-- **Observação:** escreva no campo do cartão (ex.: "levou também o irmão", "autorizado por telefone"). Fica gravada no histórico.
+- **Observação:** escreva no campo do cartão (ex.: "levou também o irmão", "autorizado por telefone"). Fica gravada no histórico. Num cartão de **entrega**, a observação também vira **recado do aluno** e aparece na saída (ver 3.6).
 - **Desfazer:** em **Entregues hoje**, clique no botão de voltar ao lado da entrega e confirme. O responsável volta para a fila.
 
 ### 3.4 Avisos especiais
@@ -162,12 +164,34 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 | **"Atrasado N min"** | O responsável chegou depois do horário do aluno, além da tolerância | Apenas informativo; fica registrado no histórico |
 | **"Adiantado N min"** (azul) | Chegou antes do horário do aluno, além da tolerância | Apenas informativo; fica registrado no histórico |
 | **"Entrega"** · "Veio entregar" | A passagem foi de manhã (antes do meio entre a entrada e a saída do aluno): o responsável trouxe o aluno | Confirme com **Entregue** como sempre; não conta como retirada |
+| **"Confira os recados"** (botão bloqueado) | O aluno tem recado ou item para devolver que exige conferência | Leia, marque **Li e conferi** ou **Devolvido/Não devolvido**; o botão **Entregue** libera sozinho (ver 3.6) |
 | **"Nenhum aluno vinculado"** | O responsável não tem alunos ligados ao cadastro | Verifique o cadastro com a secretaria |
 
 ### 3.5 Som e tela cheia
 
 - Clique em **Ativar som** uma vez: a cada chegada toca um aviso. Depois disso, o som fica lembrado naquele navegador.
 - **Tela cheia:** o painel aberto pela administração já entra em tela cheia, e a administração continua em tela cheia ao voltar. Se sair dela (tecla **Esc** ou **F11**), no computador da escola basta clicar na tela que ela volta; em outros computadores, use o botão de **tela cheia** no topo da administração (ao lado do botão de tema).
+
+### 3.6 Recados e itens para devolver
+
+O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de manhã e a avó vem buscá-lo, o recado aparece no cartão da avó (e de qualquer outro responsável autorizado).
+
+**Na entrega (manhã)** — cartão marcado **Entrega**:
+- **Observação da entrada:** o que for escrito no campo aparece na saída. Marque **Conferir na saída** quando o porteiro da saída precisar confirmar que leu (ex.: "teve febre à noite, ligar se piorar").
+- **+ Item para devolver:** registre remédio, objeto ou documento deixado pelo responsável (ex.: "Dipirona gotas, dar às 10h"). Com irmãos no cartão, marque de qual aluno é. Registrou por engano? Use **Remover** no próprio cartão.
+- O que foi registrado aparece no cartão em **Registrado nesta entrega (aparece na saída)**.
+
+**Na saída (retirada)** — o cartão mostra o bloco **Recados**:
+- **Item para devolver:** entregue o item e clique **Devolvido**. Se não for devolvido (ex.: o responsável pediu para deixar na escola), clique **Não devolvido** e informe o motivo; o item fica registrado no histórico.
+- **Aviso com conferência:** leia e marque **Li e conferi**.
+- **Aviso sem conferência:** só aparece; ao entregar o aluno fica registrado como **exibido na saída**.
+- Enquanto houver algo para conferir, o botão mostra **Confira os recados** e fica bloqueado. Recados iguais de irmãos aparecem numa linha só (uma conferência vale para todos).
+
+**Validade:** avisos valem até o fim do dia; itens para devolver ficam em aberto até a baixa (inclusive nos dias seguintes).
+
+**Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). Se o responsável veio buscar o aluno mais cedo, clique **É uma retirada?** no cartão; se veio entregar atrasado, **É uma entrega?**. Os recados passam a ser conferidos nesse cartão.
+
+**Recados do dia:** o botão **Recados (N)** no topo do painel lista o que está em aberto e o que já foi resolvido hoje (só leitura).
 
 ---
 
@@ -245,6 +269,15 @@ O sistema reduz a foto automaticamente (limite de 100 KB). Se o leitor recusar a
 ### 4.7 Termo de consentimento (LGPD)
 
 Fotos de rosto são dados pessoais sensíveis. Ao receber o termo assinado, marque **Termo de consentimento assinado** no cadastro (a data fica registrada). Cadastros sem termo mostram o selo **"Sem termo"**.
+
+### 4.8 Recados da secretaria
+
+Aba **Recados** (permissão *Recados*; o perfil Secretaria já tem):
+- **Novo recado:** escolha um ou mais alunos (pesquise por nome ou turma), o tipo (**Aviso** ou **Item para devolver**, com categoria), o texto e, para avisos, se exige **Conferir na saída**. Exemplo: "Entregar bilhete da reunião de pais". Aparece no cartão de qualquer responsável que vier buscar o aluno.
+- **Em aberto agora:** tudo que ainda vai aparecer na saída, com **Dar baixa** (ex.: o item já foi devolvido de outra forma), **Editar** e **Excluir** (só para recado registrado por engano; o que teve baixa fica no histórico).
+- **Itens de dias anteriores:** itens que ficaram na escola e ainda não voltaram; confira com a família.
+- **Histórico:** filtros por período, situação (conferido, devolvido, não devolvido, exibido na saída, expirou sem saída, não conferido), tipo, categoria e busca; exportação para **Excel** e **PDF**.
+- Na lista de **Alunos**, o selo **"1 item a devolver"** mostra quem tem item em aberto.
 
 ---
 
@@ -390,7 +423,7 @@ As mudanças aparecem na hora em todos os painéis abertos.
 
 ### 7.4 Retenção de dados
 
-Em **Backup → Retenção**: por quanto tempo o histórico e as fotos de eventos são guardados. Dados mais antigos são eliminados automaticamente (exigência de privacidade). A política aparece nos relatórios.
+Em **Backup → Retenção**: por quanto tempo o histórico e as fotos de eventos são guardados. Dados mais antigos são eliminados automaticamente (exigência de privacidade). Os recados seguem o prazo do histórico, exceto itens para devolver ainda em aberto, que só são eliminados depois da baixa. A política aparece nos relatórios.
 
 ### 7.5 Diagnóstico
 
