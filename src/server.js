@@ -11,7 +11,7 @@ import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, to
   listarFila, marcarEntregue, desfazerEntrega, salvarObservacao, corrigirMovimento, cardAguardando } from './eventos.js';
 import { criarRecados, obterRecado, editarRecado, excluirRecado, resolverRecado, consultarRecados, exportarRecadosXlsx, itensAbertosPorAluno, apagarRecadosDoAluno } from './recados.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
-import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico } from './relatorios.js';
+import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico, VINCULOS } from './relatorios.js';
 import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora } from './horarios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
@@ -280,7 +280,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     return r;
   };
 
-  /** Obrigatórios — responsável: nome, parentesco, CPF (único), telefone; funcionário: nome, cargo, documento, telefone e jornada. */
+  /** Obrigatórios — responsável: nome, parentesco, CPF (único), telefone; funcionário: nome, tipo (interno/prestador), cargo, documento, telefone e jornada. */
   const validarPessoa = (dados, atual = {}, id = null) => {
     const nome = exigir(dados.nome, atual.nome, 'Nome');
     const telefone = exigir(dados.telefone, atual.telefone, 'Telefone');
@@ -289,14 +289,16 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
       const documento = lerCpf(dados.documento === undefined ? atual.documento : dados.documento, 'CPF do responsável');
       const dup = db.prepare("SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND documento = ? AND id <> ?").get(documento, id ?? 0);
       if (dup) throw erro400(`CPF já cadastrado para o responsável ${dup.nome}`);
-      return { nome, telefone, parentesco, documento, cargo: atual.cargo ?? null, hr: { entrada: atual.horario_entrada ?? null, saida: atual.horario_saida ?? null } };
+      return { nome, telefone, parentesco, documento, cargo: atual.cargo ?? null, vinculo: null, hr: { entrada: atual.horario_entrada ?? null, saida: atual.horario_saida ?? null } };
     }
+    const vinculo = dados.vinculo === undefined ? atual.vinculo : dados.vinculo;
+    if (!VINCULOS[vinculo]) throw erro400('Tipo do funcionário obrigatório (interno ou prestador de serviço)');
     const cargo = exigir(dados.cargo, atual.cargo, 'Cargo');
     const documento = exigir(dados.documento, atual.documento, 'Documento');
     const hr = lerHorariosPessoa(dados, atual);
     if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
     if (!hr.saida) throw erro400('Horário de saída obrigatório');
-    return { nome, telefone, cargo, documento, parentesco: atual.parentesco ?? null, hr };
+    return { nome, telefone, cargo, vinculo, documento, parentesco: atual.parentesco ?? null, hr };
   };
 
   rota('GET', `/api/${rotaBase}`, () => {
@@ -309,12 +311,12 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   rota('POST', `/api/${rotaBase}`, async (req) => {
     const dados = await lerJson(req);
     const { foto, alunos, ativo, dispositivos, consentimento } = dados;
-    const { nome, documento, telefone, parentesco, cargo, hr } = validarPessoa(dados);
+    const { nome, documento, telefone, parentesco, cargo, vinculo, hr } = validarPessoa(dados);
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
     const f = foto ? salvarFoto(foto, prefixoFoto) : { nome: null }; // foto opcional: pode ser cadastrada depois
-    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(nome, documento, telefone, parentesco, cargo, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
+    const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, vinculo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(nome, documento, telefone, parentesco, cargo, vinculo, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
     const id = Number(r.lastInsertRowid);
     if (tipo === 'responsavel') { gravarVinculos(id, alunos); transmitirFila(); }
     agendarSync(id);
@@ -325,13 +327,13 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     const dados = await lerJson(req);
     const { foto, alunos, ativo, dispositivos, consentimento } = dados;
     const atual = obter(p.id);
-    const { nome, documento, telefone, parentesco, cargo, hr } = validarPessoa(dados, atual, Number(p.id));
+    const { nome, documento, telefone, parentesco, cargo, vinculo, hr } = validarPessoa(dados, atual, Number(p.id));
     const consentimentoEm = consentimento === undefined ? atual.consentimento_em : consentimento ? (atual.consentimento_em || agoraLocal()) : null;
     const disp = dispositivos === undefined ? atual.dispositivos : lerDispositivosPermitidos(dispositivos);
     let arq = atual.foto;
     if (foto) { arq = salvarFoto(foto, prefixoFoto).nome; apagarFoto(atual.foto); }
-    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, horario_entrada = ?, horario_saida = ?, sync_status = 'pendente' WHERE id = ?")
-      .run(nome, documento, telefone, parentesco, cargo, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);
+    db.prepare("UPDATE responsaveis SET nome = ?, documento = ?, telefone = ?, parentesco = ?, cargo = ?, vinculo = ?, foto = ?, ativo = ?, dispositivos = ?, consentimento_em = ?, horario_entrada = ?, horario_saida = ?, sync_status = 'pendente' WHERE id = ?")
+      .run(nome, documento, telefone, parentesco, cargo, vinculo, arq, ativo === false ? 0 : 1, disp, consentimentoEm, hr.entrada, hr.saida, p.id);
     if (tipo === 'responsavel' && alunos) gravarVinculos(Number(p.id), alunos);
     if (tipo === 'responsavel') transmitirFila(); // painéis abertos mostram os alunos vinculados na hora
     agendarSync(Number(p.id));

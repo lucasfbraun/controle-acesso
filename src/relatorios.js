@@ -8,6 +8,15 @@ const MOVIMENTO = { entrega: 'Entrega', retirada: 'Retirada' };
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const hoje = () => new Date().toLocaleDateString('sv-SE');
 
+/** Tipo do funcionário. */
+export const VINCULOS = { interno: 'Interno', prestador: 'Prestador de serviço' };
+
+/** Filtros de funcionário: tipo (interno/prestador) e cargo. */
+function filtroFuncionario({ vinculo, cargo }, cond, args) {
+  if (vinculo) { cond.push('r.vinculo = ?'); args.push(vinculo); }
+  if (cargo) { cond.push("lower(trim(COALESCE(r.cargo, ''))) = lower(?)"); args.push(cargo); }
+}
+
 /** Lê e valida filtros da query string. */
 export function lerFiltros(url) {
   const q = new URL(url, 'http://x').searchParams;
@@ -47,6 +56,8 @@ export function lerFiltros(url) {
     atrasados: q.get('atrasados') === '1',
     situacao: ['adiantado', 'no_horario', 'atrasado'].includes(q.get('situacao')) ? q.get('situacao') : '',
     movimento: ['entrega', 'retirada'].includes(q.get('movimento')) ? q.get('movimento') : '',
+    vinculo: VINCULOS[q.get('vinculo')] ? q.get('vinculo') : '',  // funcionário: interno | prestador
+    cargo: (q.get('cargo') || '').trim().slice(0, 80),           // funcionário: cargo exato (sem diferenciar maiúsculas)
     busca: (q.get('busca') || '').trim(),
     limite: Math.min(limite, 20000),
   };
@@ -117,7 +128,7 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   ORDER BY f.chegada DESC LIMIT ?`).all(...args, limite);
 }
 
-export function consultarAcessos({ inicio, fim, resultado, busca, tipo, dispositivo, turma, horaInicio, horaFim, limite = 5000 }) {
+export function consultarAcessos({ inicio, fim, resultado, busca, tipo, dispositivo, turma, horaInicio, horaFim, vinculo, cargo, limite = 5000 }) {
   const quando = "datetime(e.utc, 'unixepoch', 'localtime')";
   const cond = [`date(${quando}) BETWEEN ? AND ?`];
   const args = [inicio, fim];
@@ -129,10 +140,11 @@ export function consultarAcessos({ inicio, fim, resultado, busca, tipo, disposit
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
   if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = r.id AND a.turma_id = ?)'); args.push(turma); }
   filtroHorario(`strftime('%H:%M', ${quando})`, horaInicio, horaFim, cond, args);
+  filtroFuncionario({ vinculo, cargo }, cond, args);
   condicaoBusca(busca, ['r.nome', 'r.cargo', 'r.parentesco', 'r.documento', 'e.user_id', 'd.nome', ALUNOS_DE('r.id')], cond, args);
   return db.prepare(`
     SELECT e.id, ${quando} AS quando, e.user_id, e.liberado, e.metodo, e.erro, e.origem,
-           r.nome AS responsavel, r.tipo AS tipo_pessoa, r.cargo, r.parentesco, d.nome AS dispositivo
+           r.nome AS responsavel, r.tipo AS tipo_pessoa, r.cargo, r.vinculo, r.parentesco, d.nome AS dispositivo
       FROM eventos e LEFT JOIN responsaveis r ON r.id = e.responsavel_id LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
      WHERE ${cond.join(' AND ')}
   ORDER BY e.utc DESC, e.id DESC LIMIT ?`).all(...args, limite);
@@ -159,6 +171,8 @@ function descreverFiltros(f) {
   if (f.movimento) partes.push(f.movimento === 'entrega' ? 'só entregas' : 'só retiradas');
   if (f.resultado) partes.push(f.resultado === 'liberado' ? 'liberados' : 'negados');
   if (f.status) partes.push(f.status === 'entregue' ? 'entregues' : 'aguardando');
+  if (f.vinculo) partes.push(f.vinculo === 'interno' ? 'só internos' : 'só prestadores de serviço');
+  if (f.cargo) partes.push(`cargo ${f.cargo}`);
   if (f.busca) partes.push(`busca "${f.busca}"`);
   return partes.length ? ` (${partes.join(', ')})` : '';
 }
@@ -191,7 +205,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
   if (tipo === 'acessos') {
     const linhas = consultarAcessos(filtros).map((e) => [
       fmtData(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? `ID ${e.user_id}` : 'Não identificado'),
-      ROTULO_TIPO[e.tipo_pessoa] || 'Não identificado', e.cargo || e.parentesco || '', nomeLeitor(e),
+      e.tipo_pessoa === 'funcionario' && e.vinculo ? `Funcionário (${VINCULOS[e.vinculo].toLowerCase()})` : ROTULO_TIPO[e.tipo_pessoa] || 'Não identificado', e.cargo || e.parentesco || '', nomeLeitor(e),
       e.liberado ? 'Liberado' : 'Negado', e.liberado ? '' : (ERROS[e.erro] ?? `Código ${e.erro}`),
     ]);
     return {
@@ -225,14 +239,14 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
   }
   if (tipo === 'frequencia') {
     const fr = consultarFrequencia(filtros);
-    const linhas = fr.dias.map((d) => [fmtData(d.dia), d.funcionario, d.cargo || '', d.horario_entrada || '', d.entrada || '', ROTULO_SITUACAO[d.situacao_entrada] || '',
+    const linhas = fr.dias.map((d) => [fmtData(d.dia), d.funcionario, VINCULOS[d.vinculo] || '', d.cargo || '', d.horario_entrada || '', d.entrada || '', ROTULO_SITUACAO[d.situacao_entrada] || '',
       d.horario_saida || '', d.saida || '', ROTULO_SITUACAO[d.situacao_saida] || '', (d.intervalo || []).join(' '), d.passagens, d.situacao]);
     return {
       nome: `frequencia_funcionarios_${filtros.inicio}_${filtros.fim}.xlsx`,
       buffer: gerarXlsx({
         titulo: `${cab}Frequência de funcionários — ${periodo(filtros)}${descreverFiltros({ ...filtros, atrasados: false })}${filtros.atrasados ? ' (só ocorrências)' : ''}`,
         nomeAba: 'Frequência',
-        colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Funcionário', largura: 30 }, { titulo: 'Cargo', largura: 18 },
+        colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Funcionário', largura: 30 }, { titulo: 'Tipo', largura: 20 }, { titulo: 'Cargo', largura: 18 },
           { titulo: 'Entrada prevista', largura: 15 }, { titulo: 'Entrada', largura: 10 }, { titulo: 'Horário entrada', largura: 15 },
           { titulo: 'Saída prevista', largura: 14 }, { titulo: 'Saída', largura: 10 }, { titulo: 'Horário saída', largura: 14 },
           { titulo: 'Intervalo', largura: 16 }, { titulo: 'Passagens', largura: 11 }, { titulo: 'Situação', largura: 40 }],
@@ -302,9 +316,10 @@ export function consultarFrequencia(filtros) {
   const cond = [`date(${quando}) BETWEEN ? AND ?`, 'e.liberado = 1', "r.tipo = 'funcionario'"];
   const args = [inicio, fim];
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
+  filtroFuncionario(filtros, cond, args);
   condicaoBusca(busca, ['r.nome', 'r.cargo', 'r.documento'], cond, args);
   const linhas = db.prepare(`
-    SELECT r.id, r.nome AS funcionario, r.cargo, r.horario_entrada, r.horario_saida, date(${quando}) AS dia,
+    SELECT r.id, r.nome AS funcionario, r.cargo, r.vinculo, r.horario_entrada, r.horario_saida, date(${quando}) AS dia,
            group_concat(strftime('%H:%M', ${quando})) AS batidas, count(*) AS passagens
       FROM eventos e JOIN responsaveis r ON r.id = e.responsavel_id
      WHERE ${cond.join(' AND ')}
@@ -359,6 +374,7 @@ export function opcoesHistorico() {
     turmas: db.prepare('SELECT id, nome, periodo FROM turmas ORDER BY nome').all(),
     entregadores: db.prepare('SELECT DISTINCT entregue_por_nome AS nome FROM fila_retirada WHERE entregue_por_nome IS NOT NULL ORDER BY entregue_por_nome').all().map((r) => r.nome),
     leitores: db.prepare('SELECT id, nome FROM dispositivos ORDER BY nome').all(),
+    cargos: db.prepare("SELECT DISTINCT trim(cargo) AS c FROM responsaveis WHERE tipo = 'funcionario' AND sync_status <> 'remover' AND trim(COALESCE(cargo, '')) <> '' ORDER BY lower(trim(cargo))").all().map((r) => r.c),
   };
 }
 

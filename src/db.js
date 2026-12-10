@@ -89,6 +89,11 @@ db.exec(`
   const cols = db.prepare('PRAGMA table_info(responsaveis)').all().map((c) => c.name);
   if (!cols.includes('tipo')) db.exec("ALTER TABLE responsaveis ADD COLUMN tipo TEXT NOT NULL DEFAULT 'responsavel'");
   if (!cols.includes('cargo')) db.exec('ALTER TABLE responsaveis ADD COLUMN cargo TEXT');
+  // Funcionário: interno ou prestador de serviço (os já cadastrados viram internos)
+  if (!cols.includes('vinculo')) {
+    db.exec('ALTER TABLE responsaveis ADD COLUMN vinculo TEXT');
+    db.exec("UPDATE responsaveis SET vinculo = 'interno' WHERE tipo = 'funcionario'");
+  }
   if (!cols.includes('dispositivos')) db.exec('ALTER TABLE responsaveis ADD COLUMN dispositivos TEXT');
   // LGPD: data em que o termo de consentimento (foto/biometria) foi registrado
   if (!cols.includes('consentimento_em')) db.exec('ALTER TABLE responsaveis ADD COLUMN consentimento_em TEXT');

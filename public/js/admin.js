@@ -22,7 +22,7 @@
       + (mov ? `<div class="sub">${mov}${prev ? ' · prev. ' + esc(prev) : ''}</div>` : '');
   };
   const textoRetirada = (f) => [MOV[f.movimento], textoSituacao(f.situacao, f.diferenca_min), previstoDe(f) && `prev. ${previstoDe(f)}`].filter(Boolean).join(' · ');
-  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '' };
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '', vinculoF: '', cargoF: '', funcTipo: '' };
   let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
   // Recados e itens para devolver (aba Recados)
@@ -63,7 +63,8 @@
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
     turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
   const queryFunc = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
-    atrasados: filtros.ocorrencias ? '1' : '' }).toString();
+    atrasados: filtros.ocorrencias ? '1' : '', vinculo: filtros.vinculoF, cargo: filtros.cargoF }).toString();
+  const VINCULO = { interno: 'Interno', prestador: 'Prestador de serviço' };
   const tipoAcessosAlunos = () => filtros.tipo || 'nao_funcionario'; // aba de alunos: responsáveis e não identificados (sem funcionários)
   let historicoFunc = { fr: null, ev: [] };
   const hhmmTxt = (h) => h || '—';
@@ -174,12 +175,12 @@
       titulo = 'Frequência de funcionários';
       resumo = `<div class="resumo"><div><span>Funcionários</span><b>${fr.resumo.funcionarios ?? 0}</b></div><div><span>Dias registrados</span><b>${fr.resumo.registros ?? 0}</b></div>
         <div><span>Entradas atrasadas</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Entradas adiantadas</span><b>${fr.resumo.adiantados ?? 0}</b></div><div><span>Saídas adiantadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Sem entrada</span><b>${fr.resumo.semEntrada ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
-      cab = ['Data', 'Funcionário', 'Cargo', 'Entrada prevista', 'Entrada', 'Saída prevista', 'Saída', 'Passagens', 'Situação'];
-      linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada || '—', hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
+      cab = ['Data', 'Funcionário', 'Tipo', 'Cargo', 'Entrada prevista', 'Entrada', 'Saída prevista', 'Saída', 'Passagens', 'Situação'];
+      linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, VINCULO[d.vinculo] || '', d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada || '—', hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
     } else if (tipo === 'acessos-func') {
       titulo = 'Acessos de funcionários no leitor facial';
-      cab = ['Data', 'Hora', 'Funcionário', 'Cargo', 'Resultado', 'Leitor'];
-      linhas = historicoFunc.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''), e.cargo || '',
+      cab = ['Data', 'Hora', 'Funcionário', 'Tipo', 'Cargo', 'Resultado', 'Leitor'];
+      linhas = historicoFunc.ev.map((e) => [fmtD(e.quando), e.quando.slice(11, 19), e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''), VINCULO[e.vinculo] || '', e.cargo || '',
         e.liberado ? 'Liberado' : `Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : ''}`, e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—')]);
     } else {
       titulo = 'Relatório de acessos no leitor facial';
@@ -192,7 +193,7 @@
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
-      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.situacaoH && SO_SITUACAO[filtros.situacaoH], tipo === 'retiradas' && filtros.movimento && (filtros.movimento === 'entrega' ? 'só entregas' : 'só retiradas'), tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.situacaoH && SO_SITUACAO[filtros.situacaoH], tipo === 'retiradas' && filtros.movimento && (filtros.movimento === 'entrega' ? 'só entregas' : 'só retiradas'), tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.vinculoF && (filtros.vinculoF === 'interno' ? 'só internos' : 'só prestadores de serviço'), (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.cargoF && `cargo ${filtros.cargoF}`, tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
       @page { size: A4 ${tipo === 'acessos' || tipo === 'acessos-func' ? 'portrait' : 'landscape'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
@@ -403,16 +404,17 @@
     },
     funcionarios() {
       return `<div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
+        <select class="campo" data-busca-sit="tab-func" style="max-width:220px"><option value="">Todos os tipos</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${filtros.funcTipo === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <button class="btn btn-primario" data-acao="novo-func">Novo funcionário</button></div>
         <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
-        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th>Horário</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
-        ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
+        <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Tipo</th><th>Cargo</th><th>Horário</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
+        ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone, VINCULO[r.vinculo]].join(' ').toLowerCase())}" data-sit="${esc(r.vinculo || '')}"><td>${foto(r.foto)}</td>
           <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloFoto(r)}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
-          <td>${esc(r.cargo || '—')}</td><td>${faixaHorario(r.horario_entrada, r.horario_saida)}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
+          <td>${r.vinculo ? `<span class="selo${r.vinculo === 'prestador' ? ' selo-info' : ''}">${esc(VINCULO[r.vinculo])}</span>` : '<span class="sub">—</span>'}</td><td>${esc(r.cargo || '—')}</td><td>${faixaHorario(r.horario_entrada, r.horario_saida)}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
           <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
             ${botaoAtivo(r, 'funcionarios')}
-            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(7, 'Nenhum funcionário cadastrado.')}
-        <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
+            <button class="btn btn-secundario" data-acao="edit-func" data-id="${r.id}">Editar</button></td></tr>`).join('') || vazio(8, 'Nenhum funcionário cadastrado.')}
+        <tr class="sem-resultado" hidden><td colspan="8" class="vazio-td">Nenhum funcionário encontrado.</td></tr>
         </table>`;
     },
     alunos() {
@@ -627,6 +629,8 @@
             <button type="button" class="btn btn-terciario" data-periodo="mes">Este mês</button></div></div>
           <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
             ${opcoes.leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
+          <label class="l">Tipo<select class="campo" name="vinculo"><option value="">Todos</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${filtros.vinculoF === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label class="l">Cargo<select class="campo" name="cargo"><option value="">Todos</option>${[...new Set([...opcoes.cargos, filtros.cargoF].filter(Boolean))].map((c) => `<option ${filtros.cargoF === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Funcionário, cargo, documento…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
           <label class="check-atraso"><input type="checkbox" name="ocorrencias" ${filtros.ocorrencias ? 'checked' : ''}> Só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída)</label>
@@ -648,7 +652,7 @@
           </div>
           <table class="tabela"><tr><th>Data</th><th>Funcionário</th><th>Entrada</th><th>Saída</th><th class="esconde-m">Passagens</th><th>Situação</th></tr>
           ${fr.dias.map((d) => `<tr><td>${fmtD(d.dia)}</td>
-            <td><span class="nome-linha">${esc(d.funcionario)}</span>${d.cargo ? `<div class="sub">${esc(d.cargo)}</div>` : ''}</td>
+            <td><span class="nome-linha">${esc(d.funcionario)}</span>${d.cargo || d.vinculo ? `<div class="sub">${esc([d.cargo, VINCULO[d.vinculo]].filter(Boolean).join(' · '))}</div>` : ''}</td>
             <td>${d.entrada ? esc(d.entrada) : '—'}${d.horario_entrada ? ` <span class="sub">prev. ${esc(d.horario_entrada)}</span>` : ''}${d.situacao_entrada && d.situacao_entrada !== 'no_horario' ? `<div>${seloSituacao(d.situacao_entrada, d.dif_entrada_min)}</div>` : ''}</td>
             <td>${d.saida ? esc(d.saida) : '—'}${d.horario_saida ? ` <span class="sub">prev. ${esc(d.horario_saida)}</span>` : ''}${d.situacao_saida && d.situacao_saida !== 'no_horario' ? `<div>${seloSituacao(d.situacao_saida, d.dif_saida_min)}</div>` : ''}</td>
             <td class="esconde-m">${d.passagens}${d.intervalo?.length ? `<div class="sub" title="Batidas no meio da jornada">intervalo ${esc(d.intervalo.join(' '))}</div>` : ''}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias ? 'Nenhuma ocorrência no período.' : 'Nenhuma passagem de funcionário no período.')}
@@ -664,7 +668,7 @@
             <button class="btn btn-secundario" data-exportar="acessos-func" data-formato="pdf">${icone('documento')} PDF</button>
             ${pode('leitor') ? '<button class="btn btn-terciario" data-acao="recuperar">Buscar nos dispositivos</button>' : ''}</div>
           <table class="tabela"><tr><th>Data/hora</th><th>Funcionário</th><th>Resultado</th><th class="esconde-m">Leitor</th></tr>
-          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''))}${e.cargo ? `<div class="sub">${esc(e.cargo)}</div>` : ''}</td>
+          ${ev.map((e) => `<tr><td>${esc(fmtD(e.quando))} ${esc(e.quando.slice(11, 19))}</td><td>${esc(e.responsavel || (e.user_id ? 'ID ' + e.user_id : ''))}${e.cargo || e.vinculo ? `<div class="sub">${esc([e.cargo, VINCULO[e.vinculo]].filter(Boolean).join(' · '))}</div>` : ''}</td>
             <td>${e.liberado ? '<span class="selo selo-ok">Liberado</span>' : `<span class="selo selo-erro">Negado${MOTIVOS[e.erro] ? ' · ' + MOTIVOS[e.erro] : e.erro ? ' (' + e.erro + ')' : ''}</span>`}</td>
             <td class="esconde-m">${esc(e.dispositivo || (e.origem === 'simulador' ? 'Simulação' : '—'))}</td></tr>`).join('') || vazio(4, 'Nenhuma passagem no período.')}
           </table>
@@ -1173,7 +1177,7 @@
       filtrarTabela(id);
     });
     const selSit = $('[data-busca-sit]');
-    if (selSit) selSit.onchange = () => { filtros.dispSit = selSit.value; filtrarTabela(selSit.dataset.buscaSit); };
+    if (selSit) selSit.onchange = () => { filtros[selSit.dataset.buscaSit === 'tab-func' ? 'funcTipo' : 'dispSit'] = selSit.value; filtrarTabela(selSit.dataset.buscaSit); };
     const selTurma = $('[data-busca-turma]');
     if (selTurma) selTurma.onchange = () => { filtros.alunosTurma = selTurma.value; filtrarTabela(selTurma.dataset.buscaTurma); };
 
@@ -1214,10 +1218,12 @@
     const fu = $('#form-func');
     if (fu) {
       const ler = () => { filtros.inicio = fu.inicio.value || hojeISO(); filtros.fim = fu.fim.value || filtros.inicio; filtros.busca = fu.busca.value.trim();
-        filtros.dispositivo = fu.dispositivo.value; filtros.ocorrencias = fu.ocorrencias.checked; };
+        filtros.dispositivo = fu.dispositivo.value; filtros.ocorrencias = fu.ocorrencias.checked; filtros.vinculoF = fu.vinculo.value; filtros.cargoF = fu.cargo.value; };
       fu.onsubmit = (e) => { e.preventDefault(); ler(); render(); };
       fu.dispositivo.onchange = () => fu.requestSubmit();
       fu.ocorrencias.onchange = () => fu.requestSubmit();
+      fu.vinculo.onchange = () => fu.requestSubmit();
+      fu.cargo.onchange = () => fu.requestSubmit();
       fu.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
         ler();
         const hoje = new Date(); const iso = (d) => d.toLocaleDateString('sv-SE');
@@ -1498,9 +1504,10 @@
 
   function formFunc(r = { ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
-      <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
-      <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" required value="${esc(r.cargo || '')}" placeholder="Professor(a), portaria, limpeza"></label></div>
-      <datalist id="cargos"><option>Professor(a)<option>Coordenação<option>Direção<option>Secretaria<option>Portaria<option>Limpeza<option>Cozinha<option>Manutenção</datalist>
+      <label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
+      <div class="linha"><label class="l">Tipo<select class="campo" name="vinculo" required><option value="">Selecione…</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${(r.vinculo || (r.id ? '' : 'interno')) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" required maxlength="80" autocomplete="off" value="${esc(r.cargo || '')}" placeholder="Digite ou escolha" title="Digite o cargo ou escolha uma sugestão"></label></div>
+      <datalist id="cargos">${[...new Set(['Professor(a)', 'Coordenação', 'Direção', 'Secretaria', 'Portaria', 'Limpeza', 'Cozinha', 'Manutenção', ...dados.funcionarios.map((x) => (x.cargo || '').trim()).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" required value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" type="tel" required placeholder="(00) 00000-0000" value="${esc(r.telefone || '')}"></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(r.horario_entrada || '')}"></label>
@@ -1511,7 +1518,7 @@
       ${campoConsentimento(r)}
       ${campoAtivo(r)}`,
       async (f, ctx) => {
-        const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
+        const c = { nome: f.nome.value, vinculo: f.vinculo.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
           ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
         r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
@@ -1725,7 +1732,7 @@
       const fu = $('#form-func');
       if (fu) {
         const antes = JSON.stringify(filtros);
-        Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked });
+        Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked, vinculoF: fu.vinculo.value, cargoF: fu.cargo.value });
         if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
       }
       const frc = $('#form-recados');

@@ -257,6 +257,10 @@ Depois de salvar, o cadastro é **enviado automaticamente** ao leitor. A coluna 
 
 ### 4.4 Funcionários
 
+- **Tipo:** **Interno** (da escola) ou **Prestador de serviço** (terceirizado). Obrigatório; os funcionários já cadastrados ficaram como internos.
+- **Cargo / função:** digite livremente ou escolha uma sugestão (a lista inclui os cargos já usados).
+- Na lista, a coluna **Tipo** e o filtro **Todos os tipos / Interno / Prestador de serviço**. No **Histórico funcionários**, os filtros **Tipo** e **Cargo** valem para a frequência, as passagens e as exportações (Excel/PDF).
+
 Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fila de retirada**: professores, equipe, prestadores. Cadastro igual ao do responsável, sem alunos. Obrigatórios: **nome**, **cargo**, **documento** (RG ou CPF), **telefone**, **horário de entrada** e **horário de saída** (jornada). A jornada é usada no **Histórico de funcionários** (seção [6.4](#64-histórico-de-funcionários-frequência)) para apontar atrasos e saídas antecipadas.
 
 ### 4.5 Fotos: como tirar uma boa foto

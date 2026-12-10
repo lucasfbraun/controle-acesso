@@ -55,7 +55,7 @@ async function completar(fn, url, corpo) {
   if (!tipo || !corpo || typeof corpo !== 'object' || crus.has(corpo)) return corpo;
   const c = { telefone: '(11) 98888-0000', ...corpo };
   if (tipo === 'responsaveis') { c.parentesco ??= 'Responsável legal'; c.documento ??= novoCpf(); }
-  if (tipo === 'funcionarios') { c.cargo ??= 'Portaria'; c.documento ??= 'RG 12.345'; c.horario_entrada ??= '08:00'; c.horario_saida ??= '17:00'; }
+  if (tipo === 'funcionarios') { c.vinculo ??= 'interno'; c.cargo ??= 'Portaria'; c.documento ??= 'RG 12.345'; c.horario_entrada ??= '08:00'; c.horario_saida ??= '17:00'; }
   if (tipo === 'alunos') {
     delete c.telefone;
     c.cpf ??= novoCpf();
@@ -230,8 +230,8 @@ test('[F08] [F09] [F10] campos obrigatórios e CPF', async () => {
   assert.equal((await adm('PUT', `/api/responsaveis/${rid}`, { nome: 'Resp Obrigatório', telefone: '' })).status, 400, 'edição não apaga o telefone');
   await adm('DELETE', `/api/responsaveis/${rid}`);
 
-  const func = { nome: 'Func Obrigatório', cargo: 'Portaria', documento: 'RG 9.876', telefone: '(11) 96666-0000', horario_entrada: '08:00', horario_saida: '17:00', foto };
-  for (const [campo, msg] of [['nome', /Nome/], ['cargo', /Cargo/], ['documento', /Documento/], ['telefone', /Telefone/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
+  const func = { nome: 'Func Obrigatório', vinculo: 'interno', cargo: 'Portaria', documento: 'RG 9.876', telefone: '(11) 96666-0000', horario_entrada: '08:00', horario_saida: '17:00', foto };
+  for (const [campo, msg] of [['nome', /Nome/], ['vinculo', /Tipo do funcionário/], ['cargo', /Cargo/], ['documento', /Documento/], ['telefone', /Telefone/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
     const r = await adm('POST', '/api/funcionarios', cru({ ...func, [campo]: '' }));
     assert.equal(r.status, 400, `funcionário sem ${campo}`); assert.match(r.corpo.erro, msg);
   }
@@ -1030,6 +1030,32 @@ test('[F53] atraso do responsável em relação ao horário de saída da turma',
   // Limpa para não afetar os demais testes
   for (const f of [itemA, itemB]) await port('POST', `/api/fila/${f.id}/entregar`, {});
   for (const r of [respA, respB]) await adm('DELETE', `/api/responsaveis/${r}`);
+});
+
+test('[F61] tipo do funcionário (interno/prestador) e filtros de tipo e cargo no histórico', async () => {
+  assert.equal((await adm('POST', '/api/funcionarios', { nome: 'Func Tipo Ruim', vinculo: 'terceiro', foto: FOTO })).status, 400, 'tipo inválido');
+  const fi = (await adm('POST', '/api/funcionarios', { nome: 'Func Interna', vinculo: 'interno', cargo: 'Secretaria', foto: FOTO, horario_entrada: '07:00', horario_saida: '17:00' })).corpo.id;
+  const fp = (await adm('POST', '/api/funcionarios', { nome: 'Func Prestadora', vinculo: 'prestador', cargo: 'Jardinagem', foto: FOTO, horario_entrada: '07:00', horario_saida: '17:00' })).corpo.id;
+  const lista = (await adm('GET', '/api/funcionarios')).corpo;
+  assert.equal(lista.find((f) => f.id === fp).vinculo, 'prestador');
+  await adm('PUT', `/api/funcionarios/${fp}`, { nome: 'Func Prestadora' });
+  assert.equal((await adm('GET', '/api/funcionarios')).corpo.find((f) => f.id === fp).vinculo, 'prestador', 'edição parcial mantém o tipo');
+  assert.ok((await adm('GET', '/api/historico/opcoes')).corpo.cargos.includes('Jardinagem'), 'cargos para o filtro');
+  const agoraUtc = Math.floor(Date.now() / 1000) - 60;
+  for (const id of [fi, fp]) await fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: agoraUtc, UserID: String(id), Status: 1, Method: 15, ErrorCode: 0 } }] }) });
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  const freq = async (q) => (await adm('GET', `/api/frequencia?inicio=${hoje}&fim=${hoje}&${q}`)).corpo.dias.map((d) => d.funcionario);
+  const ev = async (q) => (await adm('GET', `/api/eventos?inicio=${hoje}&fim=${hoje}&tipo=funcionario&${q}`)).corpo.map((e) => e.responsavel);
+  assert.ok((await freq('vinculo=prestador')).includes('Func Prestadora')); assert.ok(!(await freq('vinculo=prestador')).includes('Func Interna'));
+  assert.ok((await freq('vinculo=interno')).includes('Func Interna')); assert.ok(!(await freq('vinculo=interno')).includes('Func Prestadora'));
+  assert.deepEqual([...new Set(await freq('cargo=jardinagem'))], ['Func Prestadora'], 'cargo sem diferenciar maiúsculas');
+  assert.deepEqual([...new Set(await ev('vinculo=prestador&cargo=Jardinagem'))], ['Func Prestadora']);
+  const dia = (await adm('GET', `/api/frequencia?inicio=${hoje}&fim=${hoje}&vinculo=prestador`)).corpo.dias.find((d) => d.funcionario === 'Func Prestadora');
+  assert.equal(dia.vinculo, 'prestador');
+  const x = await adm('GET', `/api/relatorio/frequencia.xlsx?inicio=${hoje}&fim=${hoje}&vinculo=prestador`);
+  assert.equal(x.status, 200, 'Excel da frequência com filtro de tipo');
+  for (const id of [fi, fp]) await adm('DELETE', `/api/funcionarios/${id}`);
 });
 
 test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de funcionários', async () => {
