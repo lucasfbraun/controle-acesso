@@ -115,6 +115,15 @@ db.exec(`
   if (!a.includes('cpf')) db.exec('ALTER TABLE alunos ADD COLUMN cpf TEXT');
 }
 
+// Migração: contraturno opcional do aluno (turma extra em alguns dias da semana, com horários próprios opcionais).
+{
+  const a = db.prepare('PRAGMA table_info(alunos)').all().map((c) => c.name);
+  if (!a.includes('contraturno_turma_id')) db.exec('ALTER TABLE alunos ADD COLUMN contraturno_turma_id INTEGER');
+  if (!a.includes('contraturno_dias')) db.exec('ALTER TABLE alunos ADD COLUMN contraturno_dias TEXT');
+  if (!a.includes('contraturno_entrada')) db.exec('ALTER TABLE alunos ADD COLUMN contraturno_entrada TEXT');
+  if (!a.includes('contraturno_saida')) db.exec('ALTER TABLE alunos ADD COLUMN contraturno_saida TEXT');
+}
+
 // Migração: horário de saída próprio da turma (vazio = padrão do período) e atraso gravado na chegada.
 {
   const t = db.prepare('PRAGMA table_info(turmas)').all().map((c) => c.name);

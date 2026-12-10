@@ -127,7 +127,7 @@
     return `${aviso}<div class="rotulo">${f.movimento === 'entrega' ? 'Veio entregar' : 'Vai retirar'}${n > 1 ? ` <span class="qtd">· ${n} alunos</span>` : ''}</div>
       <div class="criancas${n === 1 ? ' c1' : ''}${n >= 3 ? ' lista' : ''}${n >= 9 ? ' muitos' : ''}">${f.criancas.map((c) => `
       <div class="crianca${c.retirado ? ' retirado' : ''}"${c.retirado ? ` title="Já retirado(a) ${quemRetirou(c.retirado)}"` : ''}>${foto(c.foto, c.nome)}<div class="info"><div class="nome">${esc(c.nome)}</div>${c.retirado
-        ? `<div class="selo-retirado">Retirado<span class="hora"> · ${hhmm(c.retirado.em)}</span></div>` : `<div class="turma">${esc(c.turma || 'Sem turma')}</div>`}</div></div>`).join('')}</div>`;
+        ? `<div class="selo-retirado">Retirado<span class="hora"> · ${hhmm(c.retirado.em)}</span></div>` : `<div class="turma">${esc(c.turma || 'Sem turma')}</div>${c.contraturno ? `<div class="ct-tag" title="Turma principal: ${esc(c.turma_principal || '')}">Contraturno · turma ${esc(c.turma_principal || '')}</div>` : ''}`}</div></div>`).join('')}</div>`;
   }
 
   function aplicarRetirado(el, f) {

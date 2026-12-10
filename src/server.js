@@ -12,7 +12,7 @@ import { conectarPainel, processarAcesso, dePush, transmitir, transmitirFila, to
 import { criarRecados, obterRecado, editarRecado, excluirRecado, resolverRecado, consultarRecados, exportarRecadosXlsx, itensAbertosPorAluno, apagarRecadosDoAluno } from './recados.js';
 import { obterIdentidade, salvarIdentidade, cssIdentidade, DIR_MARCA } from './identidade.js';
 import { lerFiltros, consultarRetiradas, consultarAcessos, consultarAtrasos, consultarFrequencia, exportarXlsx, opcoesHistorico, VINCULOS } from './relatorios.js';
-import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora } from './horarios.js';
+import { obterHorarios, salvarHorarios, saidaDaTurma, lerHora, lerDias } from './horarios.js';
 import { PERMISSOES, login, logout, cookieSessao, usuarioDaRequisicao, temPermissao, listarUsuarios, salvarUsuario, excluirUsuario,
   trocarMinhaSenha, listarPerfis, salvarPerfil, excluirPerfil, tokenDaRequisicao } from './auth.js';
 import { verificarSistema, executarTestes, ultimoResultado, coberturaFuncionalidades, testesEmExecucao } from './diagnostico.js';
@@ -134,7 +134,8 @@ const semPermissao = (res, perm) => enviar(res, 403, { erro: `Seu perfil não te
 // --- Turmas
 rota('GET', '/api/turmas', () => {
   const h = obterHorarios();
-  return db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos
+  return db.prepare(`SELECT t.*, (SELECT COUNT(*) FROM alunos a WHERE a.turma_id = t.id AND a.ativo = 1) AS total_alunos,
+                       (SELECT COUNT(*) FROM alunos a WHERE a.contraturno_turma_id = t.id AND a.ativo = 1) AS total_contraturno
                        FROM turmas t ORDER BY t.nome`).all().map((t) => ({ ...t, saida: saidaDaTurma(t, h) }));
 });
 rota('POST', '/api/turmas', async (req) => {
@@ -151,7 +152,9 @@ rota('PUT', '/api/turmas/:id', async (req, p) => {
   transmitirFila(); // painéis abertos mostram a turma nova na hora
   return { ok: true };
 });
-rota('DELETE', '/api/turmas/:id', (req, p) => { db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); transmitirFila(); return { ok: true }; });
+rota('DELETE', '/api/turmas/:id', (req, p) => {
+  db.prepare('UPDATE alunos SET contraturno_turma_id = NULL, contraturno_dias = NULL, contraturno_entrada = NULL, contraturno_saida = NULL WHERE contraturno_turma_id = ?').run(p.id);
+  db.prepare('DELETE FROM turmas WHERE id = ?').run(p.id); transmitirFila(); return { ok: true }; });
 
 // --- Horários de saída (atraso do responsável)
 rota('GET', '/api/horarios', () => obterHorarios(), { perm: 'cadastros|historico' });
@@ -161,7 +164,8 @@ rota('PUT', '/api/horarios', async (req) => salvarHorarios(await lerJson(req)), 
 rota('GET', '/api/alunos', () => {
   const h = obterHorarios();
   const itens = itensAbertosPorAluno();
-  return db.prepare(`SELECT a.*, t.nome AS turma, t.periodo AS turma_periodo, t.horario_saida AS turma_saida FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
+  return db.prepare(`SELECT a.*, t.nome AS turma, t.periodo AS turma_periodo, t.horario_saida AS turma_saida, ct.nome AS contraturno_turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id
+                      LEFT JOIN turmas ct ON ct.id = a.contraturno_turma_id
                       WHERE a.ativo = 1 ORDER BY a.nome`).all()
     .map(({ turma_periodo, turma_saida, ...a }) => ({ ...a, itens_abertos: itens.get(a.id) || 0,
       saida_turma: a.turma_id ? saidaDaTurma({ periodo: turma_periodo, horario_saida: turma_saida }, h) : null }));
@@ -201,7 +205,18 @@ function validarAluno(dados, atual = {}, id = null) {
   if (!hr.saida) throw erro400('Horário de saída obrigatório');
   const dup = db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
   if (dup) throw erro400(`CPF já cadastrado para o aluno ${dup.nome}`);
-  return { nome, cpf, turmaId, hr };
+  return { nome, cpf, turmaId, hr, ct: lerContraturno(dados, atual, turmaId) };
+}
+/** Contraturno (opcional): turma diferente da principal + dias da semana; horários vazios = os normais / o da turma. */
+function lerContraturno(dados, atual, turmaId) {
+  const v = (k) => (dados[k] === undefined ? atual[k] : dados[k]);
+  const id = Number(v('contraturno_turma_id')) || null;
+  if (!id) return { id: null, dias: null, entrada: null, saida: null };
+  if (id === turmaId) throw erro400('A turma do contraturno deve ser diferente da turma principal');
+  if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(id)) throw erro400('Turma do contraturno inexistente');
+  const dias = lerDias(v('contraturno_dias'));
+  if (!dias) throw erro400('Marque os dias da semana do contraturno');
+  return { id, dias, entrada: lerHora(v('contraturno_entrada'), 'Entrada no contraturno'), saida: lerHora(v('contraturno_saida'), 'Saída no contraturno') };
 }
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
 function gravarResponsaveisDoAluno(alunoId, responsaveis) {
@@ -217,9 +232,10 @@ function gravarResponsaveisDoAluno(alunoId, responsaveis) {
 rota('POST', '/api/alunos', async (req) => {
   const dados = await lerJson(req);
   const { foto, responsaveis } = dados;
-  const { nome, cpf, turmaId, hr } = validarAluno(dados);
+  const { nome, cpf, turmaId, hr, ct } = validarAluno(dados);
   const arq = foto ? salvarFoto(foto, 'aluno').nome : null;
-  const r = db.prepare('INSERT INTO alunos (nome, cpf, turma_id, foto, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?)').run(nome, cpf, turmaId, arq, hr.entrada, hr.saida);
+  const r = db.prepare(`INSERT INTO alunos (nome, cpf, turma_id, foto, horario_entrada, horario_saida, contraturno_turma_id, contraturno_dias, contraturno_entrada, contraturno_saida)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(nome, cpf, turmaId, arq, hr.entrada, hr.saida, ct.id, ct.dias, ct.entrada, ct.saida);
   const id = Number(r.lastInsertRowid);
   gravarResponsaveisDoAluno(id, responsaveis);
   transmitirFila();
@@ -228,12 +244,14 @@ rota('POST', '/api/alunos', async (req) => {
 rota('PUT', '/api/alunos/:id', async (req, p) => {
   const dados = await lerJson(req);
   const { foto, responsaveis } = dados;
-  const atual = db.prepare('SELECT nome, cpf, turma_id, foto, horario_entrada, horario_saida FROM alunos WHERE id = ?').get(p.id);
+  const atual = db.prepare('SELECT nome, cpf, turma_id, foto, horario_entrada, horario_saida, contraturno_turma_id, contraturno_dias, contraturno_entrada, contraturno_saida FROM alunos WHERE id = ?').get(p.id);
   if (!atual) throw Object.assign(new Error('Aluno não encontrado'), { status: 404 });
-  const { nome, cpf, turmaId, hr } = validarAluno(dados, atual, Number(p.id));
+  const { nome, cpf, turmaId, hr, ct } = validarAluno(dados, atual, Number(p.id));
   let arq = atual.foto;
   if (foto) { arq = salvarFoto(foto, 'aluno').nome; apagarFoto(atual.foto); }
-  db.prepare('UPDATE alunos SET nome = ?, cpf = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ? WHERE id = ?').run(nome, cpf, turmaId, arq, hr.entrada, hr.saida, p.id);
+  db.prepare(`UPDATE alunos SET nome = ?, cpf = ?, turma_id = ?, foto = ?, horario_entrada = ?, horario_saida = ?,
+              contraturno_turma_id = ?, contraturno_dias = ?, contraturno_entrada = ?, contraturno_saida = ? WHERE id = ?`)
+    .run(nome, cpf, turmaId, arq, hr.entrada, hr.saida, ct.id, ct.dias, ct.entrada, ct.saida, p.id);
   gravarResponsaveisDoAluno(Number(p.id), responsaveis);
   transmitirFila(); // painéis abertos mostram foto, turma e vínculos novos na hora
   return { ok: true };

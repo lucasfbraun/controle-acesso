@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
-import { calcularSituacao } from './horarios.js';
+import { calcularSituacao, obterHorarios, horarioDoDia, turmasDoAluno, estaNoContraturno } from './horarios.js';
 import { recadosDoCard, pendenciasDaSaida, recadoDaEntrada, marcarVistos, desfazerRecadosDaPassagem, recadosDoDia } from './recados.js';
 
 // ---------------- Hub SSE ----------------
@@ -31,17 +31,27 @@ export function transmitir(tipo, dados) {
 export const totalPaineis = () => clientes.size;
 
 // ---------------- Montagem do card ----------------
-export function montarRetirada(responsavelId) {
+/** chegada ("AAAA-MM-DD HH:MM:SS", opcional): em dia de contraturno, mostra a turma em que o aluno está nesse horário. */
+export function montarRetirada(responsavelId, chegada = null) {
   const r = db.prepare('SELECT id, nome, parentesco, foto FROM responsaveis WHERE id = ?').get(responsavelId);
   if (!r) return null;
   const criancas = db.prepare(`
-    SELECT a.id, a.nome, a.foto, t.nome AS turma, t.periodo
+    SELECT a.id, a.nome, a.foto, t.nome AS turma, t.periodo, a.turma_id, a.horario_entrada, a.horario_saida, t.horario_saida AS turma_saida,
+           a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida, ct.nome AS ct_nome, ct.periodo AS ct_periodo, ct.horario_saida AS ct_saida
       FROM responsavel_aluno ra
       JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1
  LEFT JOIN turmas t ON t.id = a.turma_id
+ LEFT JOIN turmas ct ON ct.id = a.contraturno_turma_id
      WHERE ra.responsavel_id = ?
   ORDER BY t.nome, a.nome`).all(responsavelId);
-  return { responsavel: { ...r }, criancas: criancas.map((c) => ({ ...c })) };
+  const h = chegada ? obterHorarios() : null;
+  return { responsavel: { ...r }, criancas: criancas.map((c) => {
+    const base = { id: c.id, nome: c.nome, foto: c.foto, turma: c.turma, periodo: c.periodo };
+    if (!chegada || !c.contraturno_turma_id) return base;
+    const { turma, ct } = turmasDoAluno(c);
+    const dia = horarioDoDia(c, turma, ct, chegada, h);
+    return estaNoContraturno(dia, String(chegada).slice(11, 16)) ? { ...base, turma: c.ct_nome, periodo: c.ct_periodo, contraturno: true, turma_principal: c.turma } : base;
+  }) };
 }
 
 // ---------------- Fila de retirada ----------------
@@ -54,7 +64,7 @@ export function listarFila() {
  LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
      WHERE date(f.chegada) = date('now','localtime')
   ORDER BY f.chegada, f.id`).all();
-  const montar = (f) => ({ ...f, ...montarRetirada(f.responsavel_id) });
+  const montar = (f) => ({ ...f, ...montarRetirada(f.responsavel_id, f.chegada) });
   // Alunos já retirados hoje (por qualquer responsável): vale só para o dia corrente.
   const retirados = new Map();
   for (const f of itens) {

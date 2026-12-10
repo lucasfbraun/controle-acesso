@@ -137,6 +137,7 @@ aside h2 { margin: 0 0 var(--s-md); font-size: 19px; font-weight: 600; letter-sp
 .ent .foto { width: 44px; height: 44px; border-radius: var(--r-md); font-size: 15px; }
 .ent .n { font-size: 15px; font-weight: 600; line-height: 1.25; }
 .ent .n .selo-mov { font-size: 11px; padding: 1px 8px; margin-left: 4px; vertical-align: 2px; }
+.ct-tag { font-size: 12px; color: var(--ink-muted); margin-top: 4px; line-height: 1.3; }
 .selo-mov.mov-saida { background: color-mix(in srgb, var(--primaria) 18%, transparent); color: var(--ink); }
 .ent .h { font-size: 13px; color: var(--ink-muted); }
 .ent .obs { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--ink); margin-top: 2px; }

@@ -86,7 +86,7 @@
     const sit = $(`[data-busca-sit="${id}"]`)?.value ?? '';
     let visiveis = 0;
     tab.querySelectorAll('tr[data-txt]').forEach((tr) => {
-      const ok = (!termo || termo.split(/\s+/).every((p) => norm(tr.dataset.txt).includes(p))) && (!turma || tr.dataset.turma === turma) && (!sit || tr.dataset.sit === sit);
+      const ok = (!termo || termo.split(/\s+/).every((p) => norm(tr.dataset.txt).includes(p))) && (!turma || (tr.dataset.turma || '').split(' ').includes(turma)) && (!sit || tr.dataset.sit === sit);
       tr.hidden = !ok; if (ok) visiveis++;
     });
     const sem = tab.querySelector('.sem-resultado');
@@ -425,8 +425,8 @@
             ${dados.turmas.map((t) => `<option value="${t.id}" ${filtros.alunosTurma === String(t.id) ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select>
           <button class="btn btn-primario" data-acao="novo-aluno">Novo aluno</button></div>
         <table class="tabela" id="tab-alunos"><tr><th></th><th>Nome</th><th>Turma</th><th>Horário</th><th>Responsáveis</th><th></th></tr>
-        ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.cpf, a.turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}">
-          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}${a.itens_abertos ? ` <span class="selo selo-alerta" title="Itens para devolver em aberto (aba Recados)">${a.itens_abertos === 1 ? '1 item a devolver' : a.itens_abertos + ' itens a devolver'}</span>` : ''}</td><td>${esc(a.turma || '—')}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
+        ${dados.alunos.map((a) => `<tr data-txt="${esc([a.nome, a.cpf, a.turma, a.contraturno_turma, ...resps(a).map((r) => r.nome)].join(' ').toLowerCase())}" data-turma="${a.turma_id || 0}${a.contraturno_turma_id ? ' ' + a.contraturno_turma_id : ''}">
+          <td>${foto(a.foto)}</td><td class="nome-linha">${esc(a.nome)}${a.itens_abertos ? ` <span class="selo selo-alerta" title="Itens para devolver em aberto (aba Recados)">${a.itens_abertos === 1 ? '1 item a devolver' : a.itens_abertos + ' itens a devolver'}</span>` : ''}</td><td>${esc(a.turma || '—')}${a.contraturno_turma ? `<div class="sub">Contraturno: ${esc(a.contraturno_turma)} (${esc(diasTxt(a.contraturno_dias))})</div>` : ''}</td><td>${faixaHorario(a.horario_entrada, a.horario_saida, a.saida_turma)}</td>
           <td>${resps(a).map((r) => `<span class="selo">${esc(r.nome)}</span>`).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-aluno" data-id="${a.id}">Editar</button></td></tr>`).join('') || vazio(6, 'Nenhum aluno cadastrado.')}
         <tr class="sem-resultado" hidden><td colspan="6" class="vazio-td">Nenhum aluno encontrado.</td></tr>
@@ -452,7 +452,7 @@
           <button class="btn btn-primario" data-acao="nova-turma">Nova turma</button></div>
         <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Saída</th><th>Alunos</th><th></th></tr>
         ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td>
-          <td>${t.horario_saida ? `${esc(t.horario_saida)} <span class="sub">próprio</span>` : t.saida ? `${esc(t.saida)} <span class="sub">do período</span>` : '<span class="sub">—</span>'}</td><td>${t.total_alunos}</td>
+          <td>${t.horario_saida ? `${esc(t.horario_saida)} <span class="sub">próprio</span>` : t.saida ? `${esc(t.saida)} <span class="sub">do período</span>` : '<span class="sub">—</span>'}</td><td>${t.total_alunos}${t.total_contraturno ? ` <span class="sub">+ ${t.total_contraturno} no contraturno</span>` : ''}</td>
           <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
         <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhuma turma encontrada.</td></tr>
         </table>`;
@@ -1131,6 +1131,7 @@
     const trocouAba = abaRenderizada !== aba;
     moverIndicador(abaRenderizada === null);
     try { $('#conteudo').innerHTML = await telas[aba](); } catch (e) { $('#conteudo').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`; }
+    marcarObrigatorios($('#conteudo'));
     if (trocouAba) {
       // Entrada suave do conteúdo e das primeiras linhas das tabelas — só quando a aba muda (atualizações automáticas não piscam).
       const c = $('#conteudo');
@@ -1238,11 +1239,36 @@
   }
 
   // -------- Formulários --------
+  /** Marca com * os campos obrigatórios (rótulo .l com campo required, ou data-obrig) e põe a legenda "* obrigatório" no formulário. */
+  function marcarObrigatorios(raizEl) {
+    if (!raizEl) return;
+    const forms = raizEl.matches?.('form') ? [raizEl] : [...raizEl.querySelectorAll('form')];
+    for (const form of forms) {
+      let algum = false;
+      form.querySelectorAll('label.l, div.l').forEach((l) => {
+        if (!l.hasAttribute('data-obrig') && !l.querySelector('input[required], select[required], textarea[required]')) return;
+        algum = true;
+        if (l.querySelector(':scope > .rotulo-obrig, :scope > .obrig')) return;
+        const txt = [...l.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+        const s = document.createElement('span'); s.className = 'obrig'; s.textContent = '*'; s.title = 'Obrigatório';
+        if (!txt) { l.prepend(s); return; }
+        // texto + asterisco no mesmo elemento (o rótulo é grid: cada filho vira uma linha)
+        const rot = document.createElement('span'); rot.className = 'rotulo-obrig';
+        txt.replaceWith(rot); rot.append(txt, s);
+      });
+      if (algum && !form.querySelector('.legenda-obrig')) {
+        const p = document.createElement('p'); p.className = 'legenda-obrig dica'; p.innerHTML = '<span class="obrig">*</span> obrigatório · os demais campos são opcionais';
+        const h = form.querySelector(':scope > h3'); h ? h.after(p) : form.prepend(p);
+      }
+    }
+  }
+
   function abrirDialogo(html, aoSalvar, aoMontar) {
     const dlg = $('#dlg'), form = $('#dlg-form');
     form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
       <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button><button class="btn btn-primario" id="f-salvar">Salvar</button></div>`;
     const ctx = aoMontar?.(form) || {};
+    marcarObrigatorios(form);
     const fechar = () => { ctx.foto?.parar(); dlg.close(); };
     $('[data-fechar]', form).onclick = fechar;
     form.onsubmit = async (e) => {
@@ -1448,6 +1474,8 @@
     c.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
   });
 
+  const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const diasTxt = (d) => String(d || '').split('').map((x) => DIAS_SEM[x]).filter(Boolean).join(', ');
   function formAluno(a = {}) {
     const vinc = (r) => !!a.id && r.alunos.includes(a.id);
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
@@ -1457,6 +1485,15 @@
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(a.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(a.horario_saida || a.saida_turma || '')}"></label></div>
       <p class="dica" style="margin:-4px 0 0">Quando o responsável passa no leitor: antes do meio entre a entrada e a saída é <b>entrega</b> (compara com a entrada); depois, <b>retirada</b> (compara com a saída).${a.saida_turma && !a.horario_saida ? ` Saída sugerida: a da turma (${esc(a.saida_turma)}).` : ''}</p>
+      <div class="bloco-opcional"><h4>Contraturno <span class="dica">(opcional)</span></h4>
+        <p class="dica" style="margin:0">Só para aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). Nesses dias o painel mostra a turma do contraturno fora do horário normal, e a entrega/retirada e o atraso usam os horários do contraturno.</p>
+        <label class="l">Turma do contraturno<select class="campo" name="contraturno_turma_id"><option value="">Não tem contraturno</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.contraturno_turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label>
+        <div data-ct-detalhes ${a.contraturno_turma_id ? '' : 'hidden'} style="display:grid;gap:var(--s-sm)">
+          <div class="l" data-obrig>Dias da semana no contraturno<div class="dias-semana">${[1, 2, 3, 4, 5, 6].map((d) => `<label><input type="checkbox" name="ct_dia" value="${d}" ${String(a.contraturno_dias || '').includes(String(d)) ? 'checked' : ''}>${DIAS_SEM[d]}</label>`).join('')}</div></div>
+          <div class="linha"><label class="l">Entrada nos dias de contraturno<input class="campo" type="time" name="contraturno_entrada" value="${esc(a.contraturno_entrada || '')}"></label>
+          <label class="l">Saída nos dias de contraturno<input class="campo" type="time" name="contraturno_saida" value="${esc(a.contraturno_saida || '')}"></label></div>
+          <p class="dica" style="margin:0">Horários em branco: entrada = a normal do aluno; saída = a da turma do contraturno.</p>
+        </div></div>
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
       <div class="l">Responsáveis que podem retirar
         ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
@@ -1465,12 +1502,16 @@
           .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
           || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
       async (f, ctx) => {
+        const ctId = Number(f.contraturno_turma_id.value) || null;
         const c = { nome: f.nome.value, cpf: f.cpf.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(), horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
+          contraturno_turma_id: ctId, contraturno_dias: ctId ? [...f.querySelectorAll('[name=ct_dia]:checked')].map((i) => i.value).join('') : '',
+          contraturno_entrada: ctId ? f.contraturno_entrada.value : '', contraturno_saida: ctId ? f.contraturno_saida.value : '',
           responsaveis: [...f.querySelectorAll('[name=resps]:checked')].map((i) => Number(i.value)) };
         a.id ? await api('PUT', `/api/alunos/${a.id}`, c) : await api('POST', '/api/alunos', c);
         toast(c.responsaveis.length ? `Aluno salvo · ${c.responsaveis.length} responsável(is) pode(m) retirar` : 'Aluno salvo · nenhum responsável vinculado');
       },
       (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
+        f.contraturno_turma_id.onchange = () => { $('[data-ct-detalhes]', f).hidden = !f.contraturno_turma_id.value; };
         const busca = $('#busca-resps', f);
         if (busca) {
           busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };

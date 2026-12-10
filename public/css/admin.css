@@ -67,6 +67,12 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .lista-alunos label { display: flex; gap: var(--s-xs); align-items: center; font-size: 15px; padding: 4px 0; font-weight: 400; }
 .rodape { display: flex; justify-content: flex-end; gap: var(--s-xs); margin-top: var(--s-xs); }
 .dica { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
+.obrig { color: var(--erro); font-weight: 700; margin-left: 2px; }
+.legenda-obrig { margin: -4px 0 var(--s-xs); }
+.bloco-opcional { border: 1px dashed var(--hairline); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); display: grid; gap: var(--s-sm); }
+.bloco-opcional h4 { margin: 0; font-size: 15px; }
+.dias-semana { display: flex; flex-wrap: wrap; gap: var(--s-xs) var(--s-md); }
+.dias-semana label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
 
 #toast { position: fixed; bottom: var(--s-lg); left: 50%; transform: translate(-50%, 24px) scale(0.96); background: var(--toast); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); color: var(--inverse-ink); padding: 12px 22px; border-radius: var(--r-pill); opacity: 0; transition: opacity var(--t) var(--ease), transform var(--t-lento) var(--ease-mola); pointer-events: none; font-size: 15px; max-width: min(92vw, 640px); text-align: center; z-index: 80; }

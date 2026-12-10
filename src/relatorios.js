@@ -104,7 +104,7 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   const args = [inicio, fim];
   if (status === 'aguardando' || status === 'entregue') { cond.push('f.status = ?'); args.push(status); }
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
-  if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = f.responsavel_id AND a.turma_id = ?)'); args.push(turma); }
+  if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = f.responsavel_id AND (a.turma_id = ? OR a.contraturno_turma_id = ?))'); args.push(turma, turma); }
   if (entreguePor === '__ninguem__') cond.push('f.entregue_por_nome IS NULL');
   else if (entreguePor) { cond.push('f.entregue_por_nome = ? COLLATE NOCASE'); args.push(entreguePor); }
   filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
@@ -138,7 +138,7 @@ export function consultarAcessos({ inicio, fim, resultado, busca, tipo, disposit
   if (tipo === 'nao_identificado') cond.push('r.id IS NULL');
   if (tipo === 'nao_funcionario') cond.push("(r.id IS NULL OR r.tipo = 'responsavel')"); // histórico de alunos/responsáveis
   if (dispositivo) { cond.push('e.dispositivo_id = ?'); args.push(dispositivo); }
-  if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = r.id AND a.turma_id = ?)'); args.push(turma); }
+  if (turma) { cond.push('EXISTS (SELECT 1 FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id WHERE ra.responsavel_id = r.id AND (a.turma_id = ? OR a.contraturno_turma_id = ?))'); args.push(turma, turma); }
   filtroHorario(`strftime('%H:%M', ${quando})`, horaInicio, horaFim, cond, args);
   filtroFuncionario({ vinculo, cargo }, cond, args);
   condicaoBusca(busca, ['r.nome', 'r.cargo', 'r.parentesco', 'r.documento', 'e.user_id', 'd.nome', ALUNOS_DE('r.id')], cond, args);

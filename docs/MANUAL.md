@@ -241,6 +241,16 @@ A tolerância de entrada vale para a entrega do aluno e a entrada do funcionári
 
 Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 é entrega **adiantada**; às 12:25 é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença.
 
+**Contraturno (opcional):** para o aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). No cadastro do aluno, no quadro **Contraturno**, escolha a **turma do contraturno** e marque os **dias da semana**; os horários de entrada e saída desses dias são opcionais (em branco: entrada = a normal do aluno; saída = a da turma do contraturno). Nos dias marcados:
+
+- a entrega/retirada e o atraso usam os horários do contraturno (ex.: saída 17:30 em vez de 12:00);
+- o painel mostra a turma do contraturno quando o responsável chega fora do horário normal (ex.: depois das 12:00 aparece "Oficina B · contraturno"); antes disso, a turma principal;
+- nos outros dias, vale o horário normal.
+
+A lista de alunos mostra o contraturno abaixo da turma, o filtro por turma (lista de alunos e histórico) inclui os alunos do contraturno, e a lista de turmas mostra quantos alunos estão no contraturno. Excluir a turma do contraturno remove o contraturno dos alunos.
+
+**Campos obrigatórios:** em todos os formulários, os campos obrigatórios têm um ***** vermelho; os demais são opcionais.
+
 ### 4.3 Responsáveis
 
 **Responsáveis → Novo responsável:**

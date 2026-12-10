@@ -1508,6 +1508,50 @@ test('[F51] backup forjado não concede acesso de licenciamento', async () => {
   assert.equal((await lic('GET', '/api/eu')).corpo.permissoes.includes('licencas.gerar'), true, 'licenciador desta instalação continua');
 });
 
+test('[F62] contraturno opcional: turma extra em dias da semana, horários do dia, painel e filtros', async () => {
+  const agora = new Date(); if (agora.getHours() === 0 && agora.getMinutes() < 2) return; // evita a virada do dia
+  const hoje = agora.getDay(), outro = (hoje + 1) % 7;
+  const principal = (await adm('POST', '/api/turmas', { nome: 'CT 3º Ano', periodo: 'Manhã', horario_saida: '00:01' })).corpo.id;
+  const oficina = (await adm('POST', '/api/turmas', { nome: 'CT Oficina Tarde', periodo: 'Tarde', horario_saida: '23:59' })).corpo.id;
+  // Dia normal: entrada = saída = 00:01 → toda passagem é retirada comparada a 00:01
+  const base = { turma_id: principal, horario_entrada: '00:01', horario_saida: '00:01' };
+  assert.match((await adm('POST', '/api/alunos', { ...base, nome: 'CT Igual', contraturno_turma_id: principal, contraturno_dias: [hoje] })).corpo.erro, /diferente da turma principal/);
+  assert.match((await adm('POST', '/api/alunos', { ...base, nome: 'CT Sem Dias', contraturno_turma_id: oficina, contraturno_dias: '' })).corpo.erro, /dias da semana/);
+  // Aluno com contraturno hoje (entrada do contraturno 23:59 = saída: passagem é retirada, comparada a 23:59)
+  const comCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Hoje', contraturno_turma_id: oficina, contraturno_dias: [hoje, 9, hoje], contraturno_entrada: '23:59' })).corpo.id;
+  const semCt = (await adm('POST', '/api/alunos', { ...base, nome: 'CT Outro Dia', contraturno_turma_id: oficina, contraturno_dias: String(outro) })).corpo.id;
+  const lista = (await adm('GET', '/api/alunos')).corpo;
+  const a1 = lista.find((x) => x.id === comCt);
+  assert.equal(a1.contraturno_dias, String(hoje), 'dias normalizados (sem repetição nem inválidos)');
+  assert.equal(a1.contraturno_turma, 'CT Oficina Tarde');
+  const r1 = (await adm('POST', '/api/responsaveis', { nome: 'Resp CT Hoje', parentesco: 'Mãe', foto: FOTO, alunos: [comCt], consentimento: true })).corpo.id;
+  const r2 = (await adm('POST', '/api/responsaveis', { nome: 'Resp CT Outro', parentesco: 'Pai', foto: FOTO, alunos: [semCt], consentimento: true })).corpo.id;
+  await adm('POST', `/api/simular/${r1}`); await adm('POST', `/api/simular/${r2}`);
+  const fila = (await port('GET', '/api/fila')).corpo.aguardando;
+  const f1 = fila.find((f) => f.responsavel_id === r1), f2 = fila.find((f) => f.responsavel_id === r2);
+  assert.equal(f1.saida_prevista, '23:59', 'dia de contraturno: saída do contraturno');
+  assert.equal(f1.criancas[0].turma, 'CT Oficina Tarde', 'painel mostra a turma do contraturno');
+  assert.equal(f1.criancas[0].contraturno, true);
+  assert.equal(f1.criancas[0].turma_principal, 'CT 3º Ano');
+  assert.equal(f2.saida_prevista, '00:01', 'outro dia: horário normal');
+  assert.equal(f2.criancas[0].turma, 'CT 3º Ano'); assert.ok(!f2.criancas[0].contraturno);
+  // Filtro por turma (histórico) inclui quem tem a turma como contraturno; turmas contam o contraturno
+  const d = hojeTxt();
+  const hist = (await adm('GET', `/api/retiradas?inicio=${d}&fim=${d}&turma=${oficina}`)).corpo;
+  assert.ok([r1, r2].every((r) => hist.some((f) => f.responsavel_id === r)), 'filtro pela turma do contraturno');
+  assert.equal((await adm('GET', '/api/turmas')).corpo.find((t) => t.id === oficina).total_contraturno, 2);
+  for (const f of [f1, f2]) await port('POST', `/api/fila/${f.id}/entregar`, {});
+  // Editar sem mandar o contraturno mantém; mandar vazio remove
+  await adm('PUT', `/api/alunos/${comCt}`, { nome: 'CT Hoje', turma_id: principal });
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === comCt).contraturno_turma_id, oficina, 'edição parcial mantém');
+  await adm('PUT', `/api/alunos/${comCt}`, { nome: 'CT Hoje', turma_id: principal, contraturno_turma_id: null, contraturno_dias: '' });
+  const semMais = (await adm('GET', '/api/alunos')).corpo.find((x) => x.id === comCt);
+  assert.equal(semMais.contraturno_turma_id, null); assert.equal(semMais.contraturno_dias, null);
+  // Excluir a turma do contraturno limpa o contraturno dos alunos
+  await adm('DELETE', `/api/turmas/${oficina}`);
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((x) => x.id === semCt).contraturno_turma_id, null, 'turma excluída limpa o contraturno');
+});
+
 test('[F60] admin instalável como aplicativo (PWA): manifesto, ícones, service worker e card no login', async () => {
   const r = await fetch(B + '/manifest.webmanifest');
   assert.equal(r.status, 200);

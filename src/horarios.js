@@ -62,6 +62,42 @@ export function saidaDoAluno(aluno, turma, h = obterHorarios()) {
 
 export const minutosDoDia = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+// ---- Contraturno (opcional): turma extra em alguns dias da semana. Dias = dígitos do getDay (0 dom … 6 sáb), ex.: "135".
+export const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+/** Normaliza os dias (array ou texto) → "135" (ordenado, sem repetição); vazio → ''. */
+export function lerDias(v) {
+  const lista = Array.isArray(v) ? v : String(v ?? '').split('');
+  return [...new Set(lista.map((x) => String(x).trim()).filter((x) => /^[0-6]$/.test(x)))].sort().join('');
+}
+export const diasTexto = (dias) => String(dias || '').split('').map((d) => DIAS_SEMANA[d]).filter(Boolean).join(', ');
+const diaDaSemana = (data) => new Date(`${String(data).slice(0, 10)}T12:00:00`).getDay();
+/** O aluno tem contraturno nesta data ("AAAA-MM-DD...")? */
+export const temContraturno = (a, data) => !!(a?.contraturno_turma_id && String(a.contraturno_dias || '').includes(String(diaDaSemana(data))));
+/** Turma principal e do contraturno a partir das colunas (periodo, turma_saida, ct_periodo, ct_saida). */
+export const turmasDoAluno = (x) => ({
+  turma: x.turma_id ? { periodo: x.periodo, horario_saida: x.turma_saida } : null,
+  ct: x.contraturno_turma_id ? { periodo: x.ct_periodo, horario_saida: x.ct_saida } : null,
+});
+/**
+ * Horários do aluno numa data. Dia normal: entrada e saída do aluno (saída vazia = a da turma).
+ * Dia de contraturno: entrada = a do contraturno (vazia = a normal); saída = a do contraturno
+ * (vazia = a mais tarde entre a normal e a da turma do contraturno).
+ */
+export function horarioDoDia(a, turma, ct, data, h = obterHorarios()) {
+  const entrada = a.horario_entrada || null, saida = saidaDoAluno(a, turma, h);
+  if (!temContraturno(a, data)) return { entrada, saida, contraturno: false };
+  const maisTarde = [saida, saidaDaTurma(ct, h)].filter(Boolean).sort().pop() || null;
+  return { entrada: a.contraturno_entrada || entrada, saida: a.contraturno_saida || maisTarde, contraturno: true, entradaNormal: entrada, saidaNormal: saida };
+}
+/** Num dia de contraturno, o aluno está no contraturno às hhmm? (fora da janela normal, do lado em que o contraturno acontece) */
+export function estaNoContraturno(dia, hhmm) {
+  if (!dia?.contraturno) return false;
+  const t = minutosDoDia(hhmm);
+  if (dia.saidaNormal && dia.saida && dia.saida > dia.saidaNormal && t >= minutosDoDia(dia.saidaNormal)) return true;
+  if (dia.entradaNormal && dia.entrada && dia.entrada < dia.entradaNormal && t < minutosDoDia(dia.entradaNormal)) return true;
+  return false;
+}
+
 /** Situação de uma diferença (real − previsto, em minutos) dada a tolerância. */
 export function classificar(diferencaMin, toleranciaMin) {
   if (diferencaMin == null) return null;
@@ -106,14 +142,14 @@ export function separarBatidas(batidas, previstoEntrada, previstoSaida) {
  */
 export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const h = obterHorarios();
-  const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada AS aluno_entrada, a.horario_saida AS aluno_saida, t.id AS turma_id, t.periodo, t.horario_saida
+  const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida,
+        t.id AS turma_id, t.periodo, t.horario_saida AS turma_saida, ct.periodo AS ct_periodo, ct.horario_saida AS ct_saida
       FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1
-      LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ?`).all(responsavelId);
+      LEFT JOIN turmas t ON t.id = a.turma_id LEFT JOIN turmas ct ON ct.id = a.contraturno_turma_id WHERE ra.responsavel_id = ?`).all(responsavelId);
   const chegou = minutosDoDia(String(chegada).slice(11, 16));
   const candidatos = { entrega: [], retirada: [] };
   for (const x of alunos) {
-    const entrada = x.aluno_entrada || null;
-    const saida = saidaDoAluno({ horario_saida: x.aluno_saida }, x.turma_id ? x : null, h);
+    const { entrada, saida } = horarioDoDia(x, turmasDoAluno(x).turma, turmasDoAluno(x).ct, chegada, h);
     let mov = null;
     if (forcar) mov = forcar === 'entrega' ? (entrada ? 'entrega' : null) : (saida ? 'retirada' : null);
     else if (entrada && saida && minutosDoDia(saida) > minutosDoDia(entrada)) mov = chegou < (minutosDoDia(entrada) + minutosDoDia(saida)) / 2 ? 'entrega' : 'retirada';

@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **61 funcionalidades**, 67 testes.
+Total: **62 funcionalidades**, 68 testes.
 
 ## Acesso
 
@@ -32,6 +32,7 @@ Total: **61 funcionalidades**, 67 testes.
 | F34 | **Simular reconhecimento** — Coloca um responsável na fila sem passar pelo leitor, para testar o painel. | Responsáveis → Testar; npm run simular | `cadastros` | fila de retirada, entrega, observação e desfazer |
 | F46 | **Vínculo aluno × responsável** — Vínculo pelos dois lados; ao salvar responsável, aluno ou turma, os painéis abertos recebem a fila atualizada na hora. | Admin → Responsáveis (alunos que pode retirar) e Alunos (responsáveis que podem retirar) | `cadastros` | vínculo aluno × responsável pelos dois lados e painel atualizado na hora |
 | F61 | **Tipo do funcionário e filtros de tipo e cargo** — Funcionário com tipo obrigatório (Interno ou Prestador de serviço; os já cadastrados viraram internos) e cargo digitável com sugestões dos cargos já usados. Lista com coluna e filtro de tipo; histórico (frequência e passagens) com filtros Tipo e Cargo, tipo nas tabelas, no Excel e no PDF. | Admin → Funcionários · Histórico funcionários | `cadastros / historico` | tipo do funcionário (interno/prestador) e filtros de tipo e cargo no histórico |
+| F62 | **Contraturno do aluno e marcação de obrigatórios** — Contraturno opcional: turma extra em dias da semana escolhidos, com entrada/saída próprias opcionais. Nesses dias o cálculo de entrega/retirada e atraso usa os horários do contraturno e o painel mostra a turma do contraturno fora do horário normal; filtros por turma incluem o contraturno. Campos obrigatórios marcados com * em todos os formulários. | Admin → Alunos · Painel · Histórico | `cadastros` | contraturno opcional: turma extra em dias da semana, horários do dia, painel e filtros |
 
 ## Leitores
 
