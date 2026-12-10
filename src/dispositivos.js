@@ -269,6 +269,8 @@ export function sincronizarEmTodos(rid) {
 }
 
 export async function sincronizarAgora(rid) {
+  const p = db.prepare('SELECT foto, sync_status FROM responsaveis WHERE id = ?').get(rid);
+  if (p && !p.foto && p.sync_status !== 'remover') throw erro('Sem foto do rosto: cadastre a foto (Editar) para enviar ao leitor.');
   marcarParaResincronizar(rid);
   const conectados = [...conexoes].filter(([, c]) => c.conectado);
   if (!conectados.length) throw erro('Nenhum dispositivo conectado no momento. O envio acontece assim que um dispositivo conectar.');
@@ -351,7 +353,7 @@ export async function saudeDispositivo(id) {
     enviadas: pessoas.filter((r) => st.get(r.id) === 'ok').length,
     comErro: pessoas.filter((r) => st.get(r.id) === 'erro').length,
   };
-  sistema.pendentes = sistema.pessoas - sistema.enviadas - sistema.comErro;
+  sistema.pendentes = sistema.comFoto - sistema.enviadas - sistema.comErro;
   const ultimoEvento = db.prepare("SELECT datetime(MAX(utc), 'unixepoch', 'localtime') AS em FROM eventos WHERE dispositivo_id = ?").get(d.id)?.em || null;
   const r = { id: d.id, nome: d.nome, modelo: d.modelo, ip: d.ip, situacao: p.situacao, conectado: p.conectado, erro: p.erro,
     ultimoContato: p.ultimoContato, ultimoEvento, serial: d.serial, firmware: d.firmware, sistema, leitor: null, relogio: null, alertas: [], recursos: [] };
@@ -371,10 +373,11 @@ export async function saudeDispositivo(id) {
       if (Math.abs(dif) > 60) alerta('atencao', `Relógio do leitor ${Math.abs(dif) > 3600 ? 'muito ' : ''}diferente do servidor (${Math.round(Math.abs(dif) / 60)} min). Use "Atualizar hora".`);
     }
     if (faces != null && faces < sistema.enviadas) alerta('erro', `O leitor tem ${faces} face(s), mas o sistema enviou ${sistema.enviadas}. Faces podem ter sido apagadas no aparelho: use "Reenviar todos".`);
-    if (usuarios != null && usuarios > sistema.pessoas) alerta('info', `O leitor tem ${usuarios - sistema.pessoas} pessoa(s) a mais que o sistema (cadastradas direto no aparelho ou de outro sistema).`);
+    if (usuarios != null && usuarios > sistema.comFoto) alerta('info', `O leitor tem ${usuarios - sistema.comFoto} pessoa(s) a mais que o sistema (cadastradas direto no aparelho ou de outro sistema).`);
   } else {
     alerta('erro', p.situacao === 'pausado' ? 'Dispositivo pausado.' : p.situacao === 'licenca_vencida' ? 'Licença vencida ou revogada.' : `Sem comunicação com o leitor${p.erro ? `: ${p.erro}` : ''}.`);
   }
+  if (sistema.pessoas > sistema.comFoto) alerta('atencao', `${sistema.pessoas - sistema.comFoto} pessoa(s) sem foto do rosto: não são enviadas ao leitor até a foto ser cadastrada (selo "Sem foto" em Responsáveis/Funcionários).`);
   if (sistema.comErro) alerta('atencao', `${sistema.comErro} pessoa(s) com erro de envio (foto recusada ou falha de comunicação). Veja a coluna "Leitor" em Responsáveis/Funcionários.`);
   if (sistema.pendentes > 0 && r.conectado) alerta('info', `${sistema.pendentes} pessoa(s) aguardando envio (o sistema envia sozinho a cada minuto).`);
   if (r.conectado && ultimoEvento && Date.now() - new Date(ultimoEvento.replace(' ', 'T')).getTime() > 7 * 86400_000) alerta('info', 'Nenhum acesso registrado neste leitor há mais de 7 dias.');

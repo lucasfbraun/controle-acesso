@@ -165,7 +165,19 @@ test('[F08] [F13] alunos com foto e limite de 100 KB', async () => {
 test('[F09] [F28] responsáveis com vínculo e termo de consentimento', async () => {
   ids.resp = (await adm('POST', '/api/responsaveis', { nome: 'Maria', parentesco: 'Mãe', foto: FOTO, alunos: [ids.aluno], consentimento: true })).corpo.id;
   ids.resp2 = (await adm('POST', '/api/responsaveis', { nome: 'João', foto: FOTO, alunos: [ids.aluno] })).corpo.id;
-  assert.equal((await adm('POST', '/api/responsaveis', { nome: 'Sem foto' })).status, 400, 'foto obrigatória');
+  // Foto opcional: cadastra agora e adiciona a foto depois (até lá vai ao leitor sem face)
+  const semFoto = await adm('POST', '/api/responsaveis', { nome: 'Sem foto', alunos: [ids.aluno] });
+  assert.equal(semFoto.status, 200, 'cadastro sem foto aceito');
+  const semFotoLista = (await adm('GET', '/api/responsaveis')).corpo.find((r) => r.id === semFoto.corpo.id);
+  assert.equal(semFotoLista.foto, null);
+  assert.equal(semFotoLista.sync_status, 'sem_foto', 'sem foto não vai ao leitor');
+  const reenvio = await adm('POST', `/api/responsaveis/${semFoto.corpo.id}/sincronizar`);
+  assert.equal(reenvio.status, 400); assert.match(reenvio.corpo.erro, /Sem foto/);
+  assert.equal((await adm('PUT', `/api/responsaveis/${semFoto.corpo.id}`, { nome: 'Sem foto', foto: FOTO })).status, 200, 'foto adicionada depois');
+  const comFoto = (await adm('GET', '/api/responsaveis')).corpo.find((r) => r.id === semFoto.corpo.id);
+  assert.ok(comFoto.foto, 'foto gravada na edição');
+  assert.notEqual(comFoto.sync_status, 'sem_foto', 'com foto entra na fila de envio ao leitor');
+  assert.equal((await adm('DELETE', `/api/responsaveis/${semFoto.corpo.id}`)).status, 200);
   const lista = (await adm('GET', '/api/responsaveis')).corpo;
   const maria = lista.find((r) => r.id === ids.resp);
   assert.deepEqual(maria.alunos, [ids.aluno]);

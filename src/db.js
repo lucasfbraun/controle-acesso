@@ -39,7 +39,7 @@ db.exec(`
     parentesco  TEXT,
     foto        TEXT,
     ativo       INTEGER NOT NULL DEFAULT 1,
-    sync_status TEXT NOT NULL DEFAULT 'pendente', -- pendente | ok | erro | remover
+    sync_status TEXT NOT NULL DEFAULT 'pendente', -- pendente | ok | erro | remover | sem_foto (não vai ao leitor)
     sync_erro   TEXT,
     sync_em     TEXT
   );
