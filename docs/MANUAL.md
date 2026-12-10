@@ -249,7 +249,7 @@ Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 �
 
 A lista de alunos mostra o contraturno abaixo da turma, o filtro por turma (lista de alunos e histórico) inclui os alunos do contraturno, e a lista de turmas mostra quantos alunos estão no contraturno. Excluir a turma do contraturno remove o contraturno dos alunos.
 
-**Campos obrigatórios:** em todos os formulários, os campos obrigatórios têm um ***** vermelho; os demais são opcionais.
+**Campos obrigatórios:** em todos os formulários, os campos obrigatórios têm um asterisco vermelho (*****); os demais são opcionais.
 
 ### 4.3 Responsáveis
 
