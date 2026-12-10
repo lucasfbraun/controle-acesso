@@ -133,10 +133,10 @@ export function marcarEntregue(id, observacao, usuario) {
   return r.changes > 0;
 }
 
-export function desfazerEntrega(id) {
+export function desfazerEntrega(id, usuario = null) {
   const f = db.prepare('SELECT movimento FROM fila_retirada WHERE id = ?').get(id);
   db.prepare("UPDATE fila_retirada SET status = 'aguardando', entregue_em = NULL, entregue_por = NULL, entregue_por_nome = NULL WHERE id = ?").run(id);
-  if (f) desfazerRecadosDaPassagem(Number(id), f.movimento);
+  if (f) desfazerRecadosDaPassagem(Number(id), f.movimento, usuario);
   transmitirFila();
 }
 

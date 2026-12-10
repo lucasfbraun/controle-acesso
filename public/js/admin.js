@@ -47,7 +47,7 @@
       ${lista.map((r) => `<tr><td>${esc(fmtDHrec(r.criado_em))}<div class="sub">${esc(ORIGEM_REC[r.origem] || '')}${r.criado_por_nome ? ' · ' + esc(r.criado_por_nome) : ''}</div></td>
         <td><span class="nome-linha">${esc(r.aluno || '—')}</span><div class="sub">${esc(r.turma || '')}</div></td>
         <td><span class="selo ${r.tipo === 'item' ? 'selo-alerta' : 'selo-info'}">${esc(rotuloRec(r))}</span> ${esc(r.texto)}${r.tipo === 'aviso' && r.conferir ? '<div class="sub">Conferir na saída</div>' : ''}</td>
-        <td><span class="selo ${SIT_REC[r.situacao]?.[0] || ''}">${esc(SIT_REC[r.situacao]?.[1] || r.situacao)}</span>${baixaRec(r) ? `<div class="sub">${esc(baixaRec(r))}</div>` : ''}</td>
+        <td><span class="selo ${SIT_REC[r.situacao]?.[0] || ''}">${esc(SIT_REC[r.situacao]?.[1] || r.situacao)}</span>${baixaRec(r) ? `<div class="sub">${esc(baixaRec(r))}</div>` : ''}${r.alteracoes ? `<div class="sub rec-log" title="${esc(r.alteracoes)}">Alterado: ${esc(r.alteracoes.split(/\n/).pop())}</div>` : ''}</td>
         <td class="acoes">${r.status === 'aberto' ? `<button class="btn btn-secundario" data-acao="baixa-recado" data-id="${r.id}">Dar baixa</button>
           <button class="btn btn-secundario" data-acao="edit-recado" data-id="${r.id}">Editar</button>
           <button class="btn btn-terciario" data-acao="excluir-recado" data-id="${r.id}">Excluir</button>` : ''}</td></tr>`).join('') || vazio(5, msg)}
@@ -151,9 +151,9 @@
       periodo = recFiltros.situacao === 'aberto' ? 'em aberto agora' : recFiltros.inicio === recFiltros.fim ? fmtD(recFiltros.inicio) : `${fmtD(recFiltros.inicio)} a ${fmtD(recFiltros.fim)}`;
       resumo = `<div class="resumo">${[['Recados', rs.total], ['Em aberto', rs.aberto], ['Conferidos', rs.conferido], ['Devolvidos', rs.devolvido], ['Não devolvidos', rs.nao_devolvido], ['Exibidos na saída', rs.visto], ['Sem saída / não conferidos', (rs.expirado || 0) + (rs.nao_conferido || 0)]]
         .map(([t, n]) => `<div><span>${t}</span><b>${n ?? 0}</b></div>`).join('')}</div>`;
-      cab = ['Criado em', 'Aluno (turma)', 'Tipo', 'Recado', 'Origem', 'Situação', 'Baixa'];
+      cab = ['Criado em', 'Aluno (turma)', 'Tipo', 'Recado', 'Origem', 'Situação', 'Baixa', 'Alterações'];
       linhas = lista.map((r) => [`${fmtDHrec(r.criado_em)}${r.criado_por_nome ? ' · ' + r.criado_por_nome : ''}`, `${r.aluno || '—'}${r.turma ? ' (' + r.turma + ')' : ''}`, rotuloRec(r),
-        `${r.texto}${r.tipo === 'aviso' && r.conferir ? ' (conferir na saída)' : ''}`, ORIGEM_REC[r.origem] || '', SIT_REC[r.situacao]?.[1] || r.situacao, baixaRec(r)]);
+        `${r.texto}${r.tipo === 'aviso' && r.conferir ? ' (conferir na saída)' : ''}`, ORIGEM_REC[r.origem] || '', SIT_REC[r.situacao]?.[1] || r.situacao, baixaRec(r), r.alteracoes || '']);
     } else if (tipo === 'retiradas') {
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
@@ -1505,7 +1505,7 @@
   function formFunc(r = { ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
       <label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
-      <div class="linha"><label class="l">Tipo<select class="campo" name="vinculo" required><option value="">Selecione…</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${(r.vinculo || (r.id ? '' : 'interno')) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="linha"><label class="l">Tipo<select class="campo" name="vinculo" required><option value="">Selecione…</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${(r.vinculo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" required maxlength="80" autocomplete="off" value="${esc(r.cargo || '')}" placeholder="Digite ou escolha" title="Digite o cargo ou escolha uma sugestão"></label></div>
       <datalist id="cargos">${[...new Map(['Professor(a)', 'Coordenação', 'Direção', 'Secretaria', 'Portaria', 'Limpeza', 'Cozinha', 'Manutenção', ...dados.funcionarios.map((x) => (x.cargo || '').trim()).filter(Boolean)].map((c) => [c.toLowerCase(), c])).values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" required value="${esc(r.documento || '')}"></label>

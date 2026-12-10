@@ -546,7 +546,7 @@ rota('POST', '/api/fila/:id/entregar', async (req, p) => {
   if (!marcarEntregue(Number(p.id), observacao, req.usuario)) throw Object.assign(new Error('Item não encontrado'), { status: 404 });
   return { ok: true };
 });
-rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id)); return { ok: true }; });
+rota('POST', '/api/fila/:id/desfazer', (req, p) => { desfazerEntrega(Number(p.id), req.usuario); return { ok: true }; });
 rota('POST', '/api/fila/:id/observacao', async (req, p) => {
   const { observacao, conferir } = await lerJson(req);
   salvarObservacao(Number(p.id), observacao, conferir);

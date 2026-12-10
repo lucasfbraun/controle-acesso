@@ -257,7 +257,7 @@
   function renderEntregues(lista) {
     document.getElementById('entregues').innerHTML = lista.map((f) => `
       <div class="ent">${foto(f.responsavel.foto, f.responsavel.nome)}
-        <div><div class="n">${esc(f.responsavel.nome)}</div>
+        <div><div class="n">${esc(f.responsavel.nome)} <span class="selo-mov mov-${f.movimento === 'entrega' ? 'entrada' : 'saida'}">${f.movimento === 'entrega' ? 'Entrada' : 'Saída'}</span></div>
           <div class="h">${esc(f.criancas.map((c) => c.nome.split(' ')[0]).join(', ') || 'Sem alunos')} · ${f.entregue_em ? hhmm(f.entregue_em) : ''}</div>
           ${f.entregue_por_nome ? `<div class="por">Confirmado por ${esc(f.entregue_por_nome)}</div>` : ''}
           ${f.observacao ? `<div class="obs">${icone('nota')}<span>${esc(f.observacao)}</span></div>` : ''}</div>

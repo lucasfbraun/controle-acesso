@@ -1246,7 +1246,15 @@ test('[F59] recados do aluno: observação da entrada na saída, itens para devo
   assert.equal((await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).lista.find((r) => r.id === bilhete).situacao, 'visto', 'aviso exibido na saída');
   await port('POST', `/api/fila/${c3.id}/desfazer`);
   assert.equal((await lista('situacao=aberto')).lista.find((r) => r.id === bilhete)?.situacao, 'aberto', 'desfazer volta o aviso para aberto');
-  await port('POST', `/api/fila/${c3.id}/entregar`, {});
+  // O2: a baixa feita no card ("Li e conferi") também volta a pendente, com log do que havia
+  const conf = c3.recados.find((r) => r.conferir).id;
+  const reab = (await lista('situacao=aberto')).lista.find((r) => r.id === conf);
+  assert.equal(reab?.situacao, 'aberto', 'desfazer volta a conferência para pendente');
+  assert.match(reab.alteracoes, /voltou para pendente \(confirmação desfeita por .+\)\. Antes: Conferido/, 'log da alteração');
+  assert.ok((await lista(`situacao=aberto&busca=desfeita`)).lista.some((r) => r.id === conf), 'log entra na busca');
+  assert.equal((await port('POST', `/api/fila/${c3.id}/entregar`, {})).status, 409, 'precisa conferir de novo');
+  await port('POST', `/api/fila/${c3.id}/recados/${conf}/resolver`, { acao: 'conferido' });
+  assert.equal((await port('POST', `/api/fila/${c3.id}/entregar`, {})).status, 200);
 
   // Relatório e baixa pelo admin
   const rel = await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}&busca=amoxicilina`);

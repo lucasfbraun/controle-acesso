@@ -31,6 +31,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_recados_aluno ON recados(aluno_id, status);
   CREATE INDEX IF NOT EXISTS idx_recados_criado ON recados(criado_em);
 `);
+// Log de alterações do recado (ex.: baixa desfeita), uma linha por alteração.
+if (!db.prepare('PRAGMA table_info(recados)').all().some((c) => c.name === 'alteracoes')) db.exec('ALTER TABLE recados ADD COLUMN alteracoes TEXT');
 
 export const TIPOS = { aviso: 'Aviso', item: 'Item para devolver' };
 export const CATEGORIAS = { remedio: 'Remédio', objeto: 'Objeto', documento: 'Documento', outro: 'Outro' };
@@ -176,12 +178,24 @@ export function marcarVistos(f, usuario) {
 }
 
 /** Desfazer uma confirmação: volta o que ela fez com os recados. */
-export function desfazerRecadosDaPassagem(filaId, movimento) {
+export function desfazerRecadosDaPassagem(filaId, movimento, usuario = null) {
   if (movimento === 'entrega') {
     // Observação da entrada vira recado só ao confirmar; desfazer remove (se ninguém conferiu ainda).
     db.prepare("DELETE FROM recados WHERE fila_origem_id = ? AND origem = 'entrada' AND status = 'aberto'").run(filaId);
   }
-  db.prepare("UPDATE recados SET status = 'aberto', resolvido_em = NULL, resolvido_por_nome = NULL, resolvido_fila_id = NULL, resolvido_responsavel = NULL WHERE resolvido_fila_id = ? AND status = 'visto'").run(filaId);
+  // Baixas feitas neste card (devolvido, não devolvido, li e conferi, exibido) voltam a pendente; o que havia fica no log.
+  const baixados = db.prepare("SELECT * FROM recados WHERE resolvido_fila_id = ? AND status <> 'aberto'").all(filaId);
+  if (!baixados.length) return 0;
+  const agora = db.prepare("SELECT strftime('%d/%m/%Y %H:%M','now','localtime') AS t").get().t;
+  const up = db.prepare(`UPDATE recados SET status = 'aberto', resolvido_em = NULL, resolvido_por_nome = NULL, resolvido_fila_id = NULL,
+                         resolvido_responsavel = NULL, motivo = NULL, alteracoes = ? WHERE id = ?`);
+  for (const r of baixados) {
+    const antes = [SITUACOES[r.status] || r.status, r.resolvido_em && `em ${fmtDH(r.resolvido_em)}`, r.resolvido_por_nome && `por ${r.resolvido_por_nome}`,
+      r.resolvido_responsavel && `responsável ${r.resolvido_responsavel}`, r.motivo && `motivo: ${r.motivo}`].filter(Boolean).join(' ');
+    const linha = `${agora}: voltou para pendente (confirmação desfeita${usuario?.nome ? ` por ${usuario.nome}` : ''}). Antes: ${antes}`;
+    up.run(r.alteracoes ? `${r.alteracoes}\n${linha}` : linha, r.id);
+  }
+  return baixados.length;
 }
 
 /** Observação do card de entrega vira recado dos alunos (ao confirmar a entrega). */
@@ -211,7 +225,7 @@ export function consultarRecados({ inicio, fim, situacao: sit, tipo, categoria, 
   if (tipo) { w.push('r.tipo = ?'); p.push(tipo); }
   if (categoria) { w.push('r.categoria = ?'); p.push(categoria); }
   for (const t of String(busca || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
-    w.push(`lower(COALESCE(a.nome,'') || ' ' || COALESCE(t.nome,'') || ' ' || r.texto || ' ' || COALESCE(r.criado_por_nome,'') || ' ' || COALESCE(r.resolvido_por_nome,'') || ' ' || COALESCE(r.resolvido_responsavel,'') || ' ' || COALESCE(r.motivo,'')) LIKE ?`);
+    w.push(`lower(COALESCE(a.nome,'') || ' ' || COALESCE(t.nome,'') || ' ' || r.texto || ' ' || COALESCE(r.criado_por_nome,'') || ' ' || COALESCE(r.resolvido_por_nome,'') || ' ' || COALESCE(r.resolvido_responsavel,'') || ' ' || COALESCE(r.motivo,'') || ' ' || COALESCE(r.alteracoes,'')) LIKE ?`);
     p.push(`%${t}%`);
   }
   let lista = db.prepare(`${SELECT}${w.length ? ' WHERE ' + w.join(' AND ') : ''} ORDER BY r.criado_em DESC, r.id DESC LIMIT ?`).all(...p, Math.min(Number(limite) || 5000, 5000)).map(comSituacao);
@@ -247,10 +261,10 @@ export function exportarRecadosXlsx(filtros, nomeEscola = '', aviso = '') {
       colunas: [{ titulo: 'Registrado em', largura: 17 }, { titulo: 'Aluno', largura: 30 }, { titulo: 'Turma', largura: 14 }, { titulo: 'Tipo', largura: 18 },
         { titulo: 'Categoria', largura: 12 }, { titulo: 'Recado', largura: 44 }, { titulo: 'Conferir na saída', largura: 10 }, { titulo: 'Origem', largura: 22 },
         { titulo: 'Registrado por', largura: 22 }, { titulo: 'Situação', largura: 18 }, { titulo: 'Resolvido em', largura: 17 }, { titulo: 'Resolvido por', largura: 22 },
-        { titulo: 'Responsável presente', largura: 28 }, { titulo: 'Motivo', largura: 30 }],
+        { titulo: 'Responsável presente', largura: 28 }, { titulo: 'Motivo', largura: 30 }, { titulo: 'Alterações', largura: 50 }],
       linhas: lista.map((r) => [fmtDH(r.criado_em), r.aluno || `Aluno ${r.aluno_id}`, r.turma || '', TIPOS[r.tipo], CATEGORIAS[r.categoria] || '', r.texto,
         r.tipo === 'item' || r.conferir ? 'Sim' : 'Não', ORIGENS[r.origem] || r.origem, r.criado_por_nome || '', SITUACOES[r.situacao] || r.situacao,
-        fmtDH(r.resolvido_em), r.resolvido_por_nome || '', r.resolvido_responsavel || '', r.motivo || '']),
+        fmtDH(r.resolvido_em), r.resolvido_por_nome || '', r.resolvido_responsavel || '', r.motivo || '', r.alteracoes || '']),
       rodape: aviso ? [aviso] : [],
     }),
   };
