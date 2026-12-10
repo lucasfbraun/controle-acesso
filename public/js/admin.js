@@ -1506,8 +1506,7 @@
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
       <label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <div class="linha"><label class="l">Tipo<select class="campo" name="vinculo" required><option value="">Selecione…</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${(r.vinculo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" required maxlength="80" autocomplete="off" value="${esc(r.cargo || '')}" placeholder="Digite ou escolha" title="Digite o cargo ou escolha uma sugestão"></label></div>
-      <datalist id="cargos">${[...new Map(['Professor(a)', 'Coordenação', 'Direção', 'Secretaria', 'Portaria', 'Limpeza', 'Cozinha', 'Manutenção', ...dados.funcionarios.map((x) => (x.cargo || '').trim()).filter(Boolean)].map((c) => [c.toLowerCase(), c])).values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+      <label class="l">Cargo / função<input class="campo" name="cargo" required maxlength="80" autocomplete="off" value="${esc(r.cargo || '')}" placeholder="Digite o cargo"></label></div>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" required value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" type="tel" required placeholder="(00) 00000-0000" value="${esc(r.telefone || '')}"></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(r.horario_entrada || '')}"></label>
