@@ -33,7 +33,9 @@ export function receberAtualizacao(buf) {
   const p = conferirPacote(buf, config.licenca?.chavePublica);
   const atual = buildAtual();
   if (atual.build && p.build <= atual.build) throw erro(`Este pacote (${p.versao}, ${p.build}) não é mais novo que o instalado (${atual.versao}, ${atual.build})`);
-  if (!aplicacaoAutomatica()) throw erro('Esta instalação não aplica atualizações automaticamente (disponível no Linux, instalado pelo instalar.sh). Pacote conferido: assinatura válida.', 409);
+  if (!aplicacaoAutomatica()) throw erro(platform() === 'win32'
+    ? 'No Windows o pacote .sipre não é aplicado: atualize rodando o instalador SIPRE-Instalador (.exe) mais recente, que mantém cadastros, fotos e histórico. Pacote conferido: assinatura válida.'
+    : 'Esta instalação não aplica atualizações automaticamente (disponível no Linux, instalado pelo instalar.sh). Pacote conferido: assinatura válida.', 409);
   if (existsSync(ARQ_PENDENTE)) throw erro('Já há uma atualização sendo aplicada. Aguarde alguns minutos.', 409);
   mkdirSync(DIR, { recursive: true });
   writeFileSync(ARQ_ESTADO, JSON.stringify({ situacao: 'pendente', versao: p.versao, build: p.build, de: atual, recebidoEm: new Date().toISOString() }, null, 2));

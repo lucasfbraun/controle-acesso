@@ -30,7 +30,7 @@ Um único arquivo traz **tudo** o que a máquina nova precisa, inclusive o Node.
 Os dados ficam só no seu `config.json` (→ `instalador`; a senha do licenciador é guardada como hash) e o .exe gerado já configura o licenciamento e as chaves de backup, sem perguntar. Para voltar a perguntar: `npm run instalador:configurar -- --remover`.
 > Um instalador assim contém a chave de licenciamento: guarde-o como uma senha, não o deixe na escola nem o publique.
 
-**Atualizar** uma máquina que já tem o sistema: rode o instalador da versão nova. Ele para o servidor, troca os arquivos e **mantém `data\` e `config.json`** (cadastros, fotos, histórico, licenças e configurações).
+**Atualizar** uma máquina Windows que já tem o sistema: rode o instalador da versão nova e informe a **mesma pasta** da instalação. Ele para todo servidor daquela pasta (inclusive um que tenha ficado rodando fora do atalho), troca os arquivos e **mantém `data\` e `config.json`** (cadastros, fotos, histórico, licenças e configurações). No final ele confere se o servidor no ar é a versão nova; se aparecer **[ATENCAO] ... NAO esta com a versao nova**, reinicie o computador. Painéis e administração abertos recarregam sozinhos. No Windows o pacote `.sipre` não é aplicado (só no Linux): use sempre o instalador.
 
 > Os atalhos são criados para o usuário que aprovou o pedido de administrador. Instale com o mesmo usuário que vai usar o computador.
 > Para os tokens de licença gerados por você valerem na escola, informe na instalação a **mesma chave de licenciamento** (`licenca.segredo` do seu `config.json`).

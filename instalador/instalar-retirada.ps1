@@ -66,9 +66,10 @@ if (NodeOk) {
 
 # 3. Arquivos do sistema
 Titulo ($(if ($atualizacao) { "Atualizando $destino (dados e config.json sao mantidos)" } else { "Copiando o sistema para $destino" }))
-if ($atualizacao -and (Test-Path (Join-Path $destino 'parar-servidor.bat'))) {
-  & cmd.exe /c "`"$(Join-Path $destino 'parar-servidor.bat')`"" | Out-Null
-  Start-Sleep -Seconds 2
+. (Join-Path $aqui 'funcoes-atualizacao.ps1')
+if ($atualizacao) {
+  $n = Stop-InstalacaoAnterior $destino
+  Ok "Servidor anterior parado ($n processo(s) encerrado(s))"
 }
 New-Item -ItemType Directory -Force -Path $destino | Out-Null
 try {
@@ -83,3 +84,19 @@ Titulo 'Configuracao'
 Push-Location $destino
 & cmd.exe /c "`"$(Join-Path $destino 'instalar.bat')`""
 Pop-Location
+
+# 5. Confere se o servidor no ar e mesmo a versao que acabou de ser copiada
+Titulo 'Conferindo a versao em execucao'
+$v = Test-VersaoEmExecucao $destino 60
+if ($v.ok) {
+  Ok "Servidor no ar com a versao nova ($($v.esperado.Split('|')[1]))."
+  Write-Host ' Telas do painel e da administracao que estavam abertas recarregam sozinhas.'
+  Start-Sleep -Seconds 8
+} else {
+  Write-Host ''
+  Write-Host " [ATENCAO] O servidor da porta $($v.porta) NAO esta com a versao nova." -ForegroundColor Red
+  Write-Host "   Esperada: $($v.esperado)   Em execucao: $(if ($v.rodando) { $v.rodando } else { 'nenhuma resposta' })" -ForegroundColor Red
+  Write-Host '   Reinicie o computador e confira de novo. Se continuar, avise o suporte com esta tela.' -ForegroundColor Yellow
+  Write-Host ' Esta janela fecha em 2 minutos.'
+  Start-Sleep -Seconds 120
+}

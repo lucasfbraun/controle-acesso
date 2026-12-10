@@ -238,9 +238,14 @@
   }
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 3200); }
 
+  let versaoCarregada = null;
   async function api(metodo, url, corpo) {
     const r = await fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
       body: corpo ? JSON.stringify(corpo) : undefined });
+    // Servidor atualizado enquanto esta tela estava aberta: recarrega para usar as telas novas.
+    const v = r.headers.get('X-Build');
+    // Com uma janela de cadastro aberta, espera ela fechar (para não perder o que está sendo digitado).
+    if (v) { if (versaoCarregada === null) versaoCarregada = v; else if (v !== versaoCarregada && !document.querySelector('dialog[open]')) { location.reload(); return new Promise(() => {}); } }
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 && url !== '/api/login') { mostrarLogin(); throw new Error('Sessão expirada. Entre novamente.'); }
     if (r.status === 403 && j.codigo === 'trocar_senha') { await exigirTrocaSenha(eu); return api(metodo, url, corpo); }

@@ -485,7 +485,9 @@ Quando o fornecedor enviar um **pacote de atualização**, em instalações que 
 
 1. Faça um backup (**Executar agora**).
 2. **Diagnóstico → Versão e atualização → Atualizar sistema** → escolha o arquivo recebido.
-3. Aguarde cerca de 1 minuto (o painel volta sozinho) até aparecer **Aplicada**.
+3. Aguarde cerca de 1 minuto (o painel volta sozinho) até aparecer **Aplicada**. Painéis e telas da administração abertos em outros computadores recarregam sozinhos com a versão nova.
+
+No **Windows** o pacote não é aplicado por esta tela: a atualização é feita rodando o **instalador (.exe) mais recente** na mesma pasta da instalação, que também mantém todos os dados.
 
 O sistema só aceita pacotes autênticos do fornecedor, mantém todos os dados e, se a versão nova não iniciar, **volta sozinho** à anterior (aparece **Revertida**). Prefira atualizar fora do horário de saída.
 

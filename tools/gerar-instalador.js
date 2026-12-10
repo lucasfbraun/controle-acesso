@@ -61,6 +61,8 @@ function montarApp() {
     copyFileSync(join(RAIZ, arq), join(app, arq));
   }
   for (const doc of readdirSync(join(RAIZ, 'docs')).filter((f) => f.endsWith('.md') && !['BLINDAGEM.md', 'GUIA-INSTALACAO.md'].includes(f))) copyFileSync(join(RAIZ, 'docs', doc), join(app, 'docs', doc));
+  // Identificação da versão: o instalador confere no final se o servidor no ar é esta (e o admin mostra o build)
+  writeFileSync(join(app, 'BUILD'), JSON.stringify({ versao, build: new Date().toISOString().replace(/\.\d+Z$/, 'Z') }));
   const zip = join(STAGE, 'app.zip');
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${join(app, '*')}' -DestinationPath '${zip}' -CompressionLevel Optimal -Force`], { stdio: 'inherit' });
   rmSync(app, { recursive: true, force: true });
@@ -99,8 +101,9 @@ try {
   const node = await obterNode();
   const zip = montarApp();
   copyFileSync(join(RAIZ, 'instalador', 'instalar-retirada.ps1'), join(STAGE, 'instalar-retirada.ps1'));
+  copyFileSync(join(RAIZ, 'instalador', 'funcoes-atualizacao.ps1'), join(STAGE, 'funcoes-atualizacao.ps1'));
   copyFileSync(node, join(STAGE, basename(node)));
-  const arquivos = [zip, join(STAGE, 'instalar-retirada.ps1'), join(STAGE, basename(node))];
+  const arquivos = [zip, join(STAGE, 'instalar-retirada.ps1'), join(STAGE, 'funcoes-atualizacao.ps1'), join(STAGE, basename(node))];
   // Licenciador e chaves de backup embutidos (npm run instalador:configurar), vindos do config.json
   const cfgLocal = existsSync(join(RAIZ, 'config.json')) ? JSON.parse(readFileSync(join(RAIZ, 'config.json'), 'utf8')) : {};
   const emb = montarEmbutido(cfgLocal);

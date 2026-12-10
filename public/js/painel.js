@@ -375,11 +375,21 @@
     txt.parentElement.title = s?.dispositivos?.map((d) => `${d.nome}: ${d.conectado ? 'conectado' : d.situacao}`).join(String.fromCharCode(10)) || '';
   }
 
+  // Depois de uma atualização o servidor volta com outra versão: recarrega para usar as telas novas.
+  let versaoCarregada = null;
+  async function conferirVersao() {
+    const r = await fetch('/api/identidade', { cache: 'no-store' }).catch(() => null);
+    const v = r && r.headers.get('X-Build');
+    if (!v) return;
+    if (versaoCarregada === null) versaoCarregada = v;
+    else if (v !== versaoCarregada) location.reload();
+  }
+
   function conectar() {
     fonte?.close();
     const es = fonte = new EventSource('/api/painel/stream');
     const ps = document.getElementById('ponto-servidor'), ts = document.getElementById('txt-servidor');
-    es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; };
+    es.onopen = () => { ps.classList.add('ok'); ts.textContent = 'Servidor conectado'; conferirVersao(); };
     es.onerror = async () => {
       ps.classList.remove('ok'); ts.textContent = 'Reconectando'; statusLeitor(null);
       // EventSource não informa o status HTTP: confere se a sessão ainda vale.

@@ -21,7 +21,7 @@ import { obterConfigBackup, salvarConfigBackup, verificarPasta, listarPastas, fa
 import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAcessosImportados, gerarTokens, inserirToken, listarLicencas, resumoLicencas, removerLicenca, listarTokensGerados,
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, PERM_SUPORTE, listarGeradores, salvarGerador, excluirGerador,
   podeGerarTokens, tipoLicenciamento, codigoInstalacao } from './licencas.js';
-import { estadoAtualizacao, receberAtualizacao } from './atualizacao.js';
+import { estadoAtualizacao, receberAtualizacao, buildAtual } from './atualizacao.js';
 import { arquivarPessoa } from './sincronizacao.js';
 import { demonstracaoAtiva, definirDemonstracao, pessoasDaDemonstracao, limparDemonstracao } from './demonstracao.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
@@ -801,8 +801,13 @@ export const CABECALHOS_SEGURANCA = {
   'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
 };
 
+// Identifica a versão em execução. Painel e admin abertos comparam com a que carregaram e recarregam
+// sozinhos depois de uma atualização (senão seguiriam com o JavaScript antigo na memória do navegador).
+const ID_BUILD = (() => { const b = buildAtual(); return `${b.versao}|${b.build || 'inicio-' + new Date().toISOString()}`; })();
+
 async function tratarRequisicao(req, res) {
   for (const [k, v] of Object.entries(CABECALHOS_SEGURANCA)) res.setHeader(k, v);
+  res.setHeader('X-Build', ID_BUILD);
   let caminho = req.url;
   try {
     const url = new URL(req.url, 'http://localhost');
