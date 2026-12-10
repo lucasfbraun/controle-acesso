@@ -372,7 +372,7 @@
         <table class="tabela" id="tab-turmas"><tr><th>Turma / sala</th><th>Período</th><th>Saída</th><th>Alunos</th><th></th></tr>
         ${dados.turmas.map((t) => `<tr data-txt="${esc([t.nome, t.periodo].join(' ').toLowerCase())}"><td class="nome-linha">${esc(t.nome)}</td><td>${esc(t.periodo || '')}</td>
           <td>${t.horario_saida ? `${esc(t.horario_saida)} <span class="sub">próprio</span>` : t.saida ? `${esc(t.saida)} <span class="sub">do período</span>` : '<span class="sub">—</span>'}</td><td>${t.total_alunos}</td>
-          <td class="acoes"><button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
+          <td class="acoes"><button class="btn btn-secundario" data-acao="alunos-turma" data-id="${t.id}">Ver alunos</button> <button class="btn btn-secundario" data-acao="edit-turma" data-id="${t.id}">Editar</button></td></tr>`).join('') || vazio(5, 'Nenhuma turma cadastrada.')}
         <tr class="sem-resultado" hidden><td colspan="5" class="vazio-td">Nenhuma turma encontrada.</td></tr>
         </table>`;
     },
@@ -1129,6 +1129,33 @@
     $('[data-del]', f).onclick = async () => { if (confirm(msg)) { await api('DELETE', url); $('#dlg').close(); await carregar(); render(); } };
   };
 
+  /** Alunos da turma com foto (e, na SIPRE, os que têm a turma como contraturno). Só leitura. */
+  function verAlunosTurma(t) {
+    if (!t) return;
+    const ordem = (x, y) => x.nome.localeCompare(y.nome, 'pt-BR');
+    const daTurma = dados.alunos.filter((a) => a.turma_id === t.id).sort(ordem);
+    const noCt = dados.alunos.filter((a) => a.contraturno_turma_id && a.contraturno_turma_id === t.id).sort(ordem);
+    const iniciais = (n) => String(n || '').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+    const cartao = (a, sub) => `<div class="aluno-card" data-txt="${esc(a.nome.toLowerCase())}">${a.foto ? `<img src="/fotos/${encodeURIComponent(a.foto)}" alt="" loading="lazy">` : `<div class="sem-foto" title="Sem foto">${esc(iniciais(a.nome))}</div>`}
+      <b>${esc(a.nome)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+    const horario = (a) => [a.horario_entrada, a.horario_saida].filter(Boolean).join(' – ');
+    abrirDialogo(`<h3>${esc(t.nome)}${t.periodo ? ` <span class="dica">(${esc(t.periodo)})</span>` : ''}</h3>
+      <p class="dica" style="margin:-4px 0 0">${daTurma.length === 1 ? '1 aluno' : `${daTurma.length} alunos`} na turma${noCt.length ? ` · ${noCt.length} no contraturno` : ''}</p>
+      ${daTurma.length + noCt.length > 8 ? '<input class="campo" type="search" id="busca-turma-alunos" placeholder="Buscar aluno" autocomplete="off">' : ''}
+      <div class="grade-alunos">${daTurma.map((a) => cartao(a, horario(a))).join('') || '<p class="dica" style="margin:0;grid-column:1/-1">Nenhum aluno nesta turma.</p>'}</div>
+      ${noCt.length ? `<h4 style="margin:var(--s-xs) 0 0">No contraturno</h4>
+      <div class="grade-alunos">${noCt.map((a) => cartao(a, [a.turma, ''].filter(Boolean).join(' · '))).join('')}</div>` : ''}`,
+      async () => {},
+      (f) => {
+        $('#f-salvar', f).hidden = true; $('[data-fechar]', f).textContent = 'Fechar';
+        const b = $('#busca-turma-alunos', f);
+        if (b) {
+          b.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
+          b.oninput = () => { const q = b.value.trim().toLowerCase(); f.querySelectorAll('.aluno-card').forEach((c) => { c.hidden = !!q && !c.dataset.txt.includes(q); }); };
+        }
+      });
+  }
+
   function formTurma(t = {}) {
     abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
       <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
@@ -1443,6 +1470,7 @@
         case 'edit-perfil': return formPerfil(dadosUsuarios.perfis.find((p) => p.id === id));
         case 'nova-turma': return formTurma();
         case 'edit-turma': return formTurma(dados.turmas.find((t) => t.id === id));
+        case 'alunos-turma': return verAlunosTurma(dados.turmas.find((t) => t.id === id));
         case 'novo-aluno': return formAluno();
         case 'edit-aluno': return formAluno(dados.alunos.find((a) => a.id === id));
         case 'novo-resp': return formResp();

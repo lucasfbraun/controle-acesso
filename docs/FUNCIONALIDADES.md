@@ -3,7 +3,7 @@
 Gerado por `npm run mapa:gerar` a partir de `src/funcionalidades.js`. Cada funcionalidade tem um código (Fxx)
 usado no título dos testes automatizados. Para executar os testes: **Admin → Diagnóstico → Executar testes** ou `npm test`.
 
-Total: **55 funcionalidades**, 53 testes.
+Total: **55 funcionalidades**, 55 testes.
 
 ## Acesso
 
@@ -12,7 +12,7 @@ Total: **55 funcionalidades**, 53 testes.
 | F01 | **Login e logout** — Entrada por usuário e senha com sessão por cookie seguro; logout encerra a sessão. | Admin, Painel, Licenciador | `—` | login e logout |
 | F02 | **Troca obrigatória de senha** — Senha inicial ou definida por outra pessoa precisa ser trocada; a API bloqueia o restante até a troca. | Primeiro login | `—` | troca obrigatória da senha inicial |
 | F03 | **Minha conta** — Troca da própria senha com conferência da senha atual. | Admin → Minha conta | `—` | minha conta: troca da própria senha |
-| F04 | **Usuários** — Cadastro, edição, desativação e exclusão de usuários; desativar derruba as sessões. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
+| F04 | **Usuários** — Cadastro, edição, desativação e exclusão de usuários; desativar derruba as sessões. | Admin → Usuários | `usuarios` | usuários, perfis e permissões<br>correções do teste independente (bloco A) |
 | F05 | **Perfis e permissões** — Perfis com permissões; proteção contra remover o último administrador; API bloqueia o que o perfil não pode. | Admin → Usuários | `usuarios` | usuários, perfis e permissões |
 | F06 | **Licenciador com acesso total** — Usuário oculto do fornecedor com todas as permissões da aplicação, inclusive rotas futuras. | /licenciador e Admin | `todas` | licenciador alcança todas as rotas e todos os dados<br>licenciador acessa fotos, logos, SSE e downloads<br>licenciador: troca de login revoga o antigo, backup não ressuscita e não sequestra usuário da escola |
 | F60 | **Instalar a administração como aplicativo (PWA)** — Manifesto com o nome da escola (identidade visual) e ícones quadrados; service worker sem cache (atualizações valem na hora) com aviso de servidor fora do ar. O card aparece quando o navegador permite instalar (Chrome/Edge em conexão segura: computador do servidor ou https); fora disso explica como instalar (https, iPhone/iPad). Some quando já aberto como aplicativo. | Tela de login da administração → card Instalar como aplicativo | `—` | admin instalável como aplicativo (PWA): manifesto, ícones, service worker e card no login |
@@ -22,9 +22,9 @@ Total: **55 funcionalidades**, 53 testes.
 
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
-| F07 | **Turmas** — Turmas/salas com período. | Admin → Turmas | `cadastros` | turmas |
-| F08 | **Alunos** — Alunos com turma e foto (até 100 KB). | Admin → Alunos | `cadastros` | alunos com foto e limite de 100 KB |
-| F09 | **Responsáveis** — Responsáveis com foto do rosto, parentesco, vínculo com alunos e envio aos leitores. | Admin → Responsáveis | `cadastros` | responsáveis com vínculo e termo de consentimento |
+| F07 | **Turmas** — Turmas/salas com período. Botão Ver alunos: janela com foto, nome e horário dos alunos da turma. | Admin → Turmas | `cadastros` | turmas |
+| F08 | **Alunos** — Alunos com turma e foto (até 100 KB). | Admin → Alunos | `cadastros` | alunos com foto e limite de 100 KB<br>correções do teste independente (bloco A) |
+| F09 | **Responsáveis** — Responsáveis com foto do rosto, parentesco, vínculo com alunos e envio aos leitores. | Admin → Responsáveis | `cadastros` | responsáveis com vínculo e termo de consentimento<br>correções do teste independente (bloco A) |
 | F10 | **Funcionários** — Pessoas com facial nos leitores que não entram na fila de retirada. | Admin → Funcionários | `cadastros` | funcionários não entram na fila |
 | F11 | **Inativar e reativar pessoas** — Inativo continua no leitor com validade vencida (acesso negado). | Responsáveis / Funcionários | `cadastros` | inativar e acesso por dispositivo |
 | F12 | **Acesso por dispositivo** — Pessoa com acesso a todos os leitores ou só aos selecionados. | Cadastro da pessoa | `cadastros` | inativar e acesso por dispositivo |
@@ -40,7 +40,7 @@ Total: **55 funcionalidades**, 53 testes.
 | F15 | **Cadastro de dispositivos** — Somente modelos homologados; excluir devolve a licença; senha do leitor cifrada no banco. | Admin → Dispositivos | `dispositivos` | licenças, tokens e dispositivos |
 | F16 | **Sincronização de pessoas** — Envio, atualização, inativação e remoção nos leitores, com fila quando o leitor está fora do ar. | Automática | `—` | sincronização: sem leitor ativo, pessoas ficam pendentes<br>tradução dos códigos de recusa de face |
 | F17 | **Leitura de reconhecimentos** — Consulta dos registros do leitor a cada 1,5 s e receptor push (/notification). | Automática | `—` | receptor push de eventos (/notification)<br>parser de registros do recordFinder |
-| F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio |
+| F33 | **Operação dos leitores** — Testar conexão, editar e pausar dispositivo, renovar licença vencida, acertar relógio, buscar eventos no leitor; comunicação HTTP Digest. | Admin → Dispositivos | `dispositivos / leitor` | operação dos leitores<br>digest: resposta igual à do exemplo RFC 2617<br>formatação de data/hora para acerto do relógio<br>erros de rede do leitor em português (com status para chegar à tela) |
 | F41 | **Revogação de licenças** — O licenciador revoga um token (completo ou id): o dispositivo para na hora, o token não pode ser reinserido e a revogação sobrevive à importação de backups; pode ser desfeita. | /licenciador → Revogar licenças | `licencas.gerar` | escola não vê vencimento; licenciador revoga e desfaz |
 | F54 | **Saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica** — Saúde: relógio, firmware e recursos liberados, pessoas/faces no aparelho × sistema e alertas; câmera ao vivo (snapshot.cgi, sem gravar); reenviar todos os cadastros; reset de fábrica mantendo usuários (type=1) ou apagando tudo (type=0), só licenciador e usuários com acesso total, com senha e nome digitado. | Admin → Dispositivos → Ações | `leitor` | saúde do leitor, câmera ao vivo, reenviar todos e reset de fábrica (leitor simulado) |
 | F52 | **Ações do dispositivo: atualizar hora e reiniciar** — Menu Ações por leitor conectado: atualizar hora (informa a diferença), buscar acessos e reiniciar (magicBox.cgi?action=reboot, com confirmação e situação "Reiniciando…" até o leitor voltar). | Admin → Dispositivos → Ações | `leitor` | operações do dispositivo: atualizar hora e reiniciar (leitor simulado) |
@@ -50,7 +50,7 @@ Total: **55 funcionalidades**, 53 testes.
 | Código | Funcionalidade | Onde | Permissão | Testes |
 |---|---|---|---|---|
 | F18 | **Fila de retirada** — Responsável reconhecido entra uma vez na fila, em ordem de chegada, com alunos e turmas. | Painel da TV | `painel.ver` | fila de retirada, entrega, observação e desfazer |
-| F19 | **Confirmar entrega** — Entregue, observação e desfazer, registrando quem confirmou. | Painel da TV | `painel.entregar` | fila de retirada, entrega, observação e desfazer |
+| F19 | **Confirmar entrega** — Entregue, observação e desfazer, registrando quem confirmou. | Painel da TV | `painel.entregar` | fila de retirada, entrega, observação e desfazer<br>correções do teste independente (bloco A) |
 | F20 | **Atualização em tempo real** — Fila e status dos leitores enviados por SSE com reconexão automática. | Painel da TV | `painel.ver` | atualização em tempo real (SSE) |
 | F38 | **Som, relógio e tempo de espera** — Aviso sonoro a cada chegada, relógio e contador de espera com cores. | Painel da TV | `painel.ver` | — |
 | F47 | **Aviso de aluno já retirado hoje** — Aluno pode ter vários responsáveis. Se já foi entregue hoje e outro responsável (ou o mesmo) passa no leitor, o card fica invertido na paleta Lima e Lima (preto/claro com faixa verde) com "já foi retirado(a) hoje por X às HH:MM"; com vários alunos, só os já retirados ficam marcados. Vale só para o dia; desfazer a entrega remove o aviso. | Painel de retirada | `painel` | aluno com vários responsáveis: painel avisa que já foi retirado hoje<br>retirado só vale para hoje |

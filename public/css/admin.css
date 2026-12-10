@@ -68,6 +68,13 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .rodape { display: flex; justify-content: flex-end; gap: var(--s-xs); margin-top: var(--s-xs); }
 .dica { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
 .obrig { color: var(--erro); font-weight: 700; margin-left: 2px; }
+.grade-alunos { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--s-sm); max-height: 58vh; overflow: auto; padding: 2px; }
+.aluno-card { display: grid; gap: 4px; justify-items: center; align-content: start; text-align: center; padding: var(--s-xs); border: 1px solid var(--hairline-soft); border-radius: var(--r-md); background: var(--surface-1); }
+.aluno-card[hidden] { display: none; }
+.aluno-card img, .aluno-card .sem-foto { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-md); background: var(--surface-2); }
+.aluno-card .sem-foto { display: grid; place-items: center; font-weight: 700; font-size: 24px; color: var(--ink-muted); }
+.aluno-card b { font-size: 14px; line-height: 1.25; font-weight: 600; }
+.aluno-card .sub { font-size: 12px; }
 .legenda-obrig { margin: -4px 0 var(--s-xs); }
 .erro-txt { color: var(--erro); font-size: 14px; min-height: 1em; }
 

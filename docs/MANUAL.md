@@ -186,6 +186,8 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
 **Turmas → Nova turma:** nome (ex.: "3º ano B") e período (**Manhã**, **Tarde** ou **Integral**).
 
+**Ver alunos:** na lista de turmas, o botão **Ver alunos** abre uma janela com a foto, o nome e o horário de cada aluno da turma. Com muitos alunos, aparece uma busca por nome.
+
 **Horários de saída:** no topo da tela de Turmas, defina o horário de saída de cada período e a **tolerância** em minutos. Uma turma com horário diferente pode ter um **horário de saída próprio** no seu cadastro. Esses horários são usados para indicar responsáveis **atrasados**.
 
 ### 4.2 Alunos

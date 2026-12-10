@@ -12,7 +12,7 @@ export const FUNCIONALIDADES = [
   { id: 'F06', modulo: 'Acesso', nome: 'Licenciador com acesso total', onde: '/licenciador e Admin', permissao: 'todas', descricao: 'Usuário oculto do fornecedor com todas as permissões da aplicação, inclusive rotas futuras.' },
 
   // Cadastros
-  { id: 'F07', modulo: 'Cadastros', nome: 'Turmas', onde: 'Admin → Turmas', permissao: 'cadastros', descricao: 'Turmas/salas com período.' },
+  { id: 'F07', modulo: 'Cadastros', nome: 'Turmas', onde: 'Admin → Turmas', permissao: 'cadastros', descricao: 'Turmas/salas com período. Botão Ver alunos: janela com foto, nome e horário dos alunos da turma.' },
   { id: 'F08', modulo: 'Cadastros', nome: 'Alunos', onde: 'Admin → Alunos', permissao: 'cadastros', descricao: 'Alunos com turma e foto (até 100 KB).' },
   { id: 'F09', modulo: 'Cadastros', nome: 'Responsáveis', onde: 'Admin → Responsáveis', permissao: 'cadastros', descricao: 'Responsáveis com foto do rosto, parentesco, vínculo com alunos e envio aos leitores.' },
   { id: 'F10', modulo: 'Cadastros', nome: 'Funcionários', onde: 'Admin → Funcionários', permissao: 'cadastros', descricao: 'Pessoas com facial nos leitores que não entram na fila de retirada.' },
