@@ -25,7 +25,7 @@ export function idsDispositivosAtivos() {
 
 /** Recalcula a situação geral do responsável (coluna "Leitor" no admin) a partir de cada dispositivo. */
 export function atualizarAgregado(rid) {
-  const r = db.prepare('SELECT sync_status FROM responsaveis WHERE id = ?').get(rid);
+  const r = db.prepare('SELECT sync_status, foto FROM responsaveis WHERE id = ?').get(rid);
   if (!r) return;
   const ativos = idsDispositivosAtivos();
   const linhas = db.prepare(`SELECT rd.*, d.nome FROM responsavel_dispositivo rd LEFT JOIN dispositivos d ON d.id = rd.dispositivo_id
@@ -37,6 +37,11 @@ export function atualizarAgregado(rid) {
       db.prepare('DELETE FROM responsavel_dispositivo WHERE responsavel_id = ?').run(rid);
       db.prepare('DELETE FROM responsaveis WHERE id = ?').run(rid);
     }
+    return;
+  }
+  // Sem foto do rosto a pessoa não vai ao leitor (não seria reconhecida); é enviada quando a foto for cadastrada.
+  if (!r.foto) {
+    db.prepare("UPDATE responsaveis SET sync_status = 'sem_foto', sync_erro = NULL, sync_em = datetime('now','localtime') WHERE id = ?").run(rid);
     return;
   }
   let status = 'pendente', erro = ativos.length ? null : 'Nenhum dispositivo ativo';
@@ -65,6 +70,7 @@ export async function sincronizarResponsavel(leitor, dispositivoId, rid) {
   const permitidos = r.dispositivos ? JSON.parse(r.dispositivos) : null;
   const temAcesso = !permitidos || permitidos.includes(dispositivoId);
   try {
+    if (!r.foto && r.sync_status !== 'remover') return; // sem foto: não envia ao leitor
     if (r.sync_status === 'remover' || !temAcesso) {
       await leitor.removerUsuario(rid);
       marcar(r.sync_status === 'remover' ? 'removido' : 'ok'); // sem acesso: estado desejado é "ausente"
@@ -93,7 +99,7 @@ export async function sincronizarPendentes(leitor, dispositivoId) {
     const ids = db.prepare(`
       SELECT r.id FROM responsaveis r
        WHERE (r.sync_status = 'remover' AND NOT EXISTS (SELECT 1 FROM responsavel_dispositivo rd WHERE rd.responsavel_id = r.id AND rd.dispositivo_id = ? AND rd.status = 'removido'))
-          OR (r.sync_status <> 'remover' AND NOT EXISTS (SELECT 1 FROM responsavel_dispositivo rd WHERE rd.responsavel_id = r.id AND rd.dispositivo_id = ? AND rd.status = 'ok'))`)
+          OR (r.sync_status <> 'remover' AND r.foto IS NOT NULL AND NOT EXISTS (SELECT 1 FROM responsavel_dispositivo rd WHERE rd.responsavel_id = r.id AND rd.dispositivo_id = ? AND rd.status = 'ok'))`)
       .all(dispositivoId, dispositivoId);
     for (const { id } of ids) {
       try { await sincronizarResponsavel(leitor, dispositivoId, id); } catch { /* fica para a próxima rodada */ }

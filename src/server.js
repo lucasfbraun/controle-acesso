@@ -310,10 +310,9 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     const dados = await lerJson(req);
     const { foto, alunos, ativo, dispositivos, consentimento } = dados;
     const { nome, documento, telefone, parentesco, cargo, hr } = validarPessoa(dados);
-    if (!foto) throw erro400('A foto do rosto é obrigatória (usada no reconhecimento facial)');
     const consentimentoEm = consentimento ? agoraLocal() : null;
     const disp = lerDispositivosPermitidos(dispositivos);
-    const f = salvarFoto(foto, prefixoFoto);
+    const f = foto ? salvarFoto(foto, prefixoFoto) : { nome: null }; // foto opcional: pode ser cadastrada depois
     const r = db.prepare('INSERT INTO responsaveis (nome, documento, telefone, parentesco, cargo, foto, ativo, tipo, dispositivos, consentimento_em, horario_entrada, horario_saida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(nome, documento, telefone, parentesco, cargo, f.nome, ativo === false ? 0 : 1, tipo, disp, consentimentoEm, hr.entrada, hr.saida);
     const id = Number(r.lastInsertRowid);

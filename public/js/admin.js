@@ -374,7 +374,7 @@
   }
 
   const foto = (arq) => arq ? `<img class="mini" src="/fotos/${encodeURIComponent(arq)}" alt="" data-fallback="mini">` : '<span class="mini"></span>';
-  const syncTag = (r) => ({ ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span><div class="sub" style="color:var(--erro);max-width:260px">${esc((r.sync_erro || '').replace(/^[^:]+: Foto não aceita: /, 'Foto recusada: ').replace(/\. Use foto.*$/, ''))}</div>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
+  const syncTag = (r) => ({ sem_foto: '<span class="selo" title="Só vai ao leitor depois que a foto do rosto for cadastrada">Aguardando foto</span>', ok: '<span class="selo selo-ok">No leitor</span>', erro: `<span class="selo selo-erro" title="${esc(r.sync_erro)}">Erro</span><div class="sub" style="color:var(--erro);max-width:260px">${esc((r.sync_erro || '').replace(/^[^:]+: Foto não aceita: /, 'Foto recusada: ').replace(/\. Use foto.*$/, ''))}</div>`, pendente: '<span class="selo selo-alerta">Pendente</span>' }[r.sync_status] || '');
   const acessoTxt = (p) => !p.dispositivos ? '<span class="sub">Todos</span>'
     : p.dispositivos.map((id) => dados.dispositivos.find((d) => d.id === id)?.nome).filter(Boolean).map((n) => `<span class="selo">${esc(n)}</span>`).join(' ') || '<span class="sub">Nenhum</span>';
   const botaoAtivo = (p, rota) => `<button class="btn btn-secundario" data-acao="alternar-ativo" data-rota="${rota}" data-id="${p.id}" data-ativo="${p.ativo ? 0 : 1}"
@@ -389,7 +389,7 @@
       return `<div class="barra"><h2>Responsáveis</h2><input class="campo" type="search" data-busca="tab-resp" placeholder="Buscar responsável ou aluno" value="${esc(filtros.resp)}">
         <button class="btn btn-primario" data-acao="novo-resp">Novo responsável</button></div>
         <table class="tabela" id="tab-resp"><tr><th></th><th>Nome</th><th class="esconde-m">Parentesco</th><th>Alunos</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
-        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.flatMap((id) => [aluno(id)?.nome, aluno(id)?.turma])].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+        ${lista.map((r) => `<tr data-txt="${esc([r.nome, r.parentesco, r.documento, r.telefone, ...r.alunos.flatMap((id) => [aluno(id)?.nome, aluno(id)?.turma])].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td><td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloFoto(r)}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td class="esconde-m">${esc(r.parentesco || '')}</td>
           <td>${r.alunos.map((id) => { const a = aluno(id); return a ? `<span class="selo">${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</span>` : ''; }).join('') || '<span class="sub">Nenhum</span>'}</td>
           <td class="esconde-m">${acessoTxt(r)}</td>
@@ -407,7 +407,7 @@
         <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
         <table class="tabela" id="tab-func"><tr><th></th><th>Nome</th><th>Cargo</th><th>Horário</th><th class="esconde-m">Dispositivos</th><th>Leitor</th><th></th></tr>
         ${dados.funcionarios.map((r) => `<tr data-txt="${esc([r.nome, r.cargo, r.documento, r.telefone].join(' ').toLowerCase())}"><td>${foto(r.foto)}</td>
-          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
+          <td><div class="nome-linha">${esc(r.nome)}${r.ativo ? '' : ' <span class="selo selo-erro">Inativo</span>'}${seloFoto(r)}${seloTermo(r)}</div><div class="sub">${esc(r.telefone || '')}</div></td>
           <td>${esc(r.cargo || '—')}</td><td>${faixaHorario(r.horario_entrada, r.horario_saida)}</td><td class="esconde-m">${acessoTxt(r)}</td><td>${syncTag(r)}</td>
           <td class="acoes"><button class="btn btn-secundario btn-icone" data-acao="sync" data-rota="funcionarios" data-id="${r.id}" title="Reenviar aos leitores" aria-label="Reenviar">${icone('sincronizar')}</button>
             ${botaoAtivo(r, 'funcionarios')}
@@ -1491,6 +1491,7 @@
   const ligarDispositivosForm = (f) => f.querySelectorAll('[name=acesso]').forEach((r) => r.onchange = () => { $('#lista-disp', f).hidden = r.value !== 'selecionar' || !r.checked; });
   const campoConsentimento = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="consentimento" ${p.consentimento_em ? 'checked' : ''}>
     Termo de consentimento (LGPD) assinado <span class="dica">${p.consentimento_em ? 'registrado em ' + new Date(p.consentimento_em.replace(' ', 'T')).toLocaleDateString('pt-BR') : 'uso de foto e biometria facial'}</span></label>`;
+  const seloFoto = (p) => p.foto ? '' : ' <span class="selo selo-alerta" title="Sem foto do rosto: não é enviada ao leitor até a foto ser cadastrada (Editar)">Sem foto</span>';
   const seloTermo = (p) => p.consentimento_em ? '' : ' <span class="selo selo-alerta" title="Termo de consentimento LGPD não registrado">Sem termo</span>';
   const campoAtivo = (p) => `<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo
     <span class="dica">Inativo continua cadastrado no leitor, mas o acesso é negado</span></label>`;
@@ -1505,7 +1506,7 @@
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(r.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(r.horario_saida || '')}"></label></div>
       <p class="dica" style="margin:-4px 0 0">Jornada usada no Histórico de funcionários (atraso na entrada e saída antecipada).</p>
-      <div class="l">Foto do rosto <span class="dica">Enviada aos leitores</span><div id="f-foto"></div></div>
+      <div class="l">Foto do rosto <span class="dica">Enviada aos leitores · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
       ${blocoDispositivos(r)}
       ${campoConsentimento(r)}
       ${campoAtivo(r)}`,
@@ -1513,9 +1514,8 @@
         const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
           ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
-        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/funcionarios/${r.id}`, c) : await api('POST', '/api/funcionarios', c);
-        toast('Funcionário salvo. Enviando aos leitores.');
+        toast(!c.foto && !r.foto ? 'Funcionário salvo sem foto: vai aos leitores quando a foto for cadastrada.' : 'Funcionário salvo. Enviando aos leitores.');
       },
       (f) => {
         if (r.id) botaoExcluir(f, 'Excluir funcionário? Ele também será removido dos leitores.', `/api/funcionarios/${r.id}`);
@@ -1531,7 +1531,7 @@
       <datalist id="parentescos"><option>Mãe<option>Pai<option>Avó<option>Avô<option>Tio(a)<option>Irmão(ã)<option>Motorista<option>Babá</datalist>
       <div class="linha"><label class="l">CPF<input class="campo" name="documento" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" type="tel" required placeholder="(00) 00000-0000" value="${esc(r.telefone || '')}"></label></div>
-      <div class="l">Foto do rosto <span class="dica">Enviada ao leitor facial</span><div id="f-foto"></div></div>
+      <div class="l">Foto do rosto <span class="dica">Enviada ao leitor facial · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
       <div class="l">Alunos que pode retirar
         ${dados.alunos.length ? `<input class="campo busca-alunos" type="search" id="busca-alunos" placeholder="Pesquisar aluno ou turma" autocomplete="off">` : ''}
         <div class="lista-alunos">${dados.alunos.length ? `<div class="marcados" id="marcados"></div>` : ''}${[...dados.alunos]
@@ -1545,9 +1545,9 @@
       async (f, ctx) => {
         const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
-        if (!r.id && !c.foto) throw new Error('A foto do rosto é obrigatória');
         r.id ? await api('PUT', `/api/responsaveis/${r.id}`, c) : await api('POST', '/api/responsaveis', c);
-        toast(c.alunos.length ? `Responsável salvo com ${c.alunos.length} aluno(s). Enviando ao leitor.` : 'Responsável salvo sem alunos vinculados. Enviando ao leitor.');
+        const envio = !c.foto && !r.foto ? 'Sem foto: vai ao leitor quando a foto for cadastrada.' : 'Enviando ao leitor.';
+        toast(c.alunos.length ? `Responsável salvo com ${c.alunos.length} aluno(s). ${envio}` : `Responsável salvo sem alunos vinculados. ${envio}`);
       },
       (f) => { if (r.id) botaoExcluir(f, 'Excluir responsável? Ele também será removido do leitor.', `/api/responsaveis/${r.id}`);
         ligarDispositivosForm(f);

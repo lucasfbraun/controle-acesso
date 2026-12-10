@@ -261,6 +261,8 @@ Pessoas que usam o leitor facial (para registrar acesso) mas **não entram na fi
 
 ### 4.5 Fotos: como tirar uma boa foto
 
+> A foto **não é obrigatória** no cadastro: se não tiver a foto na hora, salve sem ela e cadastre depois em **Editar**. Enquanto isso, a pessoa aparece com o selo **"Sem foto"**, a coluna Leitor mostra **"Aguardando foto"** e ela **não é enviada ao leitor** (não passa pela catraca). Ao cadastrar a foto, o envio é feito sozinho.
+
 A qualidade da foto define se o leitor vai reconhecer a pessoa.
 
 - Rosto **de frente**, olhando para a câmera, **fundo neutro** e bem iluminado.
