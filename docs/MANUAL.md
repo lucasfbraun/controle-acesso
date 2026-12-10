@@ -195,7 +195,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 **Responsáveis → Novo responsável:**
 
 - **Nome**, **parentesco** e documento (se desejar).
-- **Foto do rosto** (obrigatória): é ela que vai para o leitor facial — veja a seção [4.5](#45-fotos-como-tirar-uma-boa-foto).
+- **Foto do rosto** (opcional): é ela que vai para o leitor facial; sem foto a pessoa não é enviada ao leitor até a foto ser cadastrada — veja a seção [4.5](#45-fotos-como-tirar-uma-boa-foto).
 - **Alunos que pode retirar.**
 - **Leitores:** todos ou só os selecionados (útil quando há mais de uma entrada).
 - **Termo de consentimento** (seção [4.7](#47-termo-de-consentimento-lgpd)).
