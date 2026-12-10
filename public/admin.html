@@ -5,16 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Administração</title>
 <link rel="icon" type="image/png" href="/img/sipre-logo-claro.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-192.png">
 <link rel="stylesheet" href="/css/tema.css">
 <link rel="stylesheet" href="/identidade.css" id="css-identidade">
 <meta name="theme-color" content="#f4f6f3">
 <script src="/js/tema.js"></script>
 <script src="/js/icones.js"></script>
 <script src="/js/sem-memoria.js"></script>
+<script src="/js/instalar.js" defer></script>
 <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
-<div id="login" class="tela-login" hidden>
+<div id="login" class="tela-login login-com-instalar" hidden>
   <form class="cartao login-cartao" id="form-login-adm">
     <div class="login-logo" data-login-logo></div>
     <h1 data-login-titulo></h1>
@@ -26,6 +29,13 @@
     <button class="btn btn-primario">Entrar</button>
     <p class="t-caption" style="margin:0;text-align:center">Administração</p>
   </form>
+  <section class="instalar-cartao" id="instalar-app" hidden aria-label="Instalar como aplicativo">
+    <img src="/img/app-192.png" alt="" class="instalar-icone">
+    <div class="instalar-texto"><b>Instalar como aplicativo</b>
+      <span>Abre a administração em janela própria, com atalho na área de trabalho e no menu Iniciar.</span></div>
+    <button type="button" class="btn btn-secundario" id="btn-instalar" hidden>Instalar</button>
+    <p class="instalar-dica" id="instalar-dica" hidden></p>
+  </section>
 </div>
 
 <div id="app" hidden>

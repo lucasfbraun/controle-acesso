@@ -1450,6 +1450,28 @@ test('[F51] backup forjado não concede acesso de licenciamento', async () => {
   assert.equal((await lic('GET', '/api/eu')).corpo.permissoes.includes('licencas.gerar'), true, 'licenciador desta instalação continua');
 });
 
+test('[F60] admin instalável como aplicativo (PWA): manifesto, ícones, service worker e card no login', async () => {
+  const r = await fetch(B + '/manifest.webmanifest');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /manifest\+json/);
+  const m = await r.json();
+  assert.equal(m.start_url, '/admin'); assert.equal(m.display, 'standalone');
+  assert.match(m.name, /Administração/);
+  for (const ic of m.icons) {
+    const img = await fetch(B + ic.src);
+    assert.equal(img.status, 200, ic.src); assert.equal(img.headers.get('content-type'), 'image/png');
+    const b = Buffer.from(await img.arrayBuffer());
+    const [lw, lh] = [b.readUInt32BE(16), b.readUInt32BE(20)];
+    assert.equal(`${lw}x${lh}`, ic.sizes, `${ic.src}: ícone quadrado no tamanho declarado`);
+  }
+  const sw = await fetch(B + '/sw.js');
+  assert.equal(sw.status, 200); assert.match(sw.headers.get('content-type'), /javascript/);
+  assert.match(await sw.text(), /addEventListener\('fetch'/);
+  const html = await (await fetch(B + '/admin')).text();
+  assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.match(html, /id="instalar-app"/); assert.match(html, /src="\/js\/instalar\.js"/);
+});
+
 test('[F51] segurança: CSP, sem script inline, URL malformada, push, login e leitor', async () => {
   // Cabeçalhos em todas as respostas e páginas sem JavaScript inline (a CSP bloquearia)
   const r = await fetch(B + '/admin');
