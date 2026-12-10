@@ -165,6 +165,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 
 - **Observação:** escreva no campo do cartão (ex.: "levou também o irmão", "autorizado por telefone"). Fica gravada no histórico. Num cartão de **entrega**, a observação também vira **recado do aluno** e aparece na saída (ver 3.6).
 - **Desfazer:** em **Entregues hoje**, clique no botão de voltar ao lado da entrega e confirme. O responsável volta para a fila.
+- **Dois painéis:** se duas pessoas confirmarem o mesmo cartão ao mesmo tempo, vale a primeira confirmação; a segunda recebe o aviso "Este card já foi confirmado por ...".
 
 ### 3.4 Avisos especiais
 
@@ -247,7 +248,7 @@ Ao atualizar de uma versão anterior, que tinha horário de saída por período/
 
 **Alunos → Novo aluno:** **nome**, **CPF**, **turma**, **horário de entrada** e **horário de saída** (todos obrigatórios), foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
 
-**Horários do aluno:** a entrada e a saída informadas aqui são as usadas no painel, no histórico e no relatório de atrasos (não existe mais horário da turma). A coluna **Horário** da lista mostra a entrada e a saída.
+**Horários do aluno:** a entrada precisa ser **antes** da saída (no contraturno também). A entrada e a saída informadas aqui são as usadas no painel, no histórico e no relatório de atrasos (não existe mais horário da turma). A coluna **Horário** da lista mostra a entrada e a saída.
 
 **CPF:** pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00). O sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos, nem um aluno com o CPF de um responsável (e vice-versa). Cadastros antigos sem CPF continuam funcionando, mas ao **editar** é preciso completar os campos obrigatórios.
 
@@ -257,7 +258,7 @@ Ao atualizar de uma versão anterior, que tinha horário de saída por período/
 - **Depois do meio**, é uma **retirada**, comparada com o horário de **saída**.
 - Aluno **sem horário de entrada**: toda passagem é retirada (como antes).
 
-Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 é entrega **adiantada**; às 12:25 é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença.
+Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 é entrega **adiantada**; às 12:25 é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença; aluno que **já foi retirado** no dia não conta (ex.: o pai levou a irmã e o tio chega depois para o irmão: o atraso é calculado só pelo irmão). No relatório de atrasos **por aluno**, cada aluno aparece só quando ele próprio estava atrasado.
 
 **Contraturno (opcional):** para o aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). No cadastro do aluno, no quadro **Contraturno**, escolha a **turma do contraturno** e marque os **dias da semana**; informe também o **horário de saída** desses dias (obrigatório quando há contraturno); a entrada é opcional (em branco = a entrada normal do aluno). Nos dias marcados:
 
@@ -308,7 +309,7 @@ O sistema reduz a foto automaticamente (limite de 100 KB). Se o leitor recusar a
 
 - **Inativar:** a pessoa continua cadastrada, mas o leitor **nega o acesso** e ela não entra mais na fila. Use quando um responsável deixa de ser autorizado.
 - **Reativar:** volta a valer normalmente.
-- **Excluir:** remove o cadastro e a pessoa do leitor. O histórico já registrado é mantido.
+- **Excluir:** remove o cadastro, os vínculos e a pessoa do leitor; documento, telefone e foto são apagados. O histórico já registrado é mantido, com o nome da pessoa (o registro sai de vez quando a retenção apaga esse histórico).
 
 ### 4.7 Termo de consentimento (LGPD)
 

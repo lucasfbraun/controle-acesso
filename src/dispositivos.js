@@ -279,6 +279,7 @@ export function sincronizarEmTodos(rid) {
 
 export async function sincronizarAgora(rid) {
   const p = db.prepare('SELECT foto, sync_status FROM responsaveis WHERE id = ?').get(rid);
+  if (!p || p.sync_status === 'excluido') throw erro('Pessoa não encontrada');
   if (p && !p.foto && p.sync_status !== 'remover') throw erro('Sem foto do rosto: cadastre a foto (Editar) para enviar ao leitor.');
   marcarParaResincronizar(rid);
   const conectados = [...conexoes].filter(([, c]) => c.conectado);
@@ -316,7 +317,7 @@ export async function acaoDispositivo(id, acao) {
 function esquecerEnvios(id) {
   db.prepare("DELETE FROM responsavel_dispositivo WHERE dispositivo_id = ? AND status <> 'removido'").run(id);
   atualizarTodosAgregados();
-  return db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status <> 'remover'").get().n;
+  return db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE sync_status NOT IN ('remover', 'excluido')").get().n;
 }
 
 // ---------------- Câmera ao vivo ----------------
@@ -354,7 +355,7 @@ export async function saudeDispositivo(id) {
   const c = conexoes.get(d.id);
   const p = publico(d);
   const permitido = (r) => { const l = r.dispositivos ? JSON.parse(r.dispositivos) : null; return !l || l.includes(d.id); };
-  const pessoas = db.prepare("SELECT id, foto, dispositivos FROM responsaveis WHERE sync_status <> 'remover'").all().filter(permitido);
+  const pessoas = db.prepare("SELECT id, foto, dispositivos FROM responsaveis WHERE sync_status NOT IN ('remover', 'excluido')").all().filter(permitido);
   const envios = db.prepare('SELECT responsavel_id, status FROM responsavel_dispositivo WHERE dispositivo_id = ?').all(d.id);
   const st = new Map(envios.map((e) => [e.responsavel_id, e.status]));
   const sistema = {

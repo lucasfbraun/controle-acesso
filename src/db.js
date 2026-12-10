@@ -146,6 +146,8 @@ db.exec(`
   // Recados: "Conferir na saída" da observação digitada no card de entrega, e quem corrigiu o tipo da passagem.
   if (!f.includes('obs_conferir')) db.exec('ALTER TABLE fila_retirada ADD COLUMN obs_conferir INTEGER NOT NULL DEFAULT 0');
   if (!f.includes('movimento_corrigido_por')) db.exec('ALTER TABLE fila_retirada ADD COLUMN movimento_corrigido_por TEXT');
+  // Atraso de cada aluno na retirada ({"alunoId": minutos}; 0 = sem atraso): o relatório "por aluno" não culpa um irmão pontual
+  if (!f.includes('atraso_alunos')) db.exec('ALTER TABLE fila_retirada ADD COLUMN atraso_alunos TEXT');
 }
 
 export function getEstado(chave, padrao = null) {

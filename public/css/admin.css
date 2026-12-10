@@ -231,3 +231,7 @@ body.com-painel { overflow: hidden; }
 .instalar-texto b { font-size: 15px; color: var(--ink); font-weight: 600; }
 .instalar-cartao .btn { min-height: 40px; }
 .instalar-dica { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.4; }
+
+/* Texto longo sem espaços não estica as tabelas nem os cartões */
+.tabela td { overflow-wrap: anywhere; }
+.aluno-card b { overflow-wrap: anywhere; }

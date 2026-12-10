@@ -112,9 +112,9 @@ export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
   const ja = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
                           AND date(chegada) = date('now','localtime') AND COALESCE(movimento, 'retirada') = ?`).get(responsavelId, s?.movimento || 'retirada');
   if (ja) return { id: ja.id, novo: false };
-  const r = db.prepare(`INSERT INTO fila_retirada (responsavel_id, evento_id, chegada, atraso_min, saida_prevista, movimento, situacao, diferenca_min, horario_previsto)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(responsavelId, eventoId, chegada, s?.atraso_min ?? null, s?.saida_prevista ?? null, s?.movimento ?? null, s?.situacao ?? null, s?.diferenca_min ?? null, s?.previsto ?? null);
+  const r = db.prepare(`INSERT INTO fila_retirada (responsavel_id, evento_id, chegada, atraso_min, saida_prevista, movimento, situacao, diferenca_min, horario_previsto, atraso_alunos)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(responsavelId, eventoId, chegada, s?.atraso_min ?? null, s?.saida_prevista ?? null, s?.movimento ?? null, s?.situacao ?? null, s?.diferenca_min ?? null, s?.previsto ?? null, s?.atraso_alunos ?? null);
   return { id: Number(r.lastInsertRowid), novo: true };
 }
 
@@ -122,7 +122,12 @@ export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
  * Confirma o card. Saída com recado que exige conferência ainda aberto é recusada (409).
  * Entrega: a observação vira recado do aluno (aparece na saída). Retirada: avisos sem conferência ficam "exibidos".
  */
+const erroFila = (status, msg) => Object.assign(new Error(msg), { status });
 export function marcarEntregue(id, observacao, usuario) {
+  const atual = db.prepare('SELECT status, entregue_por_nome FROM fila_retirada WHERE id = ?').get(Number(id));
+  if (!atual) throw erroFila(404, 'Card não encontrado');
+  // Dois painéis confirmando o mesmo card: vale a primeira confirmação
+  if (atual.status === 'entregue') throw erroFila(409, `Este card já foi confirmado${atual.entregue_por_nome ? ` por ${atual.entregue_por_nome}` : ''}`);
   const f = cardAguardando(id);
   if (f) {
     const pend = pendenciasDaSaida(f);
@@ -132,7 +137,7 @@ export function marcarEntregue(id, observacao, usuario) {
     }
   }
   const r = db.prepare(`UPDATE fila_retirada SET status = 'entregue', entregue_em = datetime('now','localtime'),
-                        observacao = COALESCE(?, observacao), entregue_por = ?, entregue_por_nome = ? WHERE id = ?`)
+                        observacao = COALESCE(?, observacao), entregue_por = ?, entregue_por_nome = ? WHERE id = ? AND status = 'aguardando'`)
     .run(observacao?.trim() || null, usuario?.id ?? null, usuario?.nome ?? null, id);
   if (f && r.changes) {
     if (observacao?.trim()) f.observacao = observacao.trim();
@@ -144,7 +149,9 @@ export function marcarEntregue(id, observacao, usuario) {
 }
 
 export function desfazerEntrega(id, usuario = null) {
-  const atual = db.prepare('SELECT responsavel_id FROM fila_retirada WHERE id = ?').get(id);
+  const atual = db.prepare('SELECT responsavel_id, status FROM fila_retirada WHERE id = ?').get(id);
+  if (!atual) throw erroFila(404, 'Card não encontrado');
+  if (atual.status !== 'entregue') throw erroFila(409, 'Este card ainda está na fila (não há confirmação para desfazer)');
   if (atual && db.prepare("SELECT 1 FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando' AND id <> ? AND date(chegada) = date('now','localtime')").get(atual.responsavel_id, id)) {
     throw Object.assign(new Error('Este responsável já voltou para a fila (passou no leitor de novo). Use o card que está na fila.'), { status: 409 });
   }
@@ -172,9 +179,9 @@ export function corrigirMovimento(id, movimento, usuario) {
   if (f.status !== 'aguardando') throw Object.assign(new Error('Só é possível mudar o tipo enquanto o card está na fila'), { status: 409 });
   const s = calcularSituacao(f.responsavel_id, f.chegada, movimento);
   db.prepare(`UPDATE fila_retirada SET movimento = ?, situacao = ?, diferenca_min = ?, horario_previsto = ?, atraso_min = ?, saida_prevista = ?,
-              movimento_corrigido_por = ? WHERE id = ?`)
+              atraso_alunos = ?, movimento_corrigido_por = ? WHERE id = ?`)
     .run(movimento, s?.situacao ?? null, s?.diferenca_min ?? null, s?.previsto ?? null, s?.atraso_min ?? null, s?.saida_prevista ?? null,
-      usuario?.nome || 'Portaria', f.id);
+      s?.atraso_alunos ?? null, usuario?.nome || 'Portaria', f.id);
   transmitirFila();
   return { ok: true };
 }
@@ -189,7 +196,7 @@ const METODO_FACE = new Set([15, 44]);
 export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, fotoBase64, dispositivoId = null }) {
   const uid = userId ? String(userId) : null;
   const responsavelId = uid && /^\d+$/.test(uid) ? Number(uid) : null;
-  const pessoa = responsavelId && db.prepare('SELECT tipo FROM responsaveis WHERE id = ?').get(responsavelId);
+  const pessoa = responsavelId && db.prepare("SELECT tipo FROM responsaveis WHERE id = ? AND sync_status <> 'excluido'").get(responsavelId);
   const existe = !!pessoa;
   // Acesso apagado na limpeza da demonstração: não volta ao reler o leitor
   if (acessoApagado(utc, uid)) return { novo: false, exibido: false };

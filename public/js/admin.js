@@ -1464,29 +1464,34 @@
     const daTurma = dados.alunos.filter((a) => a.turma_id === t.id).sort(ordem);
     const noCt = dados.alunos.filter((a) => a.contraturno_turma_id && a.contraturno_turma_id === t.id).sort(ordem);
     const iniciais = (n) => String(n || '').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-    const cartao = (a, sub) => `<div class="aluno-card" data-txt="${esc(a.nome.toLowerCase())}">${a.foto ? `<img src="/fotos/${encodeURIComponent(a.foto)}" alt="" loading="lazy">` : `<div class="sem-foto" title="Sem foto">${esc(iniciais(a.nome))}</div>`}
+    const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const cartao = (a, sub) => `<div class="aluno-card" data-txt="${esc(semAcento(a.nome))}">${a.foto ? `<img src="/fotos/${encodeURIComponent(a.foto)}" alt="" loading="lazy">` : `<div class="sem-foto" title="Sem foto">${esc(iniciais(a.nome))}</div>`}
       <b>${esc(a.nome)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
     const horario = (a) => [a.horario_entrada, a.horario_saida].filter(Boolean).join(' – ');
     abrirDialogo(`<h3>${esc(t.nome)}${t.periodo ? ` <span class="dica">(${esc(t.periodo)})</span>` : ''}</h3>
       <p class="dica" style="margin:-4px 0 0">${daTurma.length === 1 ? '1 aluno' : `${daTurma.length} alunos`} na turma${noCt.length ? ` · ${noCt.length} no contraturno` : ''}</p>
-      ${daTurma.length + noCt.length > 8 ? '<input class="campo" type="search" id="busca-turma-alunos" placeholder="Buscar aluno" autocomplete="off">' : ''}
+      ${daTurma.length + noCt.length > 8 ? '<input class="campo" type="search" id="busca-turma-alunos" placeholder="Buscar aluno" autocomplete="off"><p class="dica" id="busca-turma-vazia" style="margin:0" hidden>Nenhum aluno encontrado.</p>' : ''}
       <div class="grade-alunos">${daTurma.map((a) => cartao(a, horario(a))).join('') || '<p class="dica" style="margin:0;grid-column:1/-1">Nenhum aluno nesta turma.</p>'}</div>
       ${noCt.length ? `<h4 style="margin:var(--s-xs) 0 0">No contraturno</h4>
-      <div class="grade-alunos">${noCt.map((a) => cartao(a, [a.turma, diasTxt(a.contraturno_dias)].filter(Boolean).join(' · '))).join('')}</div>` : ''}`,
+      <div class="grade-alunos">${noCt.map((a) => cartao(a, [a.turma, diasTxt(a.contraturno_dias), [a.contraturno_entrada || a.horario_entrada, a.contraturno_saida].filter(Boolean).join(' – ')].filter(Boolean).join(' · '))).join('')}</div>` : ''}`,
       async () => {},
       (f) => {
         $('#f-salvar', f).hidden = true; $('[data-fechar]', f).textContent = 'Fechar';
         const b = $('#busca-turma-alunos', f);
         if (b) {
           b.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
-          b.oninput = () => { const q = b.value.trim().toLowerCase(); f.querySelectorAll('.aluno-card').forEach((c) => { c.hidden = !!q && !c.dataset.txt.includes(q); }); };
+          b.oninput = () => {
+            const q = semAcento(b.value.trim()); let n = 0;
+            f.querySelectorAll('.aluno-card').forEach((c) => { c.hidden = !!q && !c.dataset.txt.includes(q); if (!c.hidden) n++; });
+            $('#busca-turma-vazia', f).hidden = n > 0;
+          };
         }
       });
   }
 
   function formTurma(t = {}) {
     abrirDialogo(`<h3>${t.id ? 'Editar' : 'Nova'} turma</h3>
-      <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
+      <div class="linha"><label class="l">Nome / sala<input class="campo" name="nome" required maxlength="60" value="${esc(t.nome || '')}" placeholder="Ex.: 2º Ano B"></label>
       <label class="l">Período<select class="campo" name="periodo">${['', 'Manhã', 'Tarde', 'Integral'].map((p) => `<option ${t.periodo === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
       <p class="dica" style="margin:-4px 0 0">Os horários de entrada e saída ficam no cadastro de cada aluno.</p>`,
       async (f) => { const c = { nome: f.nome.value, periodo: f.periodo.value }; t.id ? await api('PUT', `/api/turmas/${t.id}`, c) : await api('POST', '/api/turmas', c); toast('Turma salva'); },

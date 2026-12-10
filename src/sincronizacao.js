@@ -23,10 +23,22 @@ export function idsDispositivosAtivos() {
                       WHERE d.ativo = 1 AND l.vencimento >= date('now','localtime')`).all().map((r) => r.id);
 }
 
+/**
+ * Exclusão definitiva de um responsável/funcionário. O registro fica guardado só com o nome (e parentesco/cargo) para o
+ * histórico de retiradas e acessos continuar mostrando quem foi; sai de todas as listas, dos vínculos e dos leitores, e
+ * documento, telefone e foto são apagados. Some de vez quando a retenção apaga o histórico dele.
+ */
+export function arquivarPessoa(rid) {
+  db.prepare('DELETE FROM responsavel_dispositivo WHERE responsavel_id = ?').run(rid);
+  db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(rid);
+  db.prepare(`UPDATE responsaveis SET sync_status = 'excluido', sync_erro = NULL, sync_em = datetime('now','localtime'), foto = NULL,
+              documento = NULL, telefone = NULL, ativo = 0 WHERE id = ?`).run(rid);
+}
+
 /** Recalcula a situação geral do responsável (coluna "Leitor" no admin) a partir de cada dispositivo. */
 export function atualizarAgregado(rid) {
   const r = db.prepare('SELECT sync_status, foto FROM responsaveis WHERE id = ?').get(rid);
-  if (!r) return;
+  if (!r || r.sync_status === 'excluido') return;
   const ativos = idsDispositivosAtivos();
   const linhas = db.prepare(`SELECT rd.*, d.nome FROM responsavel_dispositivo rd LEFT JOIN dispositivos d ON d.id = rd.dispositivo_id
                               WHERE rd.responsavel_id = ?`).all(rid);
@@ -34,8 +46,7 @@ export function atualizarAgregado(rid) {
 
   if (r.sync_status === 'remover') {
     if (ativos.every((id) => de(id)?.status === 'removido')) {
-      db.prepare('DELETE FROM responsavel_dispositivo WHERE responsavel_id = ?').run(rid);
-      db.prepare('DELETE FROM responsaveis WHERE id = ?').run(rid);
+      arquivarPessoa(rid);
     }
     return;
   }
@@ -61,7 +72,7 @@ export function marcarParaResincronizar(rid) {
 /** Envia (ou remove) um responsável em um dispositivo. */
 export async function sincronizarResponsavel(leitor, dispositivoId, rid) {
   const r = db.prepare('SELECT * FROM responsaveis WHERE id = ?').get(rid);
-  if (!r) return;
+  if (!r || r.sync_status === 'excluido') return;
   const marcar = (status, erro = null) => db.prepare(`
       INSERT INTO responsavel_dispositivo (responsavel_id, dispositivo_id, status, erro, em) VALUES (?, ?, ?, ?, datetime('now','localtime'))
       ON CONFLICT(responsavel_id, dispositivo_id) DO UPDATE SET status = excluded.status, erro = excluded.erro, em = excluded.em`)

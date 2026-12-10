@@ -261,6 +261,7 @@ export function listarPerfis() {
 export function salvarPerfil(id, { nome, permissoes = [] }) {
   if (id && db.prepare('SELECT 1 FROM perfis WHERE id = ? AND oculto = 1').get(id)) throw erro('Perfil não encontrado', 404);
   if (!nome?.trim()) throw erro('Nome do perfil obrigatório');
+  if (!Array.isArray(permissoes)) throw erro('Permissões inválidas (esperada uma lista)');
   const validas = permissoes.filter((p) => p in PERMISSOES);
   const dup = db.prepare('SELECT id FROM perfis WHERE nome = ? AND id <> ?').get(nome.trim(), id || 0);
   if (dup) throw erro('Já existe um perfil com este nome');

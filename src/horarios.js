@@ -36,7 +36,7 @@ export function obterHorarios() {
 }
 
 const lerTolerancia = (v, rotulo) => {
-  const n = Number(v);
+  const n = typeof v === 'number' ? v : /^\s*\d+\s*$/.test(String(v ?? '')) ? Number(v) : NaN;
   if (v === '' || v === null || !Number.isInteger(n) || n < 0 || n > 120) throw erro(`${rotulo}: de 0 a 120 minutos`);
   return n;
 };
@@ -155,7 +155,7 @@ export function separarBatidas(batidas, previstoEntrada, previstoSaida) {
  */
 export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const h = obterHorarios();
-  const alunos = db.prepare(`SELECT DISTINCT a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida
+  const alunos = db.prepare(`SELECT DISTINCT a.id, a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida
       FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1 WHERE ra.responsavel_id = ?`).all(responsavelId);
   const chegou = minutosDoDia(String(chegada).slice(11, 16));
   const candidatos = { entrega: [], retirada: [] };
@@ -168,15 +168,26 @@ export function calcularSituacao(responsavelId, chegada, forcar = null) {
     else if (entrada) mov = 'entrega';
     if (!mov) continue;
     const previsto = mov === 'entrega' ? entrada : saida;
-    candidatos[mov].push({ previsto, diferenca: chegou - minutosDoDia(previsto) });
+    candidatos[mov].push({ id: x.id, previsto, diferenca: chegou - minutosDoDia(previsto) });
   }
   const movimento = candidatos.retirada.length ? 'retirada' : candidatos.entrega.length ? 'entrega' : null;
   if (!movimento) return null;
-  const pior = candidatos[movimento].reduce((a, b) => (b.diferenca > a.diferenca ? b : a));
   const tol = h.toleranciaAlunoMin; // a mesma para a entrega e a retirada
+  let lista = candidatos[movimento];
+  if (movimento === 'retirada') {
+    // Aluno já retirado hoje (antes desta chegada) não conta: o atraso é só de quem ainda está na escola
+    const retirados = new Set(db.prepare(`SELECT DISTINCT ra.aluno_id FROM fila_retirada f JOIN responsavel_aluno ra ON ra.responsavel_id = f.responsavel_id
+        WHERE f.status = 'entregue' AND COALESCE(f.movimento, 'retirada') <> 'entrega' AND date(f.chegada) = date(?) AND f.entregue_em <= ?`)
+      .all(chegada, chegada).map((r) => r.aluno_id));
+    lista = lista.filter((c) => !retirados.has(c.id));
+    if (!lista.length) return { movimento, situacao: null, diferenca_min: null, previsto: null, atraso_min: null, saida_prevista: null, atraso_alunos: null };
+  }
+  const pior = lista.reduce((a, b) => (b.diferenca > a.diferenca ? b : a));
   const situacao = classificar(pior.diferenca, tol);
+  const atrasoAlunos = movimento === 'retirada'
+    ? JSON.stringify(Object.fromEntries(lista.map((c) => [c.id, classificar(c.diferenca, tol) === 'atrasado' ? c.diferenca : 0]))) : null;
   return {
-    movimento, situacao, diferenca_min: pior.diferenca, previsto: pior.previsto,
+    movimento, situacao, diferenca_min: pior.diferenca, previsto: pior.previsto, atraso_alunos: atrasoAlunos,
     // Compatibilidade com o relatório de atrasos (só retiradas): minutos de atraso além da tolerância, 0 = sem atraso
     atraso_min: movimento === 'retirada' ? (situacao === 'atrasado' ? pior.diferenca : 0) : null,
     saida_prevista: movimento === 'retirada' ? pior.previsto : null,

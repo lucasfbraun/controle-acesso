@@ -22,6 +22,7 @@ import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAc
   revogarToken, reativarToken, listarRevogados, ocultarDatas, PERM_GERAR_TOKENS, PERM_SUPORTE, listarGeradores, salvarGerador, excluirGerador,
   podeGerarTokens, tipoLicenciamento, codigoInstalacao } from './licencas.js';
 import { estadoAtualizacao, receberAtualizacao } from './atualizacao.js';
+import { arquivarPessoa } from './sincronizacao.js';
 import { demonstracaoAtiva, definirDemonstracao, pessoasDaDemonstracao, limparDemonstracao } from './demonstracao.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
@@ -91,10 +92,13 @@ function salvarFoto(dataUrl, prefixo) {
   const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(dataUrl || '');
   if (!m) throw Object.assign(new Error('Foto inválida (esperado JPG ou PNG)'), { status: 400 });
   const buf = Buffer.from(m[2], 'base64');
+  const ehJpg = buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const ehPng = buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (!ehJpg && !ehPng) throw Object.assign(new Error('Foto inválida: o arquivo não é uma imagem JPG ou PNG'), { status: 400 });
   if (buf.length > LIMITE_IMAGEM_BYTES) {
     throw Object.assign(new Error(`Foto com ${Math.ceil(buf.length / 1024)} KB: o limite é 100 KB`), { status: 400 });
   }
-  const nome = `${prefixo}-${Date.now()}.${m[1] === 'png' ? 'png' : 'jpg'}`;
+  const nome = `${prefixo}-${Date.now()}.${ehPng ? 'png' : 'jpg'}`;
   writeFileSync(join(DIR_FOTOS, nome), buf);
   return { nome, tamanho: buf.length };
 }
@@ -140,15 +144,20 @@ rota('GET', '/api/turmas', () => {
                        (SELECT COUNT(*) FROM alunos a WHERE a.contraturno_turma_id = t.id AND a.ativo = 1) AS total_contraturno
                        FROM turmas t ORDER BY t.nome`).all();
 });
+const NOME_TURMA_MAX = 60;
+const conferirNomeTurma = (nome) => {
+  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  if (nome.trim().length > NOME_TURMA_MAX) throw Object.assign(new Error(`Nome da turma: até ${NOME_TURMA_MAX} caracteres`), { status: 400 });
+};
 rota('POST', '/api/turmas', async (req) => {
   const { nome, periodo } = await lerJson(req); // horários ficam no cadastro de cada aluno
-  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  conferirNomeTurma(nome);
   const r = db.prepare('INSERT INTO turmas (nome, periodo) VALUES (?, ?)').run(nome.trim(), lerPeriodo(periodo));
   return { id: Number(r.lastInsertRowid) };
 });
 rota('PUT', '/api/turmas/:id', async (req, p) => {
   const { nome, periodo } = await lerJson(req);
-  if (!nome?.trim()) throw Object.assign(new Error('Nome obrigatório'), { status: 400 });
+  conferirNomeTurma(nome);
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(p.id)) throw Object.assign(new Error('Turma não encontrada'), { status: 404 });
   db.prepare('UPDATE turmas SET nome = ?, periodo = ? WHERE id = ?').run(nome.trim(), lerPeriodo(periodo), p.id);
   transmitirFila(); // painéis abertos mostram a turma nova na hora
@@ -203,19 +212,20 @@ function validarAluno(dados, atual = {}, id = null) {
   const hr = lerHorariosPessoa(dados, atual);
   if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
   if (!hr.saida) throw erro400('Horário de saída obrigatório');
+  if (hr.entrada >= hr.saida) throw erro400('O horário de entrada deve ser antes do horário de saída');
   const dup = db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
   if (dup) throw erro400(`CPF já cadastrado para o aluno ${dup.nome}`);
   const resp = responsavelComCpf(cpf);
   if (resp) throw erro400(`Este CPF já é do responsável ${resp.nome}: aluno e responsável não podem ter o mesmo CPF`);
-  return { nome, cpf, turmaId, hr, ct: lerContraturno(dados, atual, turmaId) };
+  return { nome, cpf, turmaId, hr, ct: lerContraturno(dados, atual, turmaId, hr) };
 }
 /** CPF comparado só pelos dígitos (cadastros antigos podem estar sem pontuação). */
 const SO_DIGITOS = (col) => `replace(replace(replace(${col}, '.', ''), '-', ''), ' ', '')`;
 const digitos = (cpf) => String(cpf ?? '').replace(/\D/g, '');
-const responsavelComCpf = (cpf, excetoId = 0) => db.prepare(`SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND id <> ? AND ${SO_DIGITOS('documento')} = ?`).get(excetoId, digitos(cpf));
+const responsavelComCpf = (cpf, excetoId = 0) => db.prepare(`SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status NOT IN ('remover', 'excluido') AND id <> ? AND ${SO_DIGITOS('documento')} = ?`).get(excetoId, digitos(cpf));
 const alunoComCpf = (cpf) => db.prepare(`SELECT nome FROM alunos WHERE ${SO_DIGITOS('cpf')} = ?`).get(digitos(cpf));
 /** Contraturno (opcional): turma diferente da principal + dias da semana; horários vazios = os normais / o da turma. */
-function lerContraturno(dados, atual, turmaId) {
+function lerContraturno(dados, atual, turmaId, hr = {}) {
   const v = (k) => (dados[k] === undefined ? atual[k] : dados[k]);
   const id = Number(v('contraturno_turma_id')) || null;
   if (!id) return { id: null, dias: null, entrada: null, saida: null };
@@ -225,14 +235,18 @@ function lerContraturno(dados, atual, turmaId) {
   if (!dias) throw erro400('Marque os dias da semana do contraturno');
   const saida = lerHora(v('contraturno_saida'), 'Saída no contraturno');
   if (!saida) throw erro400('Informe o horário de saída nos dias de contraturno');
-  return { id, dias, entrada: lerHora(v('contraturno_entrada'), 'Entrada no contraturno'), saida };
+  const entrada = lerHora(v('contraturno_entrada'), 'Entrada no contraturno');
+  if ((entrada || hr.entrada) && (entrada || hr.entrada) >= saida) {
+    throw erro400(entrada ? 'No contraturno, a entrada deve ser antes da saída' : `A saída nos dias de contraturno deve ser depois da entrada do aluno (${hr.entrada})`);
+  }
+  return { id, dias, entrada, saida };
 }
 /** Vínculos pelo lado do aluno: quem pode retirá-lo (só responsáveis; funcionários não entram). */
 /** Confere os responsáveis do vínculo (antes de gravar o aluno). null = não mexer nos vínculos. */
 function validarResponsaveisDoAluno(responsaveis) {
   if (!Array.isArray(responsaveis)) return null;
   const ids = [...new Set(responsaveis.map(Number))].filter((n) => Number.isInteger(n) && n > 0);
-  const validos = new Set(db.prepare("SELECT id FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover'").all().map((r) => r.id));
+  const validos = new Set(db.prepare("SELECT id FROM responsaveis WHERE tipo = 'responsavel' AND sync_status NOT IN ('remover', 'excluido')").all().map((r) => r.id));
   const invalidos = ids.filter((id) => !validos.has(id));
   if (invalidos.length) throw Object.assign(new Error(`Responsável inexistente: ${invalidos.join(', ')}`), { status: 400 });
   return ids;
@@ -318,7 +332,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   const rotulo = tipo === 'responsavel' ? 'Responsável' : 'Funcionário';
   const prefixoFoto = tipo === 'responsavel' ? 'resp' : 'func';
   const obter = (id) => {
-    const r = db.prepare('SELECT * FROM responsaveis WHERE id = ? AND tipo = ?').get(id, tipo);
+    const r = db.prepare("SELECT * FROM responsaveis WHERE id = ? AND tipo = ? AND sync_status <> 'excluido'").get(id, tipo);
     if (!r) throw Object.assign(new Error(`${rotulo} não encontrado`), { status: 404 });
     return r;
   };
@@ -330,15 +344,16 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
     if (tipo === 'responsavel') {
       const parentesco = exigir(dados.parentesco, atual.parentesco, 'Parentesco');
       const documento = lerCpf(dados.documento === undefined ? atual.documento : dados.documento, 'CPF do responsável');
-      const dup = db.prepare("SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status <> 'remover' AND documento = ? AND id <> ?").get(documento, id ?? 0);
+      const dup = db.prepare("SELECT nome FROM responsaveis WHERE tipo = 'responsavel' AND sync_status NOT IN ('remover', 'excluido') AND documento = ? AND id <> ?").get(documento, id ?? 0);
       if (dup) throw erro400(`CPF já cadastrado para o responsável ${dup.nome}`);
       const al = alunoComCpf(documento);
       if (al) throw erro400(`Este CPF já é do aluno ${al.nome}: aluno e responsável não podem ter o mesmo CPF`);
       return { nome, telefone, parentesco, documento, cargo: atual.cargo ?? null, vinculo: null, hr: { entrada: atual.horario_entrada ?? null, saida: atual.horario_saida ?? null } };
     }
     const vinculo = dados.vinculo === undefined ? atual.vinculo : dados.vinculo;
-    if (!VINCULOS[vinculo]) throw erro400('Tipo do funcionário obrigatório (interno ou prestador de serviço)');
+    if (!Object.hasOwn(VINCULOS, vinculo ?? '')) throw erro400('Tipo do funcionário obrigatório (interno ou prestador de serviço)');
     const cargo = exigir(dados.cargo, atual.cargo, 'Cargo');
+    if (cargo.length > 80) throw erro400('Cargo: até 80 caracteres');
     const documento = exigir(dados.documento, atual.documento, 'Documento');
     const hr = lerHorariosPessoa(dados, atual);
     if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
@@ -347,7 +362,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
   };
 
   rota('GET', `/api/${rotaBase}`, () => {
-    const lista = db.prepare("SELECT * FROM responsaveis WHERE sync_status <> 'remover' AND tipo = ? ORDER BY nome").all(tipo);
+    const lista = db.prepare("SELECT * FROM responsaveis WHERE sync_status NOT IN ('remover', 'excluido') AND tipo = ? ORDER BY nome").all(tipo);
     const vinc = db.prepare('SELECT aluno_id FROM responsavel_aluno WHERE responsavel_id = ?');
     return lista.map((r) => ({ ...r, dispositivos: r.dispositivos ? JSON.parse(r.dispositivos) : null,
       ...(tipo === 'responsavel' ? { alunos: vinc.all(r.id).map((v) => v.aluno_id) } : {}) }));
@@ -406,7 +421,7 @@ for (const [rotaBase, tipo] of Object.entries(TIPOS_PESSOA)) {
       db.prepare('DELETE FROM responsavel_aluno WHERE responsavel_id = ?').run(p.id);
       agendarSync(Number(p.id));
     } else {
-      db.prepare('DELETE FROM responsaveis WHERE id = ?').run(p.id);
+      arquivarPessoa(Number(p.id)); // guarda o nome para o histórico
     }
     return { ok: true };
   });
@@ -576,7 +591,7 @@ rota('DELETE', '/api/licenciador/revogar/:id', (req, p) => {
 
 // --- Teste manual do painel (simula reconhecimento)
 rota('POST', '/api/simular/:id', (req, p) => {
-  if (!db.prepare("SELECT 1 FROM responsaveis WHERE id = ? AND tipo = 'responsavel'").get(p.id)) throw Object.assign(new Error('Responsável não encontrado'), { status: 404 });
+  if (!db.prepare("SELECT 1 FROM responsaveis WHERE id = ? AND tipo = 'responsavel' AND sync_status NOT IN ('remover', 'excluido')").get(p.id)) throw Object.assign(new Error('Responsável não encontrado'), { status: 404 });
   return processarAcesso({ utc: Math.floor(Date.now() / 1000), userId: p.id, liberado: true, metodo: 15, erro: 0, origem: 'simulador' });
 });
 
@@ -699,7 +714,11 @@ rota('POST', '/api/eu/senha', async (req) => {
 rota('GET', '/api/permissoes', () => PERMISSOES);
 rota('GET', '/api/usuarios', () => listarUsuarios());
 rota('POST', '/api/usuarios', async (req) => salvarUsuario(null, await lerJson(req)));
-rota('PUT', '/api/usuarios/:id', async (req, p) => salvarUsuario(Number(p.id), await lerJson(req)));
+rota('PUT', '/api/usuarios/:id', async (req, p) => {
+  const dados = await lerJson(req);
+  if (Number(p.id) === req.usuario?.id && dados.ativo === false) throw Object.assign(new Error('Você não pode desativar o seu próprio usuário (peça a outro administrador)'), { status: 400 });
+  return salvarUsuario(Number(p.id), dados);
+});
 rota('DELETE', '/api/usuarios/:id', (req, p) => { excluirUsuario(Number(p.id), req.usuario); return { ok: true }; });
 rota('GET', '/api/perfis', () => listarPerfis());
 rota('POST', '/api/perfis', async (req) => salvarPerfil(null, await lerJson(req)));

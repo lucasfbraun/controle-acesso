@@ -269,7 +269,7 @@ export function consultarAtrasos(filtros) {
   const ids = atrasadas.map((f) => f.id);
   const porResp = new Map(), porAluno = new Map();
   if (ids.length) {
-    const linhas = db.prepare(`SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, r.nome, r.parentesco
+    const linhas = db.prepare(`SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.atraso_alunos, r.nome, r.parentesco
         FROM fila_retirada f JOIN responsaveis r ON r.id = f.responsavel_id WHERE f.id IN (${ids.map(() => '?').join(',')})`).all(...ids);
     const alunosDe = db.prepare(`SELECT a.id, a.nome, t.nome AS turma FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id
         LEFT JOIN turmas t ON t.id = a.turma_id WHERE ra.responsavel_id = ? ORDER BY a.nome`);
@@ -281,10 +281,14 @@ export function consultarAtrasos(filtros) {
         alunos: alunos.map((a) => a.nome + (a.turma ? ` (${a.turma})` : '')).join(', '), vezes: 0, soma: 0, maior: 0, ultima: '' };
       r.vezes++; r.soma += l.atraso_min; r.maior = Math.max(r.maior, l.atraso_min); if (l.chegada > r.ultima) r.ultima = l.chegada;
       porResp.set(l.responsavel_id, r);
+      // Atraso de cada aluno gravado na chegada; registros antigos (sem o detalhe) valem para todos os alunos do responsável
+      let porId = null; try { porId = l.atraso_alunos ? JSON.parse(l.atraso_alunos) : null; } catch {}
       for (const a of alunos) {
+        const min = porId ? Number(porId[a.id] || 0) : l.atraso_min;
+        if (!(min > 0)) continue;
         const x = porAluno.get(a.id) || { aluno: a.nome, turma: a.turma || '', vezes: 0, soma: 0, maior: 0, dias: new Set() };
         const dia = l.chegada.slice(0, 10);
-        if (!x.dias.has(dia)) { x.dias.add(dia); x.vezes++; x.soma += l.atraso_min; x.maior = Math.max(x.maior, l.atraso_min); }
+        if (!x.dias.has(dia)) { x.dias.add(dia); x.vezes++; x.soma += min; x.maior = Math.max(x.maior, min); }
         porAluno.set(a.id, x);
       }
     }
@@ -374,7 +378,7 @@ export function opcoesHistorico() {
     turmas: db.prepare('SELECT id, nome, periodo FROM turmas ORDER BY nome').all(),
     entregadores: db.prepare('SELECT DISTINCT entregue_por_nome AS nome FROM fila_retirada WHERE entregue_por_nome IS NOT NULL ORDER BY entregue_por_nome').all().map((r) => r.nome),
     leitores: db.prepare('SELECT id, nome FROM dispositivos ORDER BY nome').all(),
-    cargos: db.prepare("SELECT MIN(trim(cargo)) AS c FROM responsaveis WHERE tipo = 'funcionario' AND sync_status <> 'remover' AND trim(COALESCE(cargo, '')) <> '' GROUP BY lower(trim(cargo)) ORDER BY lower(trim(cargo))").all().map((r) => r.c),
+    cargos: db.prepare("SELECT MIN(trim(cargo)) AS c FROM responsaveis WHERE tipo = 'funcionario' AND sync_status NOT IN ('remover', 'excluido') AND trim(COALESCE(cargo, '')) <> '' GROUP BY lower(trim(cargo)) ORDER BY lower(trim(cargo))").all().map((r) => r.c),
   };
 }
 

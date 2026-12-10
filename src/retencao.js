@@ -64,6 +64,9 @@ export function aplicarRetencao() {
   r.retiradas = Number(db.prepare('DELETE FROM fila_retirada WHERE date(chegada) < ?').run(limite).changes);
   // Recados seguem o prazo do histórico; item ainda não devolvido é mantido até a baixa.
   r.recados = Number(db.prepare("DELETE FROM recados WHERE date(criado_em) < ? AND NOT (tipo = 'item' AND status = 'aberto')").run(limite).changes);
+  // Pessoa excluída guardada só para o histórico: sai de vez quando não resta histórico dela
+  db.prepare(`DELETE FROM responsaveis WHERE sync_status = 'excluido' AND NOT EXISTS (SELECT 1 FROM fila_retirada f WHERE f.responsavel_id = responsaveis.id)
+              AND NOT EXISTS (SELECT 1 FROM eventos e WHERE e.responsavel_id = responsaveis.id)`).run();
 
   // Fotos de eventos (imagens capturadas pelo leitor)
   const limiteFotos = Date.now() - c.diasFotosEventos * 86400_000;

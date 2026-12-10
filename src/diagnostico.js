@@ -61,7 +61,7 @@ export async function verificarSistema() {
     licenciamentoConfigurado() ? ({ escola: 'Chave pública Ed25519 (só confere tokens)', fornecedor: 'Chave Ed25519 do fornecedor (gera tokens)', legado: 'Chave legada HMAC (CA1): migre para Ed25519 com npm run licenca:configurar' }[tipoLicenciamento()]) + ` · código da instalação ${codigoInstalacao()}` : 'Execute npm run licenca:configurar');
 
   // Sincronização com os leitores
-  const sync = db.prepare(`SELECT sync_status, COUNT(*) AS n FROM responsaveis WHERE sync_status <> 'remover' GROUP BY sync_status`).all();
+  const sync = db.prepare(`SELECT sync_status, COUNT(*) AS n FROM responsaveis WHERE sync_status NOT IN ('remover', 'excluido') GROUP BY sync_status`).all();
   const nErro = sync.find((x) => x.sync_status === 'erro')?.n || 0;
   const nPend = sync.find((x) => x.sync_status === 'pendente')?.n || 0;
   add('F16', 'Pessoas sincronizadas com os leitores', nErro || nPend ? 'alerta' : 'ok',
@@ -94,7 +94,7 @@ export async function verificarSistema() {
   if (comPadrao.length) add('F02', 'Senha inicial do sistema em uso', 'erro', `Usuário(s) com a senha do config.json: ${comPadrao.map((u) => u.login).join(', ')}`);
 
   // LGPD
-  const semTermo = db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE consentimento_em IS NULL AND sync_status <> 'remover'").get().n;
+  const semTermo = db.prepare("SELECT COUNT(*) AS n FROM responsaveis WHERE consentimento_em IS NULL AND sync_status NOT IN ('remover', 'excluido')").get().n;
   add('F28', 'Termos de consentimento', semTermo ? 'alerta' : 'ok', semTermo ? `${semTermo} pessoa(s) sem termo registrado` : 'Todas as pessoas com termo');
   const ret = obterRetencao();
   const horasRet = ret.ultimaExecucao ? (Date.now() - new Date(ret.ultimaExecucao)) / 3600_000 : null;
