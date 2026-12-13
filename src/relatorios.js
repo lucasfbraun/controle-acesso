@@ -23,6 +23,17 @@ export const PONTUALIDADE_FUNC = {
   fora: 'só fora do horário', entrada_atrasada: 'só entrada atrasada', entrada_adiantada: 'só entrada adiantada',
   saida_adiantada: 'só saída adiantada', saida_atrasada: 'só saída atrasada', no_horario: 'só no horário',
 };
+// Filtro Pontualidade do histórico de alunos: [movimento, situação]. Os valores simples (atrasado/adiantado/no_horario) seguem valendo.
+export const PONTUALIDADE_ALUNO = {
+  fora: { rotulo: 'Fora do horário (qualquer)', filtro: [null, 'fora'] },
+  entrega_atrasada: { rotulo: 'Entrega atrasada', filtro: ['entrega', 'atrasado'] },
+  entrega_adiantada: { rotulo: 'Entrega adiantada', filtro: ['entrega', 'adiantado'] },
+  retirada_adiantada: { rotulo: 'Retirada adiantada', filtro: ['retirada', 'adiantado'] },
+  retirada_atrasada: { rotulo: 'Retirada atrasada', filtro: ['retirada', 'atrasado'] },
+  atrasado: { rotulo: 'Atrasados', filtro: [null, 'atrasado'] },
+  adiantado: { rotulo: 'Adiantados', filtro: [null, 'adiantado'] },
+  no_horario: { rotulo: 'No horário', filtro: [null, 'no_horario'] },
+};
 const passaPontualidade = (d, p) => {
   if (!p) return true;
   const e = d.situacao_entrada, sa = d.situacao_saida;
@@ -72,7 +83,7 @@ export function lerFiltros(url) {
     horaFim: hora('horaFim'),
     esperaMin: Math.max(0, Number(q.get('esperaMin')) || 0),
     atrasados: q.get('atrasados') === '1',
-    situacao: ['adiantado', 'no_horario', 'atrasado'].includes(q.get('situacao')) ? q.get('situacao') : '',
+    situacao: PONTUALIDADE_ALUNO[q.get('situacao')] ? q.get('situacao') : '',
     movimento: ['entrega', 'retirada'].includes(q.get('movimento')) ? q.get('movimento') : '',
     pontualidade: PONTUALIDADE_FUNC[q.get('pontualidade')] ? q.get('pontualidade') : '', // funcionário: ver PONTUALIDADE_FUNC
     vinculo: VINCULOS[q.get('vinculo')] ? q.get('vinculo') : '',  // funcionário: interno | prestador
@@ -129,8 +140,13 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
   if (esperaMin) { cond.push("(julianday(COALESCE(f.entregue_em, datetime('now','localtime'))) - julianday(f.chegada)) * 1440 >= ?"); args.push(esperaMin); }
   if (atrasados) cond.push("f.situacao = 'atrasado'");
-  if (situacao === 'atrasado') cond.push("(f.situacao = 'atrasado' OR (f.situacao IS NULL AND f.atraso_min > 0))");
-  else if (situacao) { cond.push('f.situacao = ?'); args.push(situacao); }
+  if (PONTUALIDADE_ALUNO[situacao]) {
+    // Registros antigos sem situação gravada (só atraso_min) contam como retirada atrasada
+    const [mov, sit] = PONTUALIDADE_ALUNO[situacao].filtro;
+    const ATRASADO = "(f.situacao = 'atrasado' OR (f.situacao IS NULL AND f.atraso_min > 0))";
+    cond.push(sit === 'atrasado' ? ATRASADO : sit === 'fora' ? `(f.situacao = 'adiantado' OR ${ATRASADO})` : `f.situacao = '${sit}'`);
+    if (mov) cond.push(`COALESCE(f.movimento, 'retirada') = '${mov}'`);
+  }
   if (movimento) { cond.push("COALESCE(f.movimento, 'retirada') = ?"); args.push(movimento); }
   condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id'),
     "(SELECT group_concat(rc.texto, ' ') FROM recados rc WHERE rc.fila_origem_id = f.id OR rc.resolvido_fila_id = f.id)"], cond, args);
@@ -222,7 +238,7 @@ function descreverFiltros(f) {
   if (f.horaInicio || f.horaFim) partes.push(`horário ${f.horaInicio || '00:00'}–${f.horaFim || '23:59'}`);
   if (f.esperaMin) partes.push(`espera ≥ ${f.esperaMin} min`);
   if (f.atrasados) partes.push('só atrasados');
-  if (f.situacao) partes.push({ adiantado: 'só adiantados', no_horario: 'só no horário', atrasado: 'só atrasados' }[f.situacao]);
+  if (PONTUALIDADE_ALUNO[f.situacao]) partes.push(`só ${PONTUALIDADE_ALUNO[f.situacao].rotulo.toLowerCase()}`);
   if (f.movimento) partes.push(f.movimento === 'entrega' ? 'só entregas' : 'só retiradas');
   if (f.resultado) partes.push(f.resultado === 'liberado' ? 'liberados' : 'negados');
   if (f.status) partes.push(f.status === 'entregue' ? 'entregues' : 'aguardando');
@@ -420,6 +436,7 @@ export function consultarFrequencia(filtros) {
       atrasos: dias.filter((d) => d.situacao_entrada === 'atrasado').length,
       adiantados: dias.filter((d) => d.situacao_entrada === 'adiantado').length,
       antecipadas: dias.filter((d) => d.situacao_saida === 'adiantado').length,
+      saidasAtrasadas: dias.filter((d) => d.situacao_saida === 'atrasado').length,
       semEntrada: dias.filter((d) => !d.entrada && d.horario_entrada).length,
       semSaida: dias.filter((d) => !d.saida && !d.em_expediente).length,
     },

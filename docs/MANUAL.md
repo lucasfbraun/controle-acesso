@@ -401,7 +401,7 @@ O histórico fica em duas abas: **Histórico alunos** (retiradas e passagens dos
 ### 6.2 Busca e filtros
 
 - **Período** (datas e horários), **turma**, **situação**, **leitor**, **tipo de pessoa** (responsáveis ou não identificados), **quem entregou**, tempo de espera e **Movimento** (só entregas ou só retiradas), em **Mais filtros**.
-- **Pontualidade** (atrasados, adiantados ou no horário), ao lado do Leitor. A coluna **Pontualidade** da tabela mostra o selo **Atrasado N min** ou **Adiantado N min**, se foi entrega ou retirada e o horário previsto; os cartões **Atrasados** e **Adiantados** do resumo filtram a tabela com um clique (outro clique mostra todos). Vale para a tela, o Excel e o PDF.
+- **Pontualidade**, ao lado do Leitor: fora do horário (qualquer), **entrega atrasada**, **entrega adiantada**, **retirada adiantada** (saída antecipada), **retirada atrasada** ou no horário. A coluna **Pontualidade** da tabela mostra o selo **Atrasado N min** ou **Adiantado N min**, se foi entrega ou retirada e o horário previsto; os cartões **Entregas atrasadas**, **Entregas adiantadas**, **Retiradas adiantadas** e **Retiradas atrasadas** do resumo filtram a tabela com um clique (outro clique mostra todos). Vale para a tela, o Excel e o PDF.
 - A **busca** aceita várias palavras, ignora acentos e maiúsculas e procura em responsável, aluno, turma, documento, observação, leitor e quem entregou. Use **aspas** para buscar uma frase exata.
 
 ### 6.3 Pontualidade e atrasos dos responsáveis
@@ -413,7 +413,7 @@ Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). 
 **Histórico funcionários** mostra, por dia e por funcionário:
 
 - **Entrada, saída e intervalo:** o meio da jornada separa as batidas do dia. A 1ª batida **antes do meio** é a entrada; a última **depois do meio** é a saída; as do meio (ex.: almoço) aparecem como **intervalo**. Ex.: jornada 08:00–17:00 (meio 12:30) e uma batida só às 17:05 → é a **saída**, e o dia fica "Sem registro de entrada".
-- Filtro **Pontualidade**: com ocorrência (entrada atrasada, saída adiantada ou sem registro), fora do horário (qualquer), entrada atrasada, entrada adiantada, saída adiantada, saída atrasada ou no horário — vale para a tela, o Excel e o PDF. Os cartões **Entradas atrasadas**, **Entradas adiantadas** e **Saídas adiantadas** do resumo também filtram com um clique.
+- Filtro **Pontualidade**: com ocorrência (entrada atrasada, saída adiantada ou sem registro), fora do horário (qualquer), entrada atrasada, entrada adiantada, saída adiantada, saída atrasada ou no horário — vale para a tela, o Excel e o PDF. Os cartões **Entradas atrasadas**, **Entradas adiantadas**, **Saídas adiantadas** e **Saídas atrasadas** do resumo também filtram com um clique.
 - **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da **tolerância do funcionário** (no topo da tela Funcionários), que vale igual na entrada e na saída.
 - **Situação** do dia:
   - **No horário**;
@@ -423,7 +423,7 @@ Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). 
   - **Sem registro de saída** (só batidas antes do meio da jornada);
   - **Em expediente** (hoje, ainda antes do horário de saída);
   - **Sem horário cadastrado** (funcionário sem jornada no cadastro).
-- **Resumo:** funcionários, dias registrados, entradas atrasadas, entradas adiantadas, saídas adiantadas, dias sem entrada e dias sem saída.
+- **Resumo:** funcionários, dias registrados, dias sem entrada e sem saída; na linha de baixo, entradas atrasadas e adiantadas e saídas adiantadas e atrasadas.
 - **Passagens no leitor:** a lista de todas as passagens dos funcionários, inclusive as negadas.
 
 > A frequência é calculada com o horário atual do cadastro: se a jornada mudar, os dias anteriores passam a ser comparados com o horário novo. Dias sem nenhuma passagem (faltas) não aparecem.

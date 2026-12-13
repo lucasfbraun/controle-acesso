@@ -9,7 +9,10 @@
   let aba = 'responsaveis';
   const hojeISO = () => new Date().toLocaleDateString('sv-SE');
   // Situação em relação ao horário previsto (entrega/retirada do aluno; entrada/saída do funcionário)
-  const SO_SITUACAO = { adiantado: 'só adiantados', no_horario: 'só no horário', atrasado: 'só atrasados' };
+  // Filtro Pontualidade do histórico de alunos (mesmas opções do servidor)
+  const PONTUALIDADE_ALUNO = { fora: 'Fora do horário (qualquer)', entrega_atrasada: 'Entrega atrasada', entrega_adiantada: 'Entrega adiantada',
+    retirada_adiantada: 'Retirada adiantada', retirada_atrasada: 'Retirada atrasada', no_horario: 'No horário' };
+  const SO_SITUACAO = Object.fromEntries(Object.entries({ ...PONTUALIDADE_ALUNO, atrasado: 'Atrasados', adiantado: 'Adiantados' }).map(([k, v]) => [k, `só ${v.toLowerCase()}`]));
   const MOV = { entrega: 'Entrega', retirada: 'Retirada' };
   const duracao = (m) => { m = Math.abs(Math.round(Number(m) || 0)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
   const textoSituacao = (sit, dif) => sit === 'atrasado' ? `Atrasado ${duracao(dif)}` : sit === 'adiantado' ? `Adiantado ${duracao(dif)}` : sit === 'no_horario' ? 'No horário' : '';
@@ -165,7 +168,7 @@
       const ret = historicoAtual.ret, ent = ret.filter((f) => f.status === 'entregue');
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
-      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div><div><span>Atrasados</span><b>${ret.filter((f) => f.situacao === 'atrasado').length}</b></div><div><span>Adiantados</span><b>${ret.filter((f) => f.situacao === 'adiantado').length}</b></div></div>`;
+      resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div>${[['entrega', 'atrasado', 'Entregas atrasadas'], ['entrega', 'adiantado', 'Entregas adiantadas'], ['retirada', 'adiantado', 'Retiradas adiantadas'], ['retirada', 'atrasado', 'Retiradas atrasadas']].map(([m, si, t]) => `<div><span>${t}</span><b>${ret.filter((f) => (f.movimento || 'retirada') === m && (f.situacao || (f.atraso_min > 0 ? 'atrasado' : '')) === si).length}</b></div>`).join('')}</div>`;
       cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Pontualidade', 'Observação', 'Recados/itens'];
       linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
         f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`,
@@ -181,7 +184,7 @@
       const fr = historicoFunc.fr || { resumo: {}, dias: [] };
       titulo = 'Frequência de funcionários';
       resumo = `<div class="resumo"><div><span>Funcionários</span><b>${fr.resumo.funcionarios ?? 0}</b></div><div><span>Dias registrados</span><b>${fr.resumo.registros ?? 0}</b></div>
-        <div><span>Entradas atrasadas</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Entradas adiantadas</span><b>${fr.resumo.adiantados ?? 0}</b></div><div><span>Saídas adiantadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Sem entrada</span><b>${fr.resumo.semEntrada ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
+        <div><span>Entradas atrasadas</span><b>${fr.resumo.atrasos ?? 0}</b></div><div><span>Entradas adiantadas</span><b>${fr.resumo.adiantados ?? 0}</b></div><div><span>Saídas adiantadas</span><b>${fr.resumo.antecipadas ?? 0}</b></div><div><span>Saídas atrasadas</span><b>${fr.resumo.saidasAtrasadas ?? 0}</b></div><div><span>Sem entrada</span><b>${fr.resumo.semEntrada ?? 0}</b></div><div><span>Sem saída</span><b>${fr.resumo.semSaida ?? 0}</b></div></div>`;
       cab = ['Data', 'Funcionário', 'Tipo', 'Cargo', 'Entrada prevista', 'Entrada', 'Saída prevista', 'Saída', 'Passagens', 'Situação'];
       linhas = fr.dias.map((d) => [fmtD(d.dia), d.funcionario, VINCULO[d.vinculo] || '', d.cargo || '', hhmmTxt(d.horario_entrada), d.entrada || '—', hhmmTxt(d.horario_saida), d.saida || '—', d.passagens, d.situacao]);
     } else if (tipo === 'acessos-func') {
@@ -535,7 +538,8 @@
       const leitores = opcoes.leitores;
       retencaoAtual = await api('GET', '/api/retencao').catch(() => null);
       historicoAtual = { ret, ev, atr };
-      const atrasadas = ret.filter((f) => f.situacao === 'atrasado').length, adiantadas = ret.filter((f) => f.situacao === 'adiantado').length;
+      // Pontualidade por movimento (registros antigos sem situação: retirada atrasada se tinha atraso)
+      const contar = (mov, sit) => ret.filter((f) => (f.movimento || 'retirada') === mov && (f.situacao || (f.atraso_min > 0 ? 'atrasado' : '')) === sit).length;
       const entregues = ret.filter((f) => f.status === 'entregue');
       const media = entregues.length ? Math.round(entregues.reduce((s, f) => s + (f.espera_min || 0), 0) / entregues.length) : null;
       const fmtD = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
@@ -554,7 +558,7 @@
           <label class="l">Leitor<select class="campo" name="dispositivo"><option value="">Todos</option>
             ${leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
           <label class="l">Pontualidade<select class="campo" name="situacaoH"><option value="">Todos</option>
-                ${Object.entries({ atrasado: 'Atrasados', adiantado: 'Adiantados', no_horario: 'No horário' }).map(([v, t]) => `<option value="${v}" ${filtros.situacaoH === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+                ${Object.entries({ ...PONTUALIDADE_ALUNO, ...(['atrasado', 'adiantado'].includes(filtros.situacaoH) ? { [filtros.situacaoH]: filtros.situacaoH === 'atrasado' ? 'Atrasados' : 'Adiantados' } : {}) }).map(([v, t]) => `<option value="${v}" ${filtros.situacaoH === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Responsável, aluno, turma, documento, quem entregou, observação…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
           <details class="mais-filtros" ${filtros.turmaH || filtros.entreguePor || filtros.horaInicio || filtros.horaFim || filtros.esperaMin || filtros.movimento ? 'open' : ''}>
@@ -590,8 +594,12 @@
             <div class="cartao"><div class="t-eyebrow">Entregues</div><div class="num">${entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Aguardando</div><div class="num">${ret.length - entregues.length}</div></div>
             <div class="cartao"><div class="t-eyebrow">Espera média</div><div class="num">${media === null ? '—' : media + ' min'}</div></div>
-            ${cartaoFiltro('Atrasados', atrasadas, 'situacaoH', 'atrasado', 'só os atrasados')}
-            ${cartaoFiltro('Adiantados', adiantadas, 'situacaoH', 'adiantado', 'só os adiantados')}
+          </div>
+          <div class="resumo resumo-pont">
+            ${cartaoFiltro('Entregas atrasadas', contar('entrega', 'atrasado'), 'situacaoH', 'entrega_atrasada', 'só as entregas atrasadas')}
+            ${cartaoFiltro('Entregas adiantadas', contar('entrega', 'adiantado'), 'situacaoH', 'entrega_adiantada', 'só as entregas adiantadas')}
+            ${cartaoFiltro('Retiradas adiantadas', contar('retirada', 'adiantado'), 'situacaoH', 'retirada_adiantada', 'só as retiradas adiantadas')}
+            ${cartaoFiltro('Retiradas atrasadas', contar('retirada', 'atrasado'), 'situacaoH', 'retirada_atrasada', 'só as retiradas atrasadas')}
           </div>
           <table class="tabela tabela-hist"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Pontualidade</th><th>Observação</th><th class="col-rec">Recados/itens</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
@@ -668,11 +676,14 @@
           <div class="resumo">
             <div class="cartao"><div class="t-eyebrow">Funcionários</div><div class="num">${r.funcionarios}</div></div>
             <div class="cartao"><div class="t-eyebrow">Dias registrados</div><div class="num">${r.registros}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Sem entrada</div><div class="num">${r.semEntrada ?? 0}</div></div>
+            <div class="cartao"><div class="t-eyebrow">Sem saída</div><div class="num">${r.semSaida}</div></div>
+          </div>
+          <div class="resumo resumo-pont">
             ${cartaoFiltro('Entradas atrasadas', r.atrasos, 'pontualidadeF', 'entrada_atrasada', 'só as entradas atrasadas')}
             ${cartaoFiltro('Entradas adiantadas', r.adiantados ?? 0, 'pontualidadeF', 'entrada_adiantada', 'só as entradas adiantadas')}
             ${cartaoFiltro('Saídas adiantadas', r.antecipadas, 'pontualidadeF', 'saida_adiantada', 'só as saídas adiantadas')}
-            <div class="cartao"><div class="t-eyebrow">Sem entrada</div><div class="num">${r.semEntrada ?? 0}</div></div>
-            <div class="cartao"><div class="t-eyebrow">Sem saída</div><div class="num">${r.semSaida}</div></div>
+            ${cartaoFiltro('Saídas atrasadas', r.saidasAtrasadas ?? 0, 'pontualidadeF', 'saida_atrasada', 'só as saídas atrasadas')}
           </div>
           <table class="tabela"><tr><th>Data</th><th>Funcionário</th><th>Entrada</th><th>Saída</th><th class="esconde-m">Passagens</th><th>Situação</th></tr>
           ${fr.dias.map((d) => `<tr><td>${fmtD(d.dia)}</td>

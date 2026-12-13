@@ -1008,6 +1008,15 @@ test('[F53] atraso do responsável em relação ao horário de saída do aluno (
     const soAtr = (await adm('GET', '/api/retiradas?situacao=atrasado')).corpo;
     assert.ok(soAtr.some((f) => f.id === itemA.id) && soAtr.every((f) => f.situacao === 'atrasado'), 'filtro: atrasados');
     assert.ok((await adm('GET', '/api/retiradas?situacao=adiantado')).corpo.some((f) => f.id === itemB.id), 'filtro: adiantados');
+    // Pontualidade por movimento: A = retirada atrasada, B = retirada adiantada
+    const ids = async (s) => (await adm('GET', `/api/retiradas?situacao=${s}`)).corpo.map((f) => f.id);
+    const rAtr = await ids('retirada_atrasada'), rAdi = await ids('retirada_adiantada'), eAdi = await ids('entrega_adiantada'), eAtr = await ids('entrega_atrasada'), fora = await ids('fora');
+    assert.ok(rAtr.includes(itemA.id) && !rAtr.includes(itemB.id), 'retirada atrasada');
+    assert.ok(rAdi.includes(itemB.id) && !rAdi.includes(itemA.id), 'retirada adiantada');
+    assert.ok(!eAdi.includes(itemA.id) && !eAdi.includes(itemB.id) && !eAtr.includes(itemA.id) && !eAtr.includes(itemB.id), 'retiradas não aparecem nos filtros de entrega');
+    assert.ok(fora.includes(itemA.id) && fora.includes(itemB.id), 'fora do horário: atrasados e adiantados');
+    assert.ok((await ids('xyz')).includes(itemA.id), 'valor inválido é ignorado');
+    assert.equal((await adm('GET', '/api/relatorio/retiradas.xlsx?situacao=retirada_atrasada')).status, 200, 'Excel com o filtro');
     const so = (await adm('GET', '/api/retiradas?atrasados=1')).corpo;
     assert.ok(so.length >= 1 && so.every((f) => f.atraso_min > 0), 'filtro só atrasados');
     assert.ok(!so.some((f) => f.id === itemB.id));
