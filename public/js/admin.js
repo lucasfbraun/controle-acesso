@@ -926,6 +926,9 @@
             </div>
 
             <div class="sep-secao"><h3 class="t-card-title" style="margin:0">Menu da administração</h3><span class="dica">Cor da fonte das abas e cor ao passar o mouse (também usada na aba aberta). Escolha uma para cada modo; deixe em branco para usar a cor padrão.</span></div>
+            <div class="mi-io"><span class="dica">Leve as cores do menu (modo claro e escuro, gerais e de cada item) para outra instalação:</span>
+              <button type="button" class="btn btn-secundario" id="mi-exportar">${icone('documento')} Exportar cores (JSON)</button>
+              <label class="btn btn-secundario">${icone('upload')} Importar cores (JSON)<input type="file" id="mi-importar" accept="application/json,.json" hidden></label></div>
             ${[['Claro', 'Modo claro'], ['Escuro', 'Modo escuro']].map(([m, rot]) => `<div class="linha">
               ${[['menuCor' + m, 'Fonte', rot], ['menuHover' + m, 'Passar o mouse', rot]].map(([k, t, r]) => `<label class="l">${t} · ${r}<div class="cor"><input type="color" name="${k}" value="${i[k] || CORES_MENU_PADRAO[k]}"><input class="campo" data-hex="${k}" value="${i[k] || ''}" maxlength="7" placeholder="padrão ${CORES_MENU_PADRAO[k]}"></div></label>`).join('')}
             </div>`).join('')}
@@ -1034,6 +1037,38 @@
     }).join('');
   }
 
+  // Cores do menu em JSON (exportar desta instalação, importar em outra). Só o menu da administração.
+  const FORMATO_MENU = 'sipre-cores-menu';
+  const ABA_OK = /^[a-z][a-z0-9-]{0,30}$/, HEX_OK = /^#[0-9a-f]{6}$/i;
+  function exportarCoresMenu() {
+    const dados = { formato: FORMATO_MENU, versao: 1, exportadoEm: new Date().toISOString(),
+      ...Object.fromEntries(Object.keys(CORES_MENU_PADRAO).map((k) => [k, identForm[k] || null])), menuItens: identForm.menuItens };
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' })),
+      download: `cores-menu-${hojeISO()}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Cores do menu exportadas (o que está na tela, inclusive o que ainda não foi salvo).');
+  }
+  /** Lê e valida o JSON; devolve as cores e os itens que não existem neste menu (ignorados). */
+  function lerCoresMenu(texto) {
+    let d; try { d = JSON.parse(texto); } catch { throw new Error('O arquivo não é um JSON válido.'); }
+    if (!d || d.formato !== FORMATO_MENU) throw new Error('Este arquivo não é uma exportação das cores do menu (Identidade visual → Exportar cores).');
+    const cor = (v, onde) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'string' || !HEX_OK.test(v)) throw new Error(`Cor inválida em ${onde}: ${String(v).slice(0, 20)}`); return v.toLowerCase(); };
+    const gerais = Object.fromEntries(Object.keys(CORES_MENU_PADRAO).map((k) => [k, cor(d[k], k)]));
+    if (d.menuItens !== undefined && (typeof d.menuItens !== 'object' || d.menuItens === null || Array.isArray(d.menuItens))) throw new Error('Cores por item inválidas.');
+    const existentes = new Set(itensMenu().map(([aba]) => aba)), itens = {}, ignorados = [];
+    for (const [aba, modos] of Object.entries(d.menuItens || {})) {
+      if (!ABA_OK.test(aba) || !existentes.has(aba)) { ignorados.push(String(aba).slice(0, 30)); continue; }
+      const item = {};
+      for (const modo of ['claro', 'escuro']) {
+        const c = {};
+        for (const [p] of PROPS_ITEM) { const v = cor(modos?.[modo]?.[p], `${aba} · ${modo}`); if (v) c[p] = v; }
+        if (Object.keys(c).length) item[modo] = c;
+      }
+      if (Object.keys(item).length) itens[aba] = item;
+    }
+    return { gerais, itens, ignorados };
+  }
+
   function montarIdentidade() {
     const f = $('#form-ident'); if (!f) return;
     identForm = { ...identidade, logoNovo: null, removerLogo: false, loginLogoNovo: null, removerLoginLogo: false, loginFundoNovo: null, removerLoginFundo: false };
@@ -1133,6 +1168,20 @@
         if (!Object.keys(m).length) delete identForm.menuItens[aba];
       }
       editorItens(); previaMenu();
+    };
+    $('#mi-exportar').onclick = exportarCoresMenu;
+    $('#mi-importar').onchange = async (e) => {
+      const arq = e.target.files[0]; e.target.value = ''; if (!arq) return;
+      $('#ident-erro').textContent = '';
+      try {
+        if (arq.size > 200 * 1024) throw new Error('Arquivo grande demais para ser uma exportação das cores do menu.');
+        const { gerais, itens, ignorados } = lerCoresMenu(await arq.text());
+        if (!confirm('Substituir as cores do menu (modo claro e escuro, gerais e de cada item) pelas do arquivo? Nada é gravado até você clicar em Salvar.')) return;
+        for (const [k, v] of Object.entries(gerais)) syncCor(k, v || '');
+        identForm.menuItens = itens; editorItens(); previaMenu();
+        toast(`Cores do menu importadas de "${arq.name}". Confira a prévia e clique em Salvar.`);
+        if (ignorados.length) $('#ident-erro').textContent = `Itens do arquivo que não existem neste menu foram ignorados: ${ignorados.join(', ')}.`;
+      } catch (err) { $('#ident-erro').textContent = err.message; }
     };
     miModo = 'claro'; editorItens();
     previa(); previaMenu();
