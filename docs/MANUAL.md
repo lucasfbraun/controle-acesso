@@ -231,10 +231,10 @@ A limpeza apaga as passagens do painel (fila e Entregues hoje), do **Histórico 
 
 **Ver alunos:** na lista de turmas, o botão **Ver alunos** abre uma janela com a foto, o nome e o horário de cada aluno da turma (e, à parte, os que estão nela só no contraturno). Com muitos alunos, aparece uma busca por nome.
 
-**Tolerâncias de horário:** no topo da tela de Turmas, defina em minutos (de 0 a 120):
+**Tolerâncias de horário** (em minutos, de 0 a 120), cada uma no topo da sua tela:
 
-- **Tolerância do aluno** — vale para a entrega (entrada) e a retirada (saída) do aluno, comparadas com os horários do cadastro do aluno;
-- **Tolerância do funcionário** — vale para a entrada e a saída do funcionário, comparadas com a jornada do cadastro dele.
+- **Tolerância do aluno** (topo da tela **Turmas**) — vale para a entrega (entrada) e a retirada (saída) do aluno, comparadas com os horários do cadastro do aluno;
+- **Tolerância do funcionário** (topo da tela **Funcionários**) — vale para a entrada e a saída do funcionário, comparadas com a jornada do cadastro dele.
 
 **Como a tolerância funciona** (igual na entrada e na saída): com horário 07:30 e tolerância de 10 min,
 
@@ -412,7 +412,7 @@ Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). 
 **Histórico funcionários** mostra, por dia e por funcionário:
 
 - **Entrada, saída e intervalo:** o meio da jornada separa as batidas do dia. A 1ª batida **antes do meio** é a entrada; a última **depois do meio** é a saída; as do meio (ex.: almoço) aparecem como **intervalo**. Ex.: jornada 08:00–17:00 (meio 12:30) e uma batida só às 17:05 → é a **saída**, e o dia fica "Sem registro de entrada".
-- **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da **tolerância do funcionário** (em Turmas → Tolerâncias de horário), que vale igual na entrada e na saída.
+- **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da **tolerância do funcionário** (no topo da tela Funcionários), que vale igual na entrada e na saída.
 - **Situação** do dia:
   - **No horário**;
   - **Entrada atrasada N min** / **Entrada adiantada N min**;

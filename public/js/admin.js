@@ -409,8 +409,18 @@
         <tr class="sem-resultado" hidden><td colspan="7" class="vazio-td">Nenhum responsável encontrado.</td></tr>
         </table>`;
     },
-    funcionarios() {
-      return `<div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
+    async funcionarios() {
+      const h = await api('GET', '/api/horarios');
+      return `<form class="cartao secao horarios-saida form-tolerancia" data-campo="toleranciaFuncionarioMin">
+          <div><h3 class="t-card-title" style="margin:0">Tolerância de horário dos funcionários</h3>
+            <p class="dica" style="margin:4px 0 0">Os horários de entrada e saída ficam no cadastro de cada <b>funcionário</b>. A tolerância vale para a entrada e a saída no histórico de funcionários: com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>.</p></div>
+          <div class="horarios-campos">
+            <label class="l">Tolerância (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaFuncionarioMin" value="${esc(h.toleranciaFuncionarioMin)}"></label>
+            <button class="btn btn-primario">Salvar tolerância</button>
+          </div>
+          <div class="erro-txt" data-erro></div>
+        </form>
+        <div class="barra"><h2>Funcionários</h2><input class="campo" type="search" data-busca="tab-func" placeholder="Buscar nome, cargo ou documento" value="${esc(filtros.func)}">
         <select class="campo" data-busca-sit="tab-func" style="max-width:220px"><option value="">Todos os tipos</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${filtros.funcTipo === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <button class="btn btn-primario" data-acao="novo-func">Novo funcionário</button></div>
         <p class="dica" style="margin:-4px 0 var(--s-md)">Funcionários são cadastrados nos leitores para liberar o acesso, mas não entram na fila de retirada.</p>
@@ -441,15 +451,14 @@
     },
     async turmas() {
       const h = await api('GET', '/api/horarios');
-      return `<form class="cartao secao horarios-saida" id="form-horarios">
-          <div><h3 class="t-card-title" style="margin:0">Tolerâncias de horário</h3>
-            <p class="dica" style="margin:4px 0 0">Os horários de entrada e saída ficam no cadastro de cada <b>aluno</b> e de cada <b>funcionário</b>. A tolerância vale para a entrada e para a saída: com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>. A do aluno vale para a entrega e a retirada (painel e histórico de alunos); a do funcionário, para a entrada e a saída (histórico de funcionários).</p></div>
+      return `<form class="cartao secao horarios-saida form-tolerancia" data-campo="toleranciaAlunoMin">
+          <div><h3 class="t-card-title" style="margin:0">Tolerância de horário dos alunos</h3>
+            <p class="dica" style="margin:4px 0 0">Os horários de entrada e saída ficam no cadastro de cada <b>aluno</b>. A tolerância vale para a entrega e a retirada (painel e histórico de alunos): com horário 07:30 e 10 min, antes de 07:20 é <b>adiantado</b>, de 07:20 a 07:40 <b>no horário</b> e depois de 07:40 <b>atrasado</b>. A tolerância dos funcionários fica na aba <b>Funcionários</b>.</p></div>
           <div class="horarios-campos">
-            <label class="l">Tolerância aluno (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaAlunoMin" value="${esc(h.toleranciaAlunoMin)}"></label>
-            <label class="l">Tolerância funcionário (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaFuncionarioMin" value="${esc(h.toleranciaFuncionarioMin)}"></label>
-            <button class="btn btn-primario">Salvar tolerâncias</button>
+            <label class="l">Tolerância (min)<input class="campo" type="number" min="0" max="120" step="1" required name="toleranciaAlunoMin" value="${esc(h.toleranciaAlunoMin)}"></label>
+            <button class="btn btn-primario">Salvar tolerância</button>
           </div>
-          <div class="erro-txt" id="horarios-erro"></div>
+          <div class="erro-txt" data-erro></div>
         </form>
         <div class="barra"><h2>Turmas</h2>
           <input class="campo" type="search" data-busca="tab-turmas" placeholder="Buscar turma ou período" value="${esc(filtros.turmas)}">
@@ -1161,14 +1170,16 @@
         toast(`Prazos salvos. Limpeza executada: ${r.ultimoResultado.eventos + r.ultimoResultado.retiradas} registro(s) eliminado(s).`); render(); }
       catch (err) { $('#retencao-erro').textContent = err.message; }
     };
-    const fh = $('#form-horarios');
-    if (fh) fh.onsubmit = async (e) => {
-      e.preventDefault(); $('#horarios-erro').textContent = '';
-      try {
-        await api('PUT', '/api/horarios', { toleranciaAlunoMin: fh.toleranciaAlunoMin.value, toleranciaFuncionarioMin: fh.toleranciaFuncionarioMin.value });
-        toast('Tolerâncias salvas'); await carregar(); render();
-      } catch (err) { $('#horarios-erro').textContent = err.message; }
-    };
+    document.querySelectorAll('form.form-tolerancia').forEach((fh) => {
+      fh.onsubmit = async (e) => {
+        e.preventDefault(); const erro = $('[data-erro]', fh); erro.textContent = '';
+        try {
+          const campo = fh.dataset.campo;
+          await api('PUT', '/api/horarios', { [campo]: fh[campo].value });
+          toast('Tolerância salva'); await carregar(); render();
+        } catch (err) { erro.textContent = err.message; }
+      };
+    });
     const fb = $('#form-backup');
     if (fb) {
       const mostrar = () => fb.querySelectorAll('[data-mostrar]').forEach((el) => { el.hidden = !el.dataset.mostrar.split(' ').includes(fb.periodicidade.value); });
@@ -1268,7 +1279,7 @@
         const rot = document.createElement('span'); rot.className = 'rotulo-obrig';
         txt.replaceWith(rot); rot.append(txt, s);
       });
-      if (algum && !form.querySelector('.legenda-obrig')) {
+      if (algum && !form.querySelector('.legenda-obrig') && !form.matches('.form-tolerancia')) {
         const p = document.createElement('p'); p.className = 'legenda-obrig dica'; p.innerHTML = '<span class="obrig">*</span> obrigatório · os demais campos são opcionais';
         const h = form.querySelector(':scope > h3, :scope > .dlg-topo > h3'); h ? h.after(p) : form.prepend(p);
       }
