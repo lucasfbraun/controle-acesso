@@ -25,8 +25,8 @@ Para quem vai preparar o computador Ubuntu que fica na escola. Leva cerca de 20 
 Copie o `.tar.gz` para a pasta pessoal (pendrive ou rede), abra o **Terminal** (Ctrl+Alt+T) **logado com o usuário da tela** e rode:
 
 ```bash
-tar -xzf SIPRE-Linux-1.0.0.tar.gz
-sudo bash SIPRE-1.0.0/instalar.sh
+tar -xzf SIPRE-Linux-*.tar.gz
+sudo bash SIPRE-*/instalar.sh
 ```
 
 O instalador pergunta:
@@ -102,7 +102,7 @@ Nos dois casos, cadastros, fotos, histórico, licenças e configurações são m
 Na pasta extraída do pacote (pendrive) ou na máquina instalada:
 
 ```bash
-sudo bash SIPRE-1.0.0/desinstalar.sh        # do pacote extraído
+sudo bash SIPRE-*/desinstalar.sh        # do pacote extraído
 sudo bash /opt/sipre/linux/desinstalar.sh   # ou o que está instalado
 ```
 

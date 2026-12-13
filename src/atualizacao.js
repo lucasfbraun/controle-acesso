@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { platform } from 'node:os';
 import { config, DIR_DADOS, RAIZ } from './config.js';
 import { conferirPacote, lerBuild } from './atualizacao-formato.js';
+import { NOVIDADES } from './novidades.js';
 
 const DIR = join(DIR_DADOS, 'atualizacao');
 const ARQ_PENDENTE = join(DIR, 'pendente.sipre');
@@ -25,7 +26,7 @@ const aplicacaoAutomatica = () => platform() === 'linux' && existsSync(UNIDADE);
 const lerEstado = () => { try { return JSON.parse(readFileSync(ARQ_ESTADO, 'utf8')); } catch { return null; } };
 
 export function estadoAtualizacao() {
-  return { ...buildAtual(), automatica: aplicacaoAutomatica(), pendente: existsSync(ARQ_PENDENTE), ultima: lerEstado() };
+  return { ...buildAtual(), automatica: aplicacaoAutomatica(), pendente: existsSync(ARQ_PENDENTE), ultima: lerEstado(), novidades: NOVIDADES };
 }
 
 /** Confere o pacote e o deixa pronto para o aplicador. */

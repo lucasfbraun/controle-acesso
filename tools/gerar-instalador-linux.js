@@ -19,6 +19,9 @@ import { montarEmbutido } from './embutido.js';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const versao = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version;
+// Toda entrega precisa de versão nova com novidades registradas (src/novidades.js)
+{ const { NOVIDADES } = await import('../src/novidades.js');
+  if (NOVIDADES[0]?.versao !== versao) { console.error(`Versão ${versao} (package.json) sem novidades em src/novidades.js. Suba a versão e registre as novidades antes de gerar o pacote.`); process.exit(1); } }
 const DIST = join(RAIZ, 'dist');
 const NOME = `SIPRE-${versao}`;
 const STAGE = join(DIST, 'linux-tmp');

@@ -33,6 +33,10 @@ export function arquivosDoPrograma(raiz = RAIZ, { buildInfo } = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // Toda entrega precisa de versão nova com novidades registradas (src/novidades.js)
+  { const { NOVIDADES } = await import('../src/novidades.js');
+    if (NOVIDADES[0]?.versao !== versao) { console.error(`Versão ${versao} (package.json) sem novidades em src/novidades.js. Suba a versão e registre as novidades antes de gerar o pacote.`); process.exit(1); } }
+  
   const arquivos = arquivosDoPrograma(RAIZ, { buildInfo: { versao, build } });
   const pacote = montarPacote({ versao, build, arquivos }, cfg.licenca.chavePrivada);
   mkdirSync(join(RAIZ, 'dist'), { recursive: true });

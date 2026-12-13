@@ -191,6 +191,11 @@ label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var
 .resumo .cartao-filtro { cursor: pointer; }
 .resumo .cartao-filtro:hover, .resumo .cartao-filtro:focus-visible { border-color: var(--primaria); }
 .resumo .cartao-filtro.ativo { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); }
+.novidades { margin: var(--s-sm) 0 0; }
+.novidades > summary, .novidades-antigas > summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.novidades-antigas { margin-top: var(--s-xs); }
+.nov-versao { margin: var(--s-xs) 0 0; }
+.nov-versao ul { margin: 4px 0 0; padding-left: 20px; color: var(--ink-muted); font-size: 14px; line-height: 1.45; }
 .mi-io { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-xs) var(--s-sm); margin: 0 0 var(--s-sm); }
 .mi-io .dica { flex: 1 1 100%; }
 .resumo-pont { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: calc(-1 * var(--s-xs)); }

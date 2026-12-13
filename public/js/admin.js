@@ -1377,12 +1377,23 @@
 
   // ---------- Atualização do sistema (pacote .sipre assinado pelo fornecedor) ----------
   const SIT_ATUALIZACAO = { pendente: ['selo-alerta', 'Aplicando…'], aplicada: ['selo-ok', 'Aplicada'], revertida: ['selo-erro', 'Revertida'], recusada: ['selo-erro', 'Recusada'] };
+  /** Novidades da versão em uso e, recolhidas, as das versões anteriores. */
+  function novidadesVersao(at) {
+    const lista = at.novidades || []; if (!lista.length) return '';
+    const dataBR = (d) => d.split('-').reverse().join('/');
+    const bloco = (n) => `<div class="nov-versao"><b>Versão ${esc(n.versao)}</b> <span class="sub">${esc(dataBR(n.data))}</span><ul>${n.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
+    const atual = lista.find((n) => n.versao === at.versao) || lista[0];
+    const antes = lista.filter((n) => n !== atual);
+    return `<details class="novidades" open><summary>Novidades desta versão</summary>${bloco(atual)}
+      ${antes.length ? `<details class="novidades-antigas"><summary>Versões anteriores</summary>${antes.map(bloco).join('')}</details>` : ''}</details>`;
+  }
   function blocoAtualizacao(at) {
     const fmt = (s) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
     const u = at.ultima, s = u && SIT_ATUALIZACAO[at.pendente ? 'pendente' : u.situacao];
     return `<div class="secao cartao bloco-atualizacao"><div class="barra"><h3 class="t-card-title" style="margin:0 auto 0 0">Versão e atualização</h3>
         <label class="btn btn-secundario${at.pendente ? ' desabilitado' : ''}">${icone('upload')} Atualizar sistema<input type="file" id="arq-atualizacao" accept=".sipre" hidden ${at.pendente ? 'disabled' : ''}></label></div>
-      <p style="margin:0">Versão instalada <b>${esc(at.versao || '—')}</b>${at.build ? ` <span class="sub">· build ${esc(fmt(at.build))}</span>` : ' <span class="sub">· desenvolvimento</span>'}</p>
+      <p style="margin:0">Versão instalada <b>${esc(at.versao || '—')}</b>${at.build ? ` <span class="sub">· build ${esc(fmt(at.build))}</span>` : ' <span class="sub" title="Rodando direto do código (servidor de teste), sem pacote instalado">· código-fonte, sem build (servidor de teste)</span>'}</p>
+      ${novidadesVersao(at)}
       ${u ? `<p style="margin:var(--s-xs) 0 0">Última atualização: <span class="selo ${s[0]}">${s[1]}</span> ${esc(u.versao || '')} ${u.build ? '· build ' + esc(fmt(u.build)) : ''} <span class="sub">${esc(fmt(u.em || u.recebidoEm))}</span>${u.erro ? `<br><span class="sub">${esc(u.erro)}</span>` : ''}</p>` : ''}
       <p class="dica" style="margin:var(--s-xs) 0 0">Só são aceitos pacotes <code>.sipre</code> <b>assinados pelo fornecedor</b> e mais novos que o instalado. Cadastros, fotos, histórico e configurações são mantidos;
         se o sistema não voltar depois da troca, a versão anterior é restaurada sozinha.${at.automatica ? '' : ' <b>Nesta instalação a aplicação automática não está disponível</b> (só no Linux, instalado pelo instalar.sh).'}</p></div>`;

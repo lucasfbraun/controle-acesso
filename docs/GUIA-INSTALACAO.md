@@ -6,7 +6,7 @@ Detalhes técnicos: [INSTALACAO-LINUX.md](INSTALACAO-LINUX.md) (Ubuntu), [INSTAL
 | | **Linux (Ubuntu)** — recomendado | **Windows** |
 |---|---|---|
 | Arquivo a levar | `dist/SIPRE-Linux-<versão>.tar.gz` | `dist/SIPRE-Instalador-<versão>-<AAAAMMDDhhmm>.exe` (data/hora do build no nome) |
-| Desinstalar (remove tudo) | `sudo bash SIPRE-1.0.0/desinstalar.sh` | Aplicativos → SIPRE → Desinstalar, ou `SIPRE-Desinstalador.exe` |
+| Desinstalar (remove tudo) | `sudo bash SIPRE-*/desinstalar.sh` | Aplicativos → SIPRE → Desinstalar, ou `SIPRE-Desinstalador.exe` |
 | Precisa de internet na escola | Não | Não |
 | Sistema sobe ao ligar | Sim, antes de qualquer login (serviço) | Sim, ao entrar no Windows |
 | Painel abre sozinho | Sim, em tela cheia no Firefox | Não (atalho na Área de Trabalho; dá para colocar na inicialização) |
@@ -40,8 +40,8 @@ sudo usermod -aG sudo suporte
 **2.2 Copie e instale** — coloque o `.tar.gz` na pasta pessoal e rode:
 
 ```bash
-tar -xzf SIPRE-Linux-1.0.0.tar.gz
-sudo bash SIPRE-1.0.0/instalar.sh
+tar -xzf SIPRE-Linux-*.tar.gz
+sudo bash SIPRE-*/instalar.sh
 ```
 
 | Pergunta do instalador | Responda |
