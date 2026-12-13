@@ -1021,14 +1021,20 @@
       });
       if (algum && !form.querySelector('.legenda-obrig')) {
         const p = document.createElement('p'); p.className = 'legenda-obrig dica'; p.innerHTML = '<span class="obrig">*</span> obrigatório · os demais campos são opcionais';
-        const h = form.querySelector(':scope > h3'); h ? h.after(p) : form.prepend(p);
+        const h = form.querySelector(':scope > h3, :scope > .dlg-topo > h3'); h ? h.after(p) : form.prepend(p);
       }
     }
   }
 
+  /**
+   * Janela de formulário: título fixo no topo, só os campos rolam e o rodapé (Cancelar/Salvar) fica sempre visível.
+   * Se o html tiver <div class="dlg-colunas">, a janela fica larga (duas colunas no computador, uma no celular).
+   */
   function abrirDialogo(html, aoSalvar, aoMontar) {
     const dlg = $('#dlg'), form = $('#dlg-form');
-    form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
+    const m = html.match(/^\s*(<h3>[\s\S]*?<\/h3>)([\s\S]*)$/);
+    form.innerHTML = (m ? `<div class="dlg-topo">${m[1]}</div><div class="dlg-corpo">${m[2]}</div>` : `<div class="dlg-corpo">${html}</div>`)
+      + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
       <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button><button class="btn btn-primario" id="f-salvar">Salvar</button></div>`;
     const ctx = aoMontar?.(form) || {};
     marcarObrigatorios(form);
@@ -1169,15 +1175,18 @@
   function formAluno(a = {}) {
     const vinc = (r) => !!a.id && r.alunos.includes(a.id);
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
+      <div class="dlg-colunas"><div class="col">
       <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
       <label class="l">Turma<select class="campo" name="turma_id"><option value="">—</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
+      </div><div class="col">
       <div class="l">Responsáveis que podem retirar
         ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
         <div class="lista-alunos">${[...dados.responsaveis]
           .sort((x, y) => (vinc(y) - vinc(x)) || x.nome.localeCompare(y.nome))
           .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
-          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
+          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>
+      </div></div>`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(),
           responsaveis: [...f.querySelectorAll('[name=resps]:checked')].map((i) => Number(i.value)) };
@@ -1218,15 +1227,18 @@
 
   function formFunc(r = { ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
+      <div class="dlg-colunas"><div class="col">
       <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <label class="l">Cargo / função<input class="campo" name="cargo" list="cargos" value="${esc(r.cargo || '')}" placeholder="Professor(a), portaria, limpeza"></label></div>
       <datalist id="cargos"><option>Professor(a)<option>Coordenação<option>Direção<option>Secretaria<option>Portaria<option>Limpeza<option>Cozinha<option>Manutenção</datalist>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}
+      </div><div class="col">
       <div class="l">Foto do rosto <span class="dica">Enviada aos leitores · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
       ${blocoDispositivos(r)}
-      ${campoConsentimento(r)}
-      ${campoAtivo(r)}`,
+      </div></div>`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
@@ -1242,12 +1254,16 @@
 
   function formResp(r = { alunos: [], ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} responsável</h3>
+      <div class="dlg-colunas"><div class="col">
       <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <label class="l">Parentesco<input class="campo" name="parentesco" list="parentescos" value="${esc(r.parentesco || '')}" placeholder="Mãe, pai, avó, motorista"></label></div>
       <datalist id="parentescos"><option>Mãe<option>Pai<option>Avó<option>Avô<option>Tio(a)<option>Irmão(ã)<option>Motorista<option>Babá</datalist>
       <div class="linha"><label class="l">Documento (RG/CPF)<input class="campo" name="documento" value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" value="${esc(r.telefone || '')}"></label></div>
       <div class="l">Foto do rosto <span class="dica">Enviada ao leitor facial · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}
+      </div><div class="col">
       <div class="l">Alunos que pode retirar
         ${dados.alunos.length ? `<input class="campo busca-alunos" type="search" id="busca-alunos" placeholder="Pesquisar aluno ou turma" autocomplete="off">` : ''}
         <div class="lista-alunos">${dados.alunos.length ? `<div class="marcados" id="marcados"></div>` : ''}${[...dados.alunos]
@@ -1256,8 +1272,7 @@
           || '<span class="dica">Cadastre alunos primeiro.</span>'}
           <span class="dica" id="alunos-nenhum" hidden>Nenhum aluno encontrado.</span></div></div>
       ${blocoDispositivos(r)}
-      ${campoConsentimento(r)}
-      ${campoAtivo(r)}`,
+      </div></div>`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };

@@ -58,6 +58,22 @@ dialog.fechando::backdrop { animation: aparecer 180ms var(--ease-saida) reverse 
 @keyframes janela-fechar { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
 dialog form { padding: var(--s-lg); display: grid; gap: var(--s-md); }
 dialog h3 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+/* Formulários (abrirDialogo): título fixo, só o meio rola, rodapé com Salvar sempre visível */
+dialog:has(> form > .dlg-corpo) { max-height: calc(100dvh - 24px); overflow: hidden; }
+dialog form:has(> .dlg-corpo) { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); padding: 0; gap: 0; }
+.dlg-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-xxs, 4px) var(--s-md); padding: var(--s-md) var(--s-lg) var(--s-sm); border-bottom: 1px solid var(--hairline-soft); }
+.dlg-topo .legenda-obrig { margin: 0; }
+.dlg-corpo { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: var(--s-md); align-content: start; padding: var(--s-md) var(--s-lg); }
+dialog form:has(> .dlg-corpo) > .erro-txt { padding: var(--s-xs) var(--s-lg) 0; min-height: 0; }
+dialog form:has(> .dlg-corpo) > .erro-txt:empty { display: none; }
+dialog form:has(> .dlg-corpo) > .rodape { margin: 0; padding: var(--s-sm) var(--s-lg) var(--s-md); border-top: 1px solid var(--hairline-soft); }
+dialog:has(.dlg-colunas) { width: min(1100px, 96vw); }
+.dlg-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-md) var(--s-xl, 32px); align-items: start; }
+.dlg-colunas > .col { display: grid; gap: var(--s-md); align-content: start; min-width: 0; }
+.dlg-colunas .lista-alunos { max-height: 190px; }
+.dlg-colunas .fotobox img, .dlg-colunas .fotobox video { width: 96px; height: 128px; }
+.dlg-colunas .bloco-opcional { padding: var(--s-sm); }
+@media (max-width: 900px) { .dlg-colunas { grid-template-columns: minmax(0, 1fr); } }
 label.l { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .linha { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-md); }
 .fotobox { display: flex; gap: var(--s-md); align-items: center; }
