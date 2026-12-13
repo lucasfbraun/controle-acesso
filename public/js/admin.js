@@ -1269,14 +1269,20 @@
       });
       if (algum && !form.querySelector('.legenda-obrig')) {
         const p = document.createElement('p'); p.className = 'legenda-obrig dica'; p.innerHTML = '<span class="obrig">*</span> obrigatório · os demais campos são opcionais';
-        const h = form.querySelector(':scope > h3'); h ? h.after(p) : form.prepend(p);
+        const h = form.querySelector(':scope > h3, :scope > .dlg-topo > h3'); h ? h.after(p) : form.prepend(p);
       }
     }
   }
 
+  /**
+   * Janela de formulário: título fixo no topo, só os campos rolam e o rodapé (Cancelar/Salvar) fica sempre visível.
+   * Se o html tiver <div class="dlg-colunas">, a janela fica larga (duas colunas no computador, uma no celular).
+   */
   function abrirDialogo(html, aoSalvar, aoMontar) {
     const dlg = $('#dlg'), form = $('#dlg-form');
-    form.innerHTML = html + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
+    const m = html.match(/^\s*(<h3>[\s\S]*?<\/h3>)([\s\S]*)$/);
+    form.innerHTML = (m ? `<div class="dlg-topo">${m[1]}</div><div class="dlg-corpo">${m[2]}</div>` : `<div class="dlg-corpo">${html}</div>`)
+      + `<div class="erro-txt" id="f-erro"></div><div class="rodape"><span style="margin-right:auto" id="f-extra"></span>
       <button type="button" class="btn btn-secundario" data-fechar>Cancelar</button><button class="btn btn-primario" id="f-salvar">Salvar</button></div>`;
     const ctx = aoMontar?.(form) || {};
     marcarObrigatorios(form);
@@ -1529,14 +1535,16 @@
   function formAluno(a = {}) {
     const vinc = (r) => !!a.id && r.alunos.includes(a.id);
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
-      <div class="linha"><label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
-      <label class="l">CPF<input class="campo" name="cpf" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(a.cpf || '')}"></label></div>
-      <div class="linha"><label class="l">Turma<select class="campo" name="turma_id" required><option value="">Selecione…</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
+      <div class="dlg-colunas"><div class="col">
+      <label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
+      <div class="linha"><label class="l">CPF<input class="campo" name="cpf" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(a.cpf || '')}"></label>
+      <label class="l">Turma<select class="campo" name="turma_id" required><option value="">Selecione…</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(a.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(a.horario_saida || '')}"></label></div>
       <p class="dica" style="margin:-4px 0 0">Quando o responsável passa no leitor: antes do meio entre a entrada e a saída é <b>entrega</b> (compara com a entrada); depois, <b>retirada</b> (compara com a saída).</p>
-      <div class="bloco-opcional"><h4>Contraturno <span class="dica">(opcional)</span></h4>
-        <p class="dica" style="margin:0">Só para aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). Nesses dias o painel mostra a turma do contraturno fora do horário normal, e a entrega/retirada e o atraso usam os horários do contraturno.</p>
+      <button type="button" class="btn btn-secundario" data-ct-abrir style="justify-self:start" ${a.contraturno_turma_id ? 'hidden' : ''}>+ Contraturno <span class="dica">(opcional)</span></button>
+      <div class="bloco-opcional" data-ct-bloco ${a.contraturno_turma_id ? '' : 'hidden'}><h4>Contraturno <span class="dica">(opcional)</span></h4>
+        <p class="dica" style="margin:0">Para aluno que, em alguns dias, fica também em outra turma (ex.: oficinas à tarde). Nesses dias o painel e o atraso usam os horários do contraturno.</p>
         <label class="l">Turma do contraturno<select class="campo" name="contraturno_turma_id"><option value="">Não tem contraturno</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.contraturno_turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label>
         <div data-ct-detalhes ${a.contraturno_turma_id ? '' : 'hidden'} style="display:grid;gap:var(--s-sm)">
           <div class="l" data-obrig>Dias da semana no contraturno<div class="dias-semana">${[1, 2, 3, 4, 5, 6].map((d) => `<label><input type="checkbox" name="ct_dia" value="${d}" ${String(a.contraturno_dias || '').includes(String(d)) ? 'checked' : ''}>${DIAS_SEM[d]}</label>`).join('')}</div></div>
@@ -1544,13 +1552,15 @@
           <label class="l" data-obrig>Saída nos dias de contraturno<input class="campo" type="time" name="contraturno_saida" ${a.contraturno_turma_id ? 'required' : ''} value="${esc(a.contraturno_saida || '')}"></label></div>
           <p class="dica" style="margin:0">Entrada em branco = a entrada normal do aluno.</p>
         </div></div>
+      </div><div class="col">
       <div class="l">Foto do aluno <span class="dica">Exibida no painel</span><div id="f-foto"></div></div>
       <div class="l">Responsáveis que podem retirar
         ${dados.responsaveis.length ? `<input class="campo busca-alunos" type="search" id="busca-resps" placeholder="Pesquisar responsável" autocomplete="off">` : ''}
         <div class="lista-alunos">${[...dados.responsaveis]
           .sort((x, y) => (vinc(y) - vinc(x)) || x.nome.localeCompare(y.nome))
           .map((r) => `<label data-txt="${esc([r.nome, r.parentesco].join(' ').toLowerCase())}"><input type="checkbox" name="resps" value="${r.id}" ${vinc(r) ? 'checked' : ''}>${esc(r.nome)} <span class="dica">${esc(r.parentesco || '')}${r.ativo ? '' : ' · inativo'}</span></label>`).join('')
-          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>`,
+          || '<span class="dica">Nenhum responsável cadastrado.</span>'}</div></div>
+      </div></div>`,
       async (f, ctx) => {
         const ctId = Number(f.contraturno_turma_id.value) || null;
         const c = { nome: f.nome.value, cpf: f.cpf.value, turma_id: Number(f.turma_id.value) || null, foto: ctx.foto.valor(), horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
@@ -1562,6 +1572,7 @@
       },
       (f) => { if (a.id) botaoExcluir(f, 'Excluir aluno?', `/api/alunos/${a.id}`);
         f.contraturno_turma_id.onchange = () => { const tem = !!f.contraturno_turma_id.value; $('[data-ct-detalhes]', f).hidden = !tem; f.contraturno_saida.required = tem; };
+        $('[data-ct-abrir]', f).onclick = (e) => { e.currentTarget.hidden = true; const b = $('[data-ct-bloco]', f); b.hidden = false; f.contraturno_turma_id.focus(); b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
         const busca = $('#busca-resps', f);
         if (busca) {
           busca.onkeydown = (e) => { if (e.key === 'Enter') e.preventDefault(); };
@@ -1595,6 +1606,7 @@
 
   function formFunc(r = { ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} funcionário</h3>
+      <div class="dlg-colunas"><div class="col">
       <label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <div class="linha"><label class="l">Tipo<select class="campo" name="vinculo" required><option value="">Selecione…</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${(r.vinculo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="l">Cargo / função<input class="campo" name="cargo" required maxlength="80" autocomplete="off" value="${esc(r.cargo || '')}" placeholder="Digite o cargo"></label></div>
@@ -1603,10 +1615,12 @@
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(r.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(r.horario_saida || '')}"></label></div>
       <p class="dica" style="margin:-4px 0 0">Jornada usada no Histórico de funcionários (atraso na entrada e saída antecipada).</p>
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}
+      </div><div class="col">
       <div class="l">Foto do rosto <span class="dica">Enviada aos leitores · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
       ${blocoDispositivos(r)}
-      ${campoConsentimento(r)}
-      ${campoAtivo(r)}`,
+      </div></div>`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, vinculo: f.vinculo.value, cargo: f.cargo.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           horario_entrada: f.horario_entrada.value, horario_saida: f.horario_saida.value,
@@ -1623,12 +1637,16 @@
 
   function formResp(r = { alunos: [], ativo: 1, dispositivos: null }) {
     abrirDialogo(`<h3>${r.id ? 'Editar' : 'Novo'} responsável</h3>
+      <div class="dlg-colunas"><div class="col">
       <div class="linha"><label class="l">Nome completo<input class="campo" name="nome" required value="${esc(r.nome || '')}"></label>
       <label class="l">Parentesco<input class="campo" name="parentesco" list="parentescos" required value="${esc(r.parentesco || '')}" placeholder="Mãe, pai, avó, motorista"></label></div>
       <datalist id="parentescos"><option>Mãe<option>Pai<option>Avó<option>Avô<option>Tio(a)<option>Irmão(ã)<option>Motorista<option>Babá</datalist>
       <div class="linha"><label class="l">CPF<input class="campo" name="documento" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(r.documento || '')}"></label>
       <label class="l">Telefone<input class="campo" name="telefone" type="tel" required placeholder="(00) 00000-0000" value="${esc(r.telefone || '')}"></label></div>
       <div class="l">Foto do rosto <span class="dica">Enviada ao leitor facial · se não tiver agora, cadastre depois</span><div id="f-foto"></div></div>
+      ${campoConsentimento(r)}
+      ${campoAtivo(r)}
+      </div><div class="col">
       <div class="l">Alunos que pode retirar
         ${dados.alunos.length ? `<input class="campo busca-alunos" type="search" id="busca-alunos" placeholder="Pesquisar aluno ou turma" autocomplete="off">` : ''}
         <div class="lista-alunos">${dados.alunos.length ? `<div class="marcados" id="marcados"></div>` : ''}${[...dados.alunos]
@@ -1637,8 +1655,7 @@
           || '<span class="dica">Cadastre alunos primeiro.</span>'}
           <span class="dica" id="alunos-nenhum" hidden>Nenhum aluno encontrado.</span></div></div>
       ${blocoDispositivos(r)}
-      ${campoConsentimento(r)}
-      ${campoAtivo(r)}`,
+      </div></div>`,
       async (f, ctx) => {
         const c = { nome: f.nome.value, parentesco: f.parentesco.value, documento: f.documento.value, telefone: f.telefone.value, foto: ctx.foto.valor(),
           alunos: [...f.querySelectorAll('[name=alunos]:checked')].map((i) => Number(i.value)), ativo: f.ativo.checked, dispositivos: lerDispositivosForm(f), consentimento: f.consentimento.checked };
