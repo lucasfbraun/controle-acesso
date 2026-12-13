@@ -250,7 +250,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Chegada', largura: 10 }, { titulo: 'Responsável', largura: 30 },
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Leitor', largura: 22 }, { titulo: 'Situação', largura: 13 },
           { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 },
-          { titulo: 'Movimento', largura: 12 }, { titulo: 'Horário previsto', largura: 15 }, { titulo: 'Horário', largura: 13 },
+          { titulo: 'Movimento', largura: 12 }, { titulo: 'Horário previsto', largura: 15 }, { titulo: 'Pontualidade', largura: 14 },
           { titulo: 'Diferença (min)', largura: 15 }, { titulo: 'Observação', largura: 40 }, { titulo: 'Recados/itens', largura: 50 }],
         linhas,
         rodape,
