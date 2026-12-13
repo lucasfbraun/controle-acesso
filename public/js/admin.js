@@ -161,10 +161,10 @@
       const media = ent.length ? Math.round(ent.reduce((s, f) => s + (f.espera_min || 0), 0) / ent.length) : null;
       titulo = 'Relatório de retiradas';
       resumo = `<div class="resumo"><div><span>Retiradas</span><b>${ret.length}</b></div><div><span>Entregues</span><b>${ent.length}</b></div><div><span>Aguardando</span><b>${ret.length - ent.length}</b></div><div><span>Espera média</span><b>${media === null ? '—' : media + ' min'}</b></div><div><span>Atrasados</span><b>${ret.filter((f) => f.situacao === 'atrasado').length}</b></div><div><span>Adiantados</span><b>${ret.filter((f) => f.situacao === 'adiantado').length}</b></div></div>`;
-      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Horário', 'Observação'];
+      cab = ['Data', 'Chegada', 'Responsável', 'Alunos (turma)', 'Leitor', 'Situação', 'Entregue por', 'Espera', 'Horário', 'Observação', 'Recados/itens'];
       linhas = ret.map((f) => [fmtD(f.chegada), f.chegada.slice(11, 16), `${f.responsavel}${f.parentesco ? ' (' + f.parentesco + ')' : ''}`, f.alunos || '—', f.dispositivo || '—',
         f.status === 'entregue' ? `Entregue ${(f.entregue_em || '').slice(11, 16)}` : 'Aguardando', f.entregue_por_nome || '', `${f.espera_min ?? ''} min`,
-        textoRetirada(f), f.observacao || '']);
+        textoRetirada(f), f.observacao || '', f.recados || '']);
     } else if (tipo === 'atrasos') {
       const a = historicoAtual.atr || { resumo: {}, responsaveis: [] };
       titulo = 'Relatório de atrasos de responsáveis';
@@ -579,16 +579,17 @@
             <div class="cartao"><div class="t-eyebrow">Atrasados</div><div class="num">${atrasadas}</div></div>
             <div class="cartao"><div class="t-eyebrow">Adiantados</div><div class="num">${adiantadas}</div></div>
           </div>
-          <table class="tabela"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Horário</th><th>Observação</th></tr>
+          <table class="tabela tabela-hist"><tr>${multiDia ? '<th>Data</th>' : ''}<th>Chegada</th><th>Responsável</th><th>Alunos</th><th class="esconde-m">Leitor</th><th>Situação</th><th class="esconde-m">Entregue por</th><th class="esconde-m">Espera</th><th>Horário</th><th>Observação</th><th class="col-rec">Recados/itens</th></tr>
           ${ret.map((f) => `<tr>${multiDia ? `<td>${fmtD(f.chegada)}</td>` : ''}<td>${esc(f.chegada.slice(11, 16))}</td>
             <td><span class="nome-linha">${esc(f.responsavel)}</span> <span class="sub">${esc(f.parentesco || '')}</span></td>
             <td>${esc(f.alunos || '—')}</td>
             <td class="esconde-m">${esc(f.dispositivo || '—')}</td>
             <td>${f.status === 'entregue' ? `<span class="selo selo-ok">Entregue ${esc((f.entregue_em || '').slice(11, 16))}</span>` : '<span class="selo selo-alerta">Aguardando</span>'}</td>
             <td class="esconde-m">${esc(f.entregue_por_nome || '')}</td>
-            <td class="esconde-m">${f.espera_min ?? ''} min</td>
+            <td class="esconde-m nw">${f.espera_min ?? ''} min</td>
             <td>${seloRetirada(f)}</td>
-            <td>${esc(f.observacao || '')}</td></tr>`).join('') || vazio(multiDia ? 10 : 9, 'Nenhuma retirada no período.')}
+            <td>${esc(f.observacao || '')}</td>
+            <td>${f.recados ? f.recados.split('; ').map((x) => `<div class="rec-hist">${esc(x)}</div>`).join('') : ''}</td></tr>`).join('') || vazio(multiDia ? 11 : 10, 'Nenhuma retirada no período.')}
           </table>
         </div>
         ${atr ? blocoAtrasos(atr) : ''}

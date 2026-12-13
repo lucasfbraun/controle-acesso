@@ -1284,6 +1284,14 @@ test('[F59] recados do aluno: observação da entrada na saída, itens para devo
   const rel = await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}&busca=amoxicilina`);
   assert.equal(rel.lista.length, 1); assert.equal(rel.lista[0].situacao, 'devolvido');
   assert.equal((await lista(`inicio=${hojeTxt()}&fim=${hojeTxt()}`)).resumo.conferido, 2, 'febre conferida na saída da Ana e na do Beto');
+  // Histórico de alunos: coluna Recados/itens (registrado na entrada; devolvido/conferido na saída) e busca pelo texto do item
+  const hist = async (q = '') => { const r = (await adm('GET', `/api/retiradas?inicio=${hojeTxt()}&fim=${hojeTxt()}${q}`)).corpo; return Array.isArray(r) ? r : r.lista; };
+  const hs = await hist();
+  assert.equal(hs.find((f) => f.id === c1.id).recados, 'Ana · Remédio: Amoxicilina, 1 frasco', 'entrada mostra o item deixado (a observação fica na coluna própria)');
+  assert.equal(hs.find((f) => f.id === c2.id).recados, 'Ana · Remédio: Amoxicilina, 1 frasco — devolvido; Ana · Obs. da entrada: Teve febre de manhã — conferido', 'saída mostra o que foi conferido/devolvido');
+  assert.deepEqual((await hist('&busca=amoxicilina')).map((f) => f.id).sort((x, y) => x - y), [c1.id, c2.id], 'busca do histórico acha pelo item');
+  const xr = await adm('GET', `/api/relatorio/retiradas.xlsx?inicio=${hojeTxt()}&fim=${hojeTxt()}`);
+  assert.equal(xr.status, 200); assert.equal(xr.corpo.subarray(0, 2).toString(), 'PK', 'Excel do histórico');
   const [cad] = (await adm('POST', '/api/recados', { alunos: [ana], tipo: 'item', categoria: 'objeto', texto: 'Casaco azul' })).corpo.ids;
   assert.equal((await adm('GET', '/api/alunos')).corpo.find((a) => a.id === ana).itens_abertos, 1, 'selo de item em aberto');
   assert.equal((await adm('PUT', `/api/recados/${cad}`, { texto: 'Casaco azul (moletom)' })).corpo.texto, 'Casaco azul (moletom)');

@@ -201,6 +201,8 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 
 **Data do recado:** no Admin → Recados, o formulário traz o campo **Data**, já preenchido com o dia de hoje e que pode ser alterado (até 365 dias à frente; não aceita datas passadas). Avisos aparecem no painel **somente na data escolhida**; itens para devolver aparecem **a partir da data escolhida** e ficam em aberto até a baixa (inclusive nos dias seguintes). Recados com data futura ficam na seção **Agendados** e aparecem no painel sozinhos quando chega o dia. Recados registrados no painel (entrada/portaria) são sempre do dia.
 
+**No histórico:** os itens e recados de cada passagem também aparecem no **Admin → Histórico alunos**, na coluna **Recados/itens** (tela, Excel e PDF): na linha da entrada, o que foi deixado (ex.: "Helena · Objeto: Casaco azul"); na linha da saída, o que foi conferido ou devolvido (ex.: "Helena · Objeto: Casaco azul — devolvido"). A busca do histórico também encontra pelo texto do item.
+
 **Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). Se o responsável veio buscar o aluno mais cedo, clique **É uma retirada?** no cartão; se veio entregar atrasado, **É uma entrega?**. Os recados passam a ser conferidos nesse cartão.
 
 **Recados do dia:** o botão **Recados (N)** no topo do painel lista o que está em aberto e o que já foi resolvido hoje (só leitura).

@@ -1,6 +1,7 @@
 // Consultas do histórico (retiradas e acessos) com filtros, e exportação.
 import { db, normalizar } from './db.js';
 import { gerarXlsx } from './xlsx.js';
+import { CATEGORIAS } from './recados.js';
 import { obterHorarios, minutosDoDia, separarBatidas, classificar, ROTULO_SITUACAO } from './horarios.js';
 
 const MOVIMENTO = { entrega: 'Entrega', retirada: 'Retirada' };
@@ -112,8 +113,9 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   if (atrasados) cond.push("f.situacao = 'atrasado'");
   if (situacao) { cond.push('f.situacao = ?'); args.push(situacao); }
   if (movimento) { cond.push("COALESCE(f.movimento, 'retirada') = ?"); args.push(movimento); }
-  condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id')], cond, args);
-  return db.prepare(`
+  condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id'),
+    "(SELECT group_concat(rc.texto, ' ') FROM recados rc WHERE rc.fila_origem_id = f.id OR rc.resolvido_fila_id = f.id)"], cond, args);
+  return comRecados(db.prepare(`
     SELECT f.id, f.responsavel_id, f.chegada, f.atraso_min, f.saida_prevista, f.movimento, f.situacao, f.diferenca_min, f.horario_previsto,
            f.status, f.entregue_em, f.entregue_por_nome, f.observacao, r.nome AS responsavel, r.parentesco,
            d.nome AS dispositivo,
@@ -125,7 +127,41 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
  LEFT JOIN eventos e ON e.id = f.evento_id
  LEFT JOIN dispositivos d ON d.id = e.dispositivo_id
      WHERE ${cond.join(' AND ')}
-  ORDER BY f.chegada DESC LIMIT ?`).all(...args, limite);
+  ORDER BY f.chegada DESC LIMIT ?`).all(...args, limite));
+}
+
+const BAIXA_REC = { devolvido: 'devolvido', nao_devolvido: 'não devolvido', conferido: 'conferido', visto: 'exibido na saída' };
+/**
+ * Recados e itens de cada passagem (coluna "Recados/itens" do histórico de alunos):
+ * os registrados nesta passagem (ex.: objeto deixado na entrada) e os conferidos/baixados nela (ex.: devolvido na saída).
+ * A observação da própria entrada já está na coluna Observação; aqui ela só aparece quando é conferida/exibida na saída.
+ */
+function comRecados(lista) {
+  if (!lista.length) return lista;
+  const ids = lista.map((f) => f.id);
+  const marcas = ids.map(() => '?').join(',');
+  const recs = db.prepare(`SELECT rc.tipo, rc.categoria, rc.texto, rc.origem, rc.status, rc.motivo, rc.fila_origem_id, rc.resolvido_fila_id, a.nome AS aluno
+      FROM recados rc LEFT JOIN alunos a ON a.id = rc.aluno_id
+     WHERE rc.fila_origem_id IN (${marcas}) OR rc.resolvido_fila_id IN (${marcas}) ORDER BY rc.id`).all(...ids, ...ids);
+  const porFila = new Map();
+  const juntar = (filaId, texto, aluno) => {
+    if (!porFila.has(filaId)) porFila.set(filaId, new Map());
+    const m = porFila.get(filaId);
+    if (!m.has(texto)) m.set(texto, []);
+    const primeiro = (aluno || '').trim().split(/\s+/)[0];
+    if (primeiro && !m.get(texto).includes(primeiro)) m.get(texto).push(primeiro);
+  };
+  for (const r of recs) {
+    const rotulo = r.tipo === 'item' ? (CATEGORIAS[r.categoria] || 'Item') : r.origem === 'entrada' ? 'Obs. da entrada' : 'Recado';
+    const base = `${rotulo}: ${r.texto}`;
+    if (r.fila_origem_id && r.fila_origem_id !== r.resolvido_fila_id && r.origem !== 'entrada') juntar(r.fila_origem_id, base, r.aluno);
+    if (r.resolvido_fila_id) juntar(r.resolvido_fila_id, `${base} — ${BAIXA_REC[r.status] || r.status}${r.motivo ? ' (' + r.motivo + ')' : ''}`, r.aluno);
+  }
+  for (const f of lista) {
+    const m = porFila.get(f.id);
+    f.recados = m ? [...m].map(([texto, alunos]) => (alunos.length ? `${alunos.join(', ')} · ${texto}` : texto)).join('; ') : '';
+  }
+  return lista;
 }
 
 export function consultarAcessos({ inicio, fim, resultado, busca, tipo, dispositivo, turma, horaInicio, horaFim, vinculo, cargo, limite = 5000 }) {
@@ -185,7 +221,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
       fmtData(f.chegada), f.chegada.slice(11, 16), f.responsavel, f.parentesco || '', f.alunos || '', f.dispositivo || '',
       f.status === 'entregue' ? 'Entregue' : 'Aguardando', f.entregue_em ? f.entregue_em.slice(11, 16) : '', f.entregue_por_nome || '',
       f.espera_min ?? '', MOVIMENTO[f.movimento] || '', f.horario_previsto || f.saida_prevista || '', ROTULO_SITUACAO[f.situacao] || '',
-      f.diferenca_min != null && f.situacao !== 'no_horario' ? Math.abs(f.diferenca_min) : '', f.observacao || '',
+      f.diferenca_min != null && f.situacao !== 'no_horario' ? Math.abs(f.diferenca_min) : '', f.observacao || '', f.recados || '',
     ]);
     return {
       nome: `retiradas_${filtros.inicio}_${filtros.fim}.xlsx`,
@@ -196,7 +232,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
           { titulo: 'Parentesco', largura: 14 }, { titulo: 'Alunos (turma)', largura: 44 }, { titulo: 'Leitor', largura: 22 }, { titulo: 'Situação', largura: 13 },
           { titulo: 'Entregue às', largura: 12 }, { titulo: 'Entregue por', largura: 24 }, { titulo: 'Espera (min)', largura: 13 },
           { titulo: 'Movimento', largura: 12 }, { titulo: 'Horário previsto', largura: 15 }, { titulo: 'Horário', largura: 13 },
-          { titulo: 'Diferença (min)', largura: 15 }, { titulo: 'Observação', largura: 40 }],
+          { titulo: 'Diferença (min)', largura: 15 }, { titulo: 'Observação', largura: 40 }, { titulo: 'Recados/itens', largura: 50 }],
         linhas,
         rodape,
       }),

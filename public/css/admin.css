@@ -49,6 +49,12 @@ main { max-width: 1200px; margin: var(--s-xl) auto var(--s-xxl); padding: 0 var(
 .sub { font-size: 13px; color: var(--ink-muted); }
 .selo + .selo { margin-left: 4px; }
 .selo-sit { white-space: nowrap; }
+.tabela.tabela-hist td { overflow-wrap: normal; }
+.tabela-hist th, .tabela-hist td { padding-left: 10px; padding-right: 10px; }
+.tabela-hist .nw { white-space: nowrap; }
+.tabela-hist .col-rec { min-width: 200px; }
+.rec-hist { font-size: 13px; line-height: 1.35; }
+.rec-hist + .rec-hist { margin-top: 4px; }
 
 dialog { border: 0; border-radius: var(--r-xxl); padding: 0; width: min(660px, 96vw); background: var(--surface-1); color: var(--ink); }
 dialog[open] { animation: janela-abrir var(--t-lento) var(--ease-mola); }
