@@ -30,6 +30,18 @@
     return entrega;
   };
 
+  // Fora do horário (atrasado/adiantado): o card inteiro chama atenção (borda vermelha, faixa no topo, chacoalhada ao chegar).
+  const situacaoForaHorario = (f) => f.situacao === 'atrasado' || f.situacao === 'adiantado' ? f.situacao : (!f.situacao && f.atraso_min > 0 ? 'atrasado' : '');
+  const assinaturaHorario = (f) => `${situacaoForaHorario(f)}|${f.diferenca_min ?? f.atraso_min ?? ''}|${f.horario_previsto || f.saida_prevista || ''}`;
+  const faixaHorario = (f) => {
+    const sit = situacaoForaHorario(f);
+    if (!sit) return '';
+    const min = sit === 'atrasado' ? (f.diferenca_min ?? f.atraso_min) : Math.abs(f.diferenca_min ?? 0);
+    const prev = f.horario_previsto || f.saida_prevista;
+    const onde = f.movimento === 'entrega' ? 'entrada prevista' : 'saída prevista';
+    return `<div class="faixa-horario" role="status">${icone('relogio')}<b>${sit === 'atrasado' ? 'ATRASADO' : 'ADIANTADO'} ${duracao(min)}</b>${prev ? `<span>${onde} às ${esc(prev)}</span>` : ''}</div>`;
+  };
+
   // ---- Recados do aluno (observação da entrada, secretaria, itens para devolver) ----
   const CAT = { remedio: 'Remédio', objeto: 'Objeto', documento: 'Documento', outro: 'Outro' };
   const hojeTxt = () => new Date().toLocaleDateString('sv-SE');
@@ -154,13 +166,16 @@
     el.dataset.alunos = f.criancas.map((c) => c.id).join(',');
     el.dataset.mov = f.movimento || '';
     el.dataset.rec = assinaturaRecados(f);
+    el.dataset.sit = assinaturaHorario(f);
+    const sitHorario = situacaoForaHorario(f);
+    if (sitHorario) el.classList.add('fora-horario', `fh-${sitHorario}`);
     const r = f.responsavel;
     const entrega = f.movimento === 'entrega';
     // O tipo vem do horário do aluno; o porteiro corrige uma saída antecipada (ou uma entrega fora de hora).
     const mudar = podeEntregar() ? `<button type="button" class="mudar-mov" data-mudar-mov="${entrega ? 'retirada' : 'entrega'}"
       title="O sistema classificou pelo horário do aluno${f.movimento_corrigido_por ? ` (corrigido por ${esc(f.movimento_corrigido_por)})` : ''}">${entrega ? 'É uma retirada?' : 'É uma entrega?'}</button>` : '';
     const alunosItem = f.criancas.filter((c) => !c.retirado);
-    el.innerHTML = `
+    el.innerHTML = `${faixaHorario(f)}
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
@@ -220,7 +235,8 @@
     let novos = 0;
     fila.aguardando.forEach((f, i) => {
       let el = elementos.get(f.id);
-      if (el && el.dataset.mov !== (f.movimento || '')) { const novo = criarItem(f); el.replaceWith(novo); elementos.set(f.id, novo); el = novo; }
+      // Tipo corrigido (entrega/retirada) ou situação de horário recalculada: redesenha o card inteiro
+      if (el && (el.dataset.mov !== (f.movimento || '') || el.dataset.sit !== assinaturaHorario(f))) { const novo = criarItem(f); el.replaceWith(novo); elementos.set(f.id, novo); el = novo; }
       if (!el) {
         el = criarItem(f); elementos.set(f.id, el);
         if (!primeiraCarga) { novos++; el.classList.add('novo'); setTimeout(() => el.classList.remove('novo'), 8000); }

@@ -18,6 +18,23 @@ function filtroFuncionario({ vinculo, cargo }, cond, args) {
   if (cargo) { cond.push("lower(trim(COALESCE(r.cargo, ''))) = lower(?)"); args.push(cargo); }
 }
 
+/** Filtro de pontualidade do histórico de funcionários (entrada e saída comparadas à jornada, com a tolerância do funcionário). */
+export const PONTUALIDADE_FUNC = {
+  fora: 'só fora do horário', entrada_atrasada: 'só entrada atrasada', entrada_adiantada: 'só entrada adiantada',
+  saida_adiantada: 'só saída adiantada', saida_atrasada: 'só saída atrasada', no_horario: 'só no horário',
+};
+const passaPontualidade = (d, p) => {
+  if (!p) return true;
+  const e = d.situacao_entrada, sa = d.situacao_saida;
+  if (p === 'fora') return e === 'atrasado' || e === 'adiantado' || sa === 'atrasado' || sa === 'adiantado';
+  if (p === 'entrada_atrasada') return e === 'atrasado';
+  if (p === 'entrada_adiantada') return e === 'adiantado';
+  if (p === 'saida_adiantada') return sa === 'adiantado';
+  if (p === 'saida_atrasada') return sa === 'atrasado';
+  if (p === 'no_horario') return (e === 'no_horario' || !e) && (sa === 'no_horario' || !sa) && (e || sa) && !d.ocorrencia;
+  return true;
+};
+
 /** Lê e valida filtros da query string. */
 export function lerFiltros(url) {
   const q = new URL(url, 'http://x').searchParams;
@@ -57,6 +74,7 @@ export function lerFiltros(url) {
     atrasados: q.get('atrasados') === '1',
     situacao: ['adiantado', 'no_horario', 'atrasado'].includes(q.get('situacao')) ? q.get('situacao') : '',
     movimento: ['entrega', 'retirada'].includes(q.get('movimento')) ? q.get('movimento') : '',
+    pontualidade: PONTUALIDADE_FUNC[q.get('pontualidade')] ? q.get('pontualidade') : '', // funcionário: ver PONTUALIDADE_FUNC
     vinculo: VINCULOS[q.get('vinculo')] ? q.get('vinculo') : '',  // funcionário: interno | prestador
     cargo: (q.get('cargo') || '').trim().slice(0, 80),           // funcionário: cargo exato (sem diferenciar maiúsculas)
     busca: (q.get('busca') || '').trim(),
@@ -111,7 +129,8 @@ export function consultarRetiradas({ inicio, fim, status, busca, dispositivo, tu
   filtroHorario("strftime('%H:%M', f.chegada)", horaInicio, horaFim, cond, args);
   if (esperaMin) { cond.push("(julianday(COALESCE(f.entregue_em, datetime('now','localtime'))) - julianday(f.chegada)) * 1440 >= ?"); args.push(esperaMin); }
   if (atrasados) cond.push("f.situacao = 'atrasado'");
-  if (situacao) { cond.push('f.situacao = ?'); args.push(situacao); }
+  if (situacao === 'atrasado') cond.push("(f.situacao = 'atrasado' OR (f.situacao IS NULL AND f.atraso_min > 0))");
+  else if (situacao) { cond.push('f.situacao = ?'); args.push(situacao); }
   if (movimento) { cond.push("COALESCE(f.movimento, 'retirada') = ?"); args.push(movimento); }
   condicaoBusca(busca, ['r.nome', 'r.parentesco', 'r.documento', 'r.telefone', 'f.observacao', 'f.entregue_por_nome', 'd.nome', ALUNOS_DE('f.responsavel_id'),
     "(SELECT group_concat(rc.texto, ' ') FROM recados rc WHERE rc.fila_origem_id = f.id OR rc.resolvido_fila_id = f.id)"], cond, args);
@@ -280,7 +299,7 @@ export function exportarXlsx(tipo, filtros, nomeEscola = '', aviso = '') {
     return {
       nome: `frequencia_funcionarios_${filtros.inicio}_${filtros.fim}.xlsx`,
       buffer: gerarXlsx({
-        titulo: `${cab}Frequência de funcionários — ${periodo(filtros)}${descreverFiltros({ ...filtros, atrasados: false })}${filtros.atrasados ? ' (só ocorrências)' : ''}`,
+        titulo: `${cab}Frequência de funcionários — ${periodo(filtros)}${descreverFiltros({ ...filtros, atrasados: false })}${filtros.atrasados ? ' (só ocorrências)' : ''}${filtros.pontualidade ? ` (${PONTUALIDADE_FUNC[filtros.pontualidade]})` : ''}`,
         nomeAba: 'Frequência',
         colunas: [{ titulo: 'Data', largura: 12 }, { titulo: 'Funcionário', largura: 30 }, { titulo: 'Tipo', largura: 20 }, { titulo: 'Cargo', largura: 18 },
           { titulo: 'Entrada prevista', largura: 15 }, { titulo: 'Entrada', largura: 10 }, { titulo: 'Horário entrada', largura: 15 },
@@ -351,7 +370,7 @@ export function consultarAtrasos(filtros) {
  * filtros.atrasados = só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída).
  */
 export function consultarFrequencia(filtros) {
-  const { inicio, fim, busca, dispositivo, atrasados } = filtros;
+  const { inicio, fim, busca, dispositivo, atrasados, pontualidade } = filtros;
   const quando = "datetime(e.utc, 'unixepoch', 'localtime')";
   const cond = [`date(${quando}) BETWEEN ? AND ?`, 'e.liberado = 1', "r.tipo = 'funcionario'"];
   const args = [inicio, fim];
@@ -392,7 +411,7 @@ export function consultarFrequencia(filtros) {
       em_expediente: emExpediente, ocorrencia,
       situacao: partes.join(' · ') || (emExpediente ? 'Em expediente' : semJornada ? 'Sem horário cadastrado' : 'No horário') };
   });
-  const filtrados = atrasados ? dias.filter((d) => d.ocorrencia) : dias;
+  const filtrados = dias.filter((d) => (!atrasados || d.ocorrencia) && passaPontualidade(d, pontualidade));
   return {
     toleranciaFuncionarioMin: tolE, toleranciaEntradaMin: tolE, toleranciaSaidaMin: tolS, toleranciaMin: tolE,
     resumo: {

@@ -26,6 +26,24 @@ header .marca .nome-escola { font-size: 22px; }
 .item.saindo { animation: item-sair 320ms var(--ease-saida) forwards; pointer-events: none; }
 @keyframes item-entrar { from { transform: translateY(18px) scale(0.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes item-sair { to { transform: translateX(28px) scale(0.96); opacity: 0; } }
+/* Fora do horário (atrasado ou adiantado), na entrada e na saída: borda vermelha, faixa no topo, chacoalha ao chegar e pulsa enquanto espera.
+   Não vale para card cujos alunos já saíram (ja-retirado) nem durante a saída da fila (saindo). */
+.item.fora-horario:not(.ja-retirado) { border: 3px solid var(--erro); box-shadow: 0 0 0 1px var(--erro); }
+.item.fora-horario:not(.ja-retirado):not(.saindo) { animation: item-entrar var(--t-lento) var(--ease-mola) both, chacoalhar 0.55s ease-in-out 350ms 3, pulso-alerta 2s ease-in-out 2.2s infinite; }
+.faixa-horario { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px var(--s-sm); margin: calc(-1 * var(--s-lg)) calc(-1 * var(--s-lg)) 0; padding: 10px var(--s-lg);
+  padding-right: 56px; background: var(--erro); color: #fff; border-radius: calc(var(--r-lg) - 3px) calc(var(--r-lg) - 3px) 0 0; font-size: 18px; line-height: 1.2; }
+.faixa-horario b { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; }
+.faixa-horario span { font-size: 16px; font-weight: 600; opacity: 0.95; }
+.faixa-horario .ico { width: 24px; height: 24px; flex: none; }
+.item.ja-retirado .faixa-horario { display: none; }
+/* A faixa já diz atrasado/adiantado: o selo pequeno some (volta se a faixa estiver oculta) */
+.item.fora-horario:not(.ja-retirado) .tempo .selo-atraso, .item.fora-horario:not(.ja-retirado) .tempo .selo-adiantado { display: none; }
+.item.fora-horario .pos { color: #fff; z-index: 1; }
+.item.ja-retirado .pos { color: var(--ink-subtle); }
+@keyframes chacoalhar { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-10px) rotate(-0.6deg); } 30% { transform: translateX(9px) rotate(0.5deg); }
+  45% { transform: translateX(-7px); } 60% { transform: translateX(5px); } 75% { transform: translateX(-3px); } 90% { transform: translateX(2px); } }
+@keyframes pulso-alerta { 0%, 100% { box-shadow: 0 0 0 1px var(--erro), 0 0 0 0 color-mix(in srgb, var(--erro) 45%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--erro), 0 0 0 10px color-mix(in srgb, var(--erro) 0%, transparent); } }
 .pos { position: absolute; top: var(--s-md); right: var(--s-md); font-size: 14px; font-weight: 600; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
 
 .resp { display: flex; flex-direction: column; gap: var(--s-xxs); }

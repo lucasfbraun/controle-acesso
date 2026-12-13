@@ -23,7 +23,7 @@
       + (mov ? `<div class="sub">${mov}${prev ? ' · prev. ' + esc(prev) : ''}</div>` : '');
   };
   const textoRetirada = (f) => [MOV[f.movimento], textoSituacao(f.situacao, f.diferenca_min), previstoDe(f) && `prev. ${previstoDe(f)}`].filter(Boolean).join(' · ');
-  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, resultadoF: '', vinculoF: '', cargoF: '', funcTipo: '' };
+  const filtros = { turmaH: '', entreguePor: '', horaInicio: '', horaFim: '', esperaMin: '', situacaoH: '', movimento: '', disp: '', dispSit: '', resp: '', func: '', tipo: '', dispositivo: '', alunos: '', alunosTurma: '', turmas: '', inicio: hojeISO(), fim: hojeISO(), busca: '', status: '', resultado: '', ocorrencias: false, pontualidadeF: '', resultadoF: '', vinculoF: '', cargoF: '', funcTipo: '' };
   let historicoAtual = { ret: [], ev: [], atr: null };
   let retencaoAtual = null;
   // Recados e itens para devolver (aba Recados)
@@ -65,7 +65,8 @@
   const queryHistorico = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
     turma: filtros.turmaH || '', horaInicio: filtros.horaInicio || '', horaFim: filtros.horaFim || '' }).toString();
   const queryFunc = () => new URLSearchParams({ inicio: filtros.inicio, fim: filtros.fim, busca: filtros.busca, dispositivo: filtros.dispositivo || '',
-    atrasados: filtros.ocorrencias ? '1' : '', vinculo: filtros.vinculoF, cargo: filtros.cargoF }).toString();
+    atrasados: filtros.ocorrencias ? '1' : '', pontualidade: filtros.pontualidadeF || '', vinculo: filtros.vinculoF, cargo: filtros.cargoF }).toString();
+  const PONTUALIDADE_FUNC = { fora: 'Fora do horário (qualquer)', entrada_atrasada: 'Entrada atrasada', entrada_adiantada: 'Entrada adiantada', saida_adiantada: 'Saída adiantada', saida_atrasada: 'Saída atrasada', no_horario: 'No horário' };
   const VINCULO = { interno: 'Interno', prestador: 'Prestador de serviço' };
   const tipoAcessosAlunos = () => filtros.tipo || 'nao_funcionario'; // aba de alunos: responsáveis e não identificados (sem funcionários)
   let historicoFunc = { fr: null, ev: [] };
@@ -195,7 +196,7 @@
       filtros.turmaH && `turma ${$('#form-filtros')?.turmaH.selectedOptions[0]?.textContent || ''}`,
       tipo === 'retiradas' && filtros.entreguePor && (filtros.entreguePor === '__ninguem__' ? 'sem entrega confirmada' : `entregue por ${filtros.entreguePor}`),
       (filtros.horaInicio || filtros.horaFim) && `horário ${filtros.horaInicio || '00:00'}–${filtros.horaFim || '23:59'}`,
-      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.situacaoH && SO_SITUACAO[filtros.situacaoH], tipo === 'retiradas' && filtros.movimento && (filtros.movimento === 'entrega' ? 'só entregas' : 'só retiradas'), tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.vinculoF && (filtros.vinculoF === 'interno' ? 'só internos' : 'só prestadores de serviço'), (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.cargoF && `cargo ${filtros.cargoF}`, tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
+      tipo === 'retiradas' && filtros.esperaMin && `espera ≥ ${filtros.esperaMin} min`, tipo === 'retiradas' && filtros.situacaoH && SO_SITUACAO[filtros.situacaoH], tipo === 'retiradas' && filtros.movimento && (filtros.movimento === 'entrega' ? 'só entregas' : 'só retiradas'), tipo === 'acessos' && filtros.tipo && `tipo: ${{ responsavel: 'responsáveis', funcionario: 'funcionários', nao_identificado: 'não identificados' }[filtros.tipo]}`, tipo === 'frequencia' && filtros.ocorrencias && 'só ocorrências', tipo === 'frequencia' && filtros.pontualidadeF && `só ${PONTUALIDADE_FUNC[filtros.pontualidadeF].toLowerCase()}`, (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.vinculoF && (filtros.vinculoF === 'interno' ? 'só internos' : 'só prestadores de serviço'), (tipo === 'frequencia' || tipo === 'acessos-func') && filtros.cargoF && `cargo ${filtros.cargoF}`, tipo === 'acessos-func' && filtros.resultadoF && `resultado: ${filtros.resultadoF}`, filtros.busca && `busca "${filtros.busca}"`, tipo === 'retiradas' && filtros.status && `situação: ${filtros.status}`, tipo === 'acessos' && filtros.resultado && `resultado: ${filtros.resultado}`].filter(Boolean).join(' · ');
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)} ${esc(periodo)}</title><style>
       @page { size: A4 ${tipo === 'acessos' || tipo === 'acessos-func' ? 'portrait' : 'landscape'}; margin: 14mm; }
       * { box-sizing: border-box; } body { font-family: "Inter","Segoe UI",system-ui,sans-serif; color: #111; margin: 0; font-size: 11px; }
@@ -649,6 +650,7 @@
             ${opcoes.leitores.map((d) => `<option value="${d.id}" ${String(filtros.dispositivo) === String(d.id) ? 'selected' : ''}>${esc(d.nome)}</option>`).join('')}</select></label>
           <label class="l">Tipo<select class="campo" name="vinculo"><option value="">Todos</option>${Object.entries(VINCULO).map(([v, t]) => `<option value="${v}" ${filtros.vinculoF === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="l">Cargo<select class="campo" name="cargo"><option value="">Todos</option>${[...new Set([...opcoes.cargos, filtros.cargoF].filter(Boolean))].map((c) => `<option ${filtros.cargoF === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+          <label class="l">Pontualidade<select class="campo" name="pontualidade"><option value="">Todos</option>${Object.entries(PONTUALIDADE_FUNC).map(([v, t]) => `<option value="${v}" ${filtros.pontualidadeF === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="l busca">Buscar<input class="campo" type="search" name="busca" placeholder="Funcionário, cargo, documento…" value="${esc(filtros.busca)}"></label>
           <button class="btn btn-primario">Filtrar</button>
           <label class="check-atraso"><input type="checkbox" name="ocorrencias" ${filtros.ocorrencias ? 'checked' : ''}> Só dias com ocorrência (entrada atrasada, saída adiantada, sem entrada ou sem saída)</label>
@@ -673,7 +675,7 @@
             <td><span class="nome-linha">${esc(d.funcionario)}</span>${d.cargo || d.vinculo ? `<div class="sub">${esc([d.cargo, VINCULO[d.vinculo]].filter(Boolean).join(' · '))}</div>` : ''}</td>
             <td>${d.entrada ? esc(d.entrada) : '—'}${d.horario_entrada ? ` <span class="sub">prev. ${esc(d.horario_entrada)}</span>` : ''}${d.situacao_entrada && d.situacao_entrada !== 'no_horario' ? `<div>${seloSituacao(d.situacao_entrada, d.dif_entrada_min)}</div>` : ''}</td>
             <td>${d.saida ? esc(d.saida) : '—'}${d.horario_saida ? ` <span class="sub">prev. ${esc(d.horario_saida)}</span>` : ''}${d.situacao_saida && d.situacao_saida !== 'no_horario' ? `<div>${seloSituacao(d.situacao_saida, d.dif_saida_min)}</div>` : ''}</td>
-            <td class="esconde-m">${d.passagens}${d.intervalo?.length ? `<div class="sub" title="Batidas no meio da jornada">intervalo ${esc(d.intervalo.join(' '))}</div>` : ''}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias ? 'Nenhuma ocorrência no período.' : 'Nenhuma passagem de funcionário no período.')}
+            <td class="esconde-m">${d.passagens}${d.intervalo?.length ? `<div class="sub" title="Batidas no meio da jornada">intervalo ${esc(d.intervalo.join(' '))}</div>` : ''}</td><td>${selo(d)}</td></tr>`).join('') || vazio(6, filtros.ocorrencias || filtros.pontualidadeF ? 'Nenhum registro com esse filtro no período.' : 'Nenhuma passagem de funcionário no período.')}
           </table>
         </div>
 
@@ -1242,10 +1244,11 @@
     const fu = $('#form-func');
     if (fu) {
       const ler = () => { filtros.inicio = fu.inicio.value || hojeISO(); filtros.fim = fu.fim.value || filtros.inicio; filtros.busca = fu.busca.value.trim();
-        filtros.dispositivo = fu.dispositivo.value; filtros.ocorrencias = fu.ocorrencias.checked; filtros.vinculoF = fu.vinculo.value; filtros.cargoF = fu.cargo.value; };
+        filtros.dispositivo = fu.dispositivo.value; filtros.ocorrencias = fu.ocorrencias.checked; filtros.pontualidadeF = fu.pontualidade.value; filtros.vinculoF = fu.vinculo.value; filtros.cargoF = fu.cargo.value; };
       fu.onsubmit = (e) => { e.preventDefault(); ler(); render(); };
       fu.dispositivo.onchange = () => fu.requestSubmit();
       fu.ocorrencias.onchange = () => fu.requestSubmit();
+      fu.pontualidade.onchange = () => fu.requestSubmit();
       fu.vinculo.onchange = () => fu.requestSubmit();
       fu.cargo.onchange = () => fu.requestSubmit();
       fu.querySelectorAll('[data-periodo]').forEach((b) => b.onclick = () => {
@@ -1852,7 +1855,7 @@
       const fu = $('#form-func');
       if (fu) {
         const antes = JSON.stringify(filtros);
-        Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked, vinculoF: fu.vinculo.value, cargoF: fu.cargo.value });
+        Object.assign(filtros, { inicio: fu.inicio.value || filtros.inicio, fim: fu.fim.value || filtros.fim, busca: fu.busca.value.trim(), dispositivo: fu.dispositivo.value, ocorrencias: fu.ocorrencias.checked, pontualidadeF: fu.pontualidade.value, vinculoF: fu.vinculo.value, cargoF: fu.cargo.value });
         if (JSON.stringify(filtros) !== antes) { await render(); toast('Filtros do formulário aplicados antes de exportar'); }
       }
       const frc = $('#form-recados');

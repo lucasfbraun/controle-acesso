@@ -1132,6 +1132,18 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   assert.ok(fr.resumo.atrasos >= 1 && fr.resumo.antecipadas >= 1 && fr.resumo.semSaida >= 1 && fr.resumo.funcionarios >= 2);
   const so = (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}&atrasados=1`)).corpo;
   assert.ok(so.dias.every((d) => d.ocorrencia), 'só ocorrências');
+  // Filtro Pontualidade (entrada/saída atrasada ou adiantada, fora do horário, no horário)
+  const meus = [fA, fB, fC, fD]; // outros testes também criam funcionários hoje
+  const pont = async (p) => (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}&pontualidade=${p}`)).corpo.dias.map((d) => d.id).filter((id) => meus.includes(id));
+  assert.deepEqual(await pont('entrada_atrasada'), [fA]);
+  assert.deepEqual(await pont('entrada_adiantada'), [fD], 'entrada adiantada (não é "ocorrência", mas é filtrável)');
+  assert.deepEqual(await pont('saida_adiantada'), [fA]);
+  assert.deepEqual(await pont('saida_atrasada'), []);
+  assert.deepEqual((await pont('fora')).sort((x, y) => x - y), [fA, fD].sort((x, y) => x - y), 'qualquer fora do horário');
+  assert.ok(!(await pont('no_horario')).some((id) => [fA, fC, fD].includes(id)), 'no horário exclui quem tem ocorrência ou desvio');
+  assert.equal((await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}&pontualidade=xyz`)).corpo.dias.length, (await adm('GET', `/api/frequencia?inicio=${ontem}&fim=${dia}`)).corpo.dias.length, 'valor inválido é ignorado');
+  const xp = await adm('GET', `/api/relatorio/frequencia.xlsx?inicio=${ontem}&fim=${dia}&pontualidade=entrada_adiantada`);
+  assert.equal(xp.status, 200); assert.equal(xp.corpo.subarray(0, 2).toString(), 'PK', 'Excel com o filtro');
   assert.equal((await adm('GET', `/api/frequencia?inicio=${dia}&busca=jornada`)).corpo.dias.length, 1, 'busca');
   assert.equal((await port('GET', '/api/frequencia')).status, 403, 'portaria não vê');
   const x = await adm('GET', `/api/relatorio/frequencia.xlsx?inicio=${dia}`);

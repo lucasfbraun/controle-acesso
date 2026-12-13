@@ -173,8 +173,8 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 |---|---|---|
 | **"Já foi retirado(a) hoje por … às …"** (cartão destacado) | O aluno já foi entregue hoje a outro responsável (ou ao mesmo) | Confira antes de chamar. Se **todos** os alunos já foram retirados, o botão vira **Ciente** e só tira o cartão da fila |
 | Alunos marcados no cartão (parcial) | Alguns alunos do responsável já foram retirados | Entregue só os alunos **não marcados** |
-| **"Atrasado N min"** | O responsável chegou depois do horário do aluno, além da tolerância | Apenas informativo; fica registrado no histórico |
-| **"Adiantado N min"** (azul) | Chegou antes do horário do aluno, além da tolerância | Apenas informativo; fica registrado no histórico |
+| **Faixa vermelha "ATRASADO N min"** (card com borda vermelha, que chacoalha ao chegar e pulsa enquanto espera) | O responsável chegou depois do horário do aluno, além da tolerância — vale para a entrada e para a saída | Apenas informativo (não bloqueia); fica registrado no histórico |
+| **Faixa vermelha "ADIANTADO N min"** (mesmo destaque) | Chegou antes do horário do aluno, além da tolerância — na entrada ou na saída (saída antecipada) | Confira se é mesmo uma saída antecipada (ou use "É uma entrega?"); fica registrado no histórico |
 | **"Entrega"** · "Veio entregar" | A passagem foi de manhã (antes do meio entre a entrada e a saída do aluno): o responsável trouxe o aluno | Confirme com **Entregue** como sempre; não conta como retirada |
 | **"Confira os recados"** (botão bloqueado) | O aluno tem recado ou item para devolver que exige conferência | Leia, marque **Li e conferi** ou **Devolvido/Não devolvido**; o botão **Entregue** libera sozinho (ver 3.6) |
 | **"Nenhum aluno vinculado"** | O responsável não tem alunos ligados ao cadastro | Verifique o cadastro com a secretaria |
@@ -412,6 +412,7 @@ Use o filtro **Pontualidade** para ver só quem chegou atrasado (ou adiantado). 
 **Histórico funcionários** mostra, por dia e por funcionário:
 
 - **Entrada, saída e intervalo:** o meio da jornada separa as batidas do dia. A 1ª batida **antes do meio** é a entrada; a última **depois do meio** é a saída; as do meio (ex.: almoço) aparecem como **intervalo**. Ex.: jornada 08:00–17:00 (meio 12:30) e uma batida só às 17:05 → é a **saída**, e o dia fica "Sem registro de entrada".
+- Filtro **Pontualidade**: fora do horário (qualquer), entrada atrasada, entrada adiantada, saída adiantada, saída atrasada ou no horário — vale para a tela, o Excel e o PDF.
 - **Entrada e saída** ganham o selo **Adiantado** ou **Atrasado** quando passam da **tolerância do funcionário** (no topo da tela Funcionários), que vale igual na entrada e na saída.
 - **Situação** do dia:
   - **No horário**;
