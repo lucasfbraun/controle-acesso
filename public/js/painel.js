@@ -19,15 +19,14 @@
     : `<div class="foto ph">${iniciais(nome)}</div>`;
   const dataLocal = (s) => new Date(String(s).replace(' ', 'T'));
   const hhmm = (s) => dataLocal(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  // Situação em relação ao horário do aluno: destaca atrasado e adiantado; marca as entregas (manhã).
+  // Situação em relação ao horário do aluno: destaca atrasado e adiantado.
   const seloHorario = (f) => {
     const prev = f.horario_previsto || f.saida_prevista;
-    const entrega = f.movimento === 'entrega' ? '<span class="selo-mov" title="Passagem antes do meio entre a entrada e a saída do aluno">Entrega</span>' : '';
     const titulo = prev ? ` title="${f.movimento === 'entrega' ? 'Entrada' : 'Saída'} prevista às ${esc(prev)}"` : '';
-    if (f.situacao === 'atrasado') return `${entrega}<span class="selo-atraso"${titulo}>${icone('relogio')} Atrasado ${duracao(f.diferenca_min ?? f.atraso_min)}</span>`;
-    if (f.situacao === 'adiantado') return `${entrega}<span class="selo-adiantado"${titulo}>${icone('relogio')} Adiantado ${duracao(f.diferenca_min ?? 0)}</span>`;
+    if (f.situacao === 'atrasado') return `<span class="selo-atraso"${titulo}>${icone('relogio')} Atrasado ${duracao(f.diferenca_min ?? f.atraso_min)}</span>`;
+    if (f.situacao === 'adiantado') return `<span class="selo-adiantado"${titulo}>${icone('relogio')} Adiantado ${duracao(f.diferenca_min ?? 0)}</span>`;
     if (!f.situacao && f.atraso_min > 0) return `<span class="selo-atraso"${titulo}>${icone('relogio')} Atrasado ${duracao(f.atraso_min)}</span>`;
-    return entrega;
+    return '';
   };
 
   // Fora do horário (atrasado/adiantado): o card inteiro chama atenção (borda vermelha, faixa no topo, chacoalhada ao chegar).
@@ -171,15 +170,18 @@
     if (sitHorario) el.classList.add('fora-horario', `fh-${sitHorario}`);
     const r = f.responsavel;
     const entrega = f.movimento === 'entrega';
-    // O tipo vem do horário do aluno; o porteiro corrige uma saída antecipada (ou uma entrega fora de hora).
+    // O tipo (entrega/retirada) vem do horário do aluno e aparece sempre como etiqueta; o porteiro só troca quando
+    // a classificação estiver errada (saída antecipada, entrega fora de hora).
+    const origemMov = f.movimento_corrigido_por ? `Corrigido por ${esc(f.movimento_corrigido_por)}` : 'Classificado pelo horário do aluno';
     const mudar = podeEntregar() ? `<button type="button" class="mudar-mov" data-mudar-mov="${entrega ? 'retirada' : 'entrega'}"
-      title="O sistema classificou pelo horário do aluno${f.movimento_corrigido_por ? ` (corrigido por ${esc(f.movimento_corrigido_por)})` : ''}">${entrega ? 'É uma retirada?' : 'É uma entrega?'}</button>` : '';
+      title="Use só se a classificação estiver errada">Trocar para ${entrega ? 'retirada' : 'entrega'}</button>` : '';
+    const tipoMov = `<span class="mov-linha"><span class="selo-mov mov-${entrega ? 'entrada' : 'saida'}" title="${origemMov}">${entrega ? 'Entrega' : 'Retirada'}</span>${mudar}</span>`;
     const alunosItem = f.criancas.filter((c) => !c.retirado);
     el.innerHTML = `${faixaHorario(f)}
       <div class="pos"></div>
       <div class="resp">${foto(r.foto, r.nome)}<div><div class="nome">${esc(r.nome)}</div>${r.parentesco ? `<div class="parentesco">${esc(r.parentesco)}</div>` : ''}</div></div>
       <div class="dir">
-        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${seloHorario(f)}<span class="espera"></span>${mudar}</div>
+        <div class="tempo"><span>Chegou às <b>${hhmm(f.chegada)}</b>${f.dispositivo ? ` · ${esc(f.dispositivo)}` : ''}</span>${tipoMov}${seloHorario(f)}<span class="espera"></span></div>
         <div class="alunos">${blocoAlunos(f)}</div>
         <div class="recados-card">${blocoRecados(f)}</div>
         ${entrega ? `<form class="rec-form" hidden>

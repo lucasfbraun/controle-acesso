@@ -174,7 +174,7 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 | **"Já foi retirado(a) hoje por … às …"** (cartão destacado) | O aluno já foi entregue hoje a outro responsável (ou ao mesmo) | Confira antes de chamar. Se **todos** os alunos já foram retirados, o botão vira **Ciente** e só tira o cartão da fila |
 | Alunos marcados no cartão (parcial) | Alguns alunos do responsável já foram retirados | Entregue só os alunos **não marcados** |
 | **Faixa vermelha "ATRASADO N min"** (card com borda vermelha, que chacoalha ao chegar e pulsa enquanto espera) | O responsável chegou depois do horário do aluno, além da tolerância — vale para a entrada e para a saída | Apenas informativo (não bloqueia); fica registrado no histórico |
-| **Faixa vermelha "ADIANTADO N min"** (mesmo destaque) | Chegou antes do horário do aluno, além da tolerância — na entrada ou na saída (saída antecipada) | Confira se é mesmo uma saída antecipada (ou use "É uma entrega?"); fica registrado no histórico |
+| **Faixa vermelha "ADIANTADO N min"** (mesmo destaque) | Chegou antes do horário do aluno, além da tolerância — na entrada ou na saída (saída antecipada) | Confira se é mesmo uma saída antecipada (ou use "Trocar para entrega"); fica registrado no histórico |
 | **"Entrega"** · "Veio entregar" | A passagem foi de manhã (antes do meio entre a entrada e a saída do aluno): o responsável trouxe o aluno | Confirme com **Entregue** como sempre; não conta como retirada |
 | **"Confira os recados"** (botão bloqueado) | O aluno tem recado ou item para devolver que exige conferência | Leia, marque **Li e conferi** ou **Devolvido/Não devolvido**; o botão **Entregue** libera sozinho (ver 3.6) |
 | **"Nenhum aluno vinculado"** | O responsável não tem alunos ligados ao cadastro | Verifique o cadastro com a secretaria |
@@ -203,7 +203,7 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 
 **No histórico:** os itens e recados de cada passagem também aparecem no **Admin → Histórico alunos**, na coluna **Recados/itens** (tela, Excel e PDF): na linha da entrada, o que foi deixado (ex.: "Helena · Objeto: Casaco azul"); na linha da saída, o que foi conferido ou devolvido (ex.: "Helena · Objeto: Casaco azul — devolvido"). A busca do histórico também encontra pelo texto do item.
 
-**Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). Se o responsável veio buscar o aluno mais cedo, clique **É uma retirada?** no cartão; se veio entregar atrasado, **É uma entrega?**. Os recados passam a ser conferidos nesse cartão.
+**Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). O cartão mostra a etiqueta **Entrega** ou **Retirada**; se o responsável veio buscar o aluno mais cedo, clique **Trocar para retirada** ao lado dela; se veio entregar atrasado, **Trocar para entrega**. Só é preciso quando a classificação estiver errada. Os recados passam a ser conferidos nesse cartão.
 
 **Recados do dia:** o botão **Recados (N)** no topo do painel lista o que está em aberto e o que já foi resolvido hoje (só leitura).
 

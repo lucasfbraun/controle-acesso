@@ -992,7 +992,7 @@ test('[F53] atraso do responsável em relação ao horário de saída do aluno (
   await adm('POST', `/api/simular/${respA}`);
   await adm('POST', `/api/simular/${respB}`);
 
-  // Rui (00:00–23:59) de manhã seria entrega: a portaria marca como retirada ("É uma retirada?")
+  // Rui (00:00–23:59) de manhã seria entrega: a portaria marca como retirada ("Trocar para retirada")
   const itemB0 = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === respB);
   if (itemB0.movimento !== 'retirada') await port('POST', `/api/fila/${itemB0.id}/movimento`, { movimento: 'retirada' });
   // Painel: o atraso fica gravado na chegada

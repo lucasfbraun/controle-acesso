@@ -130,7 +130,8 @@ header .marca .nome-escola { font-size: 22px; }
 .rec-form { display: grid; gap: var(--s-xs); border: 1px dashed var(--alerta); border-radius: var(--r-md); padding: var(--s-sm); }
 .rec-form-linha { display: flex; gap: var(--s-xs); align-items: center; flex-wrap: wrap; } .rec-form-linha .campo[name=texto] { flex: 1; min-width: 200px; }
 .rec-form-linha .dica { margin-right: auto; } .rec-form-alunos { display: flex; gap: var(--s-md); flex-wrap: wrap; font-size: 15px; }
-.mudar-mov { border: 0; background: none; color: var(--link, var(--info)); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0; }
+.mov-linha { display: inline-flex; align-items: center; gap: var(--s-sm); white-space: nowrap; }
+.mudar-mov { border: 0; background: none; color: var(--link, var(--info)); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 2px 0; }
 .so-leitura .mudar-mov, .so-leitura .rec-acoes { display: none; }
 @media (max-width: 720px) { .rec-acoes { justify-content: flex-start; } }
 /* Botão e lista "Recados do dia" */

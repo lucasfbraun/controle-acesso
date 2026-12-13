@@ -648,7 +648,7 @@ rota('POST', '/api/fila/:id/recados/:rid/resolver', async (req, p) => {
   const f = cardOu404(p.id);
   const r = obterRecado(p.rid);
   if (!f.criancas.some((c) => c.id === r.aluno_id)) throw Object.assign(new Error('Recado de outro aluno'), { status: 400 });
-  if (f.movimento === 'entrega') throw Object.assign(new Error('Recados são conferidos na saída. Se o responsável veio buscar o aluno, use "É uma retirada?" no card.'), { status: 409 });
+  if (f.movimento === 'entrega') throw Object.assign(new Error('Recados são conferidos na saída. Se o responsável veio buscar o aluno, use "Trocar para retirada" no card.'), { status: 409 });
   const d = await lerJson(req);
   const out = resolverRecado(r.id, { acao: d.acao, motivo: d.motivo, filaId: f.id, usuario: req.usuario });
   transmitirFila();
