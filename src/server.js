@@ -24,6 +24,7 @@ import { PERM_LICENCIADOR, garantirLicenciador, capturarAcessosOcultos, sanearAc
 import { estadoAtualizacao, receberAtualizacao, buildAtual } from './atualizacao.js';
 import { arquivarPessoa } from './sincronizacao.js';
 import { demonstracaoAtiva, definirDemonstracao, pessoasDaDemonstracao, limparDemonstracao } from './demonstracao.js';
+import { darCiencia } from './negados.js';
 import { obterConfigSmtp, salvarConfigSmtp, enviarEmail, emailValido, enviarManterAtiva, iniciarManterAtiva } from './email.js';
 import { resumoRedefinicao, redefinirBanco, FRASE_CONFIRMACAO } from './redefinicao.js';
 import { recuperacaoDisponivel, solicitarRedefinicao, conferirToken, redefinirSenha } from './recuperacao.js';
@@ -202,10 +203,11 @@ function exigir(valor, atual, rotulo) {
   if (!t) throw erro400(`${rotulo} obrigatório`);
   return t;
 }
-/** Campos obrigatórios do aluno: nome, CPF (único), turma, horário de entrada e de saída. */
+/** Campos obrigatórios do aluno: nome, turma, horário de entrada e de saída. CPF é opcional (se informado: válido e único). */
 function validarAluno(dados, atual = {}, id = null) {
   const nome = exigir(dados.nome, atual.nome, 'Nome');
-  const cpf = lerCpf(dados.cpf === undefined ? atual.cpf : dados.cpf, 'CPF do aluno');
+  const cpfTxt = dados.cpf === undefined ? atual.cpf : dados.cpf;
+  const cpf = String(cpfTxt ?? '').replace(/\D/g, '') ? lerCpf(cpfTxt, 'CPF do aluno') : null;
   const turmaId = Number(dados.turma_id === undefined ? atual.turma_id : dados.turma_id) || null;
   if (!turmaId) throw erro400('Turma obrigatória');
   if (!db.prepare('SELECT 1 FROM turmas WHERE id = ?').get(turmaId)) throw erro400('Turma inexistente');
@@ -213,9 +215,9 @@ function validarAluno(dados, atual = {}, id = null) {
   if (!hr.entrada) throw erro400('Horário de entrada obrigatório');
   if (!hr.saida) throw erro400('Horário de saída obrigatório');
   if (hr.entrada >= hr.saida) throw erro400('O horário de entrada deve ser antes do horário de saída');
-  const dup = db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
+  const dup = cpf && db.prepare('SELECT nome FROM alunos WHERE cpf = ? AND id <> ?').get(cpf, id ?? 0);
   if (dup) throw erro400(`CPF já cadastrado para o aluno ${dup.nome}`);
-  const resp = responsavelComCpf(cpf);
+  const resp = cpf && responsavelComCpf(cpf);
   if (resp) throw erro400(`Este CPF já é do responsável ${resp.nome}: aluno e responsável não podem ter o mesmo CPF`);
   return { nome, cpf, turmaId, hr, ct: lerContraturno(dados, atual, turmaId, hr) };
 }
@@ -625,6 +627,7 @@ rota('POST', '/api/fila/:id/observacao', async (req, p) => {
   salvarObservacao(Number(p.id), observacao, conferir);
   return { ok: true };
 });
+rota('POST', '/api/fila/negados/:id/ciente', (req, p) => { const r = darCiencia(Number(p.id), req.usuario); transmitirFila(); return r; });
 rota('POST', '/api/fila/:id/movimento', async (req, p) => corrigirMovimento(Number(p.id), (await lerJson(req)).movimento, req.usuario));
 
 // --- Recados pelo painel (portaria: permissão painel.entregar)

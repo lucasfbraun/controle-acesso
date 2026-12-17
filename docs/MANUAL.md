@@ -175,7 +175,8 @@ A fila se atualiza sozinha, em tempo real, em todos os painéis abertos.
 | Alunos marcados no cartão (parcial) | Alguns alunos do responsável já foram retirados | Entregue só os alunos **não marcados** |
 | **Faixa vermelha "ATRASADO N min"** (card com borda vermelha, que chacoalha ao chegar e pulsa enquanto espera) | O responsável chegou depois do horário do aluno, além da tolerância — vale para a entrada e para a saída | Apenas informativo (não bloqueia); fica registrado no histórico |
 | **Faixa vermelha "ADIANTADO N min"** (mesmo destaque) | Chegou antes do horário do aluno, além da tolerância — na entrada ou na saída (saída antecipada) | Confira se é mesmo uma saída antecipada (ou use "Trocar para entrega"); fica registrado no histórico |
-| **"Entrega"** · "Veio entregar" | A passagem foi de manhã (antes do meio entre a entrada e a saída do aluno): o responsável trouxe o aluno | Confirme com **Entregue** como sempre; não conta como retirada |
+| **"Entrega"** · "Veio entregar" | É o **1º registro do aluno no dia**: o responsável trouxe o aluno | Confirme com **Entregue** como sempre; não conta como retirada |
+| **Aviso vermelho "ACESSO NEGADO · Comparecer à secretaria"** (acima da fila, chacoalha e pulsa) | O leitor negou o acesso: pessoa não cadastrada, cadastro inativo/vencido ou sem permissão. Mostra a foto tirada pelo leitor, o nome (se cadastrado), o horário, o leitor e o motivo | Oriente a pessoa a ir à secretaria e clique em **Ciente** (o aviso sai do painel e fica registrado quem deu ciência). Avisos repetidos da mesma pessoa viram um só |
 | **"Confira os recados"** (botão bloqueado) | O aluno tem recado ou item para devolver que exige conferência | Leia, marque **Li e conferi** ou **Devolvido/Não devolvido**; o botão **Entregue** libera sozinho (ver 3.6) |
 | **"Nenhum aluno vinculado"** | O responsável não tem alunos ligados ao cadastro | Verifique o cadastro com a secretaria |
 
@@ -203,7 +204,7 @@ O recado fica no **aluno**, não no responsável: se o pai trouxe o aluno de man
 
 **No histórico:** os itens e recados de cada passagem também aparecem no **Admin → Histórico alunos**, na coluna **Recados/itens** (tela, Excel e PDF): na linha da entrada, o que foi deixado (ex.: "Helena · Objeto: Casaco azul"); na linha da saída, o que foi conferido ou devolvido (ex.: "Helena · Objeto: Casaco azul — devolvido"). A busca do histórico também encontra pelo texto do item.
 
-**Entrega ou retirada errada?** O sistema decide pelo horário (antes do meio entre a entrada e a saída do aluno é entrega). O cartão mostra a etiqueta **Entrega** ou **Retirada**; se o responsável veio buscar o aluno mais cedo, clique **Trocar para retirada** ao lado dela; se veio entregar atrasado, **Trocar para entrega**. Só é preciso quando a classificação estiver errada. Os recados passam a ser conferidos nesse cartão.
+**Entrega ou retirada errada?** O sistema decide pela ordem do dia: o **1º registro do aluno no dia** (por qualquer responsável) é a **entrega**; tudo depois é **retirada**. O cartão mostra a etiqueta **Entrega** ou **Retirada**; se o responsável veio buscar o aluno mais cedo, clique **Trocar para retirada** ao lado dela; se veio entregar atrasado, **Trocar para entrega**. Só é preciso quando a classificação estiver errada. Os recados passam a ser conferidos nesse cartão.
 
 **Recados do dia:** o botão **Recados (N)** no topo do painel lista o que está em aberto e o que já foi resolvido hoje (só leitura).
 
@@ -248,19 +249,20 @@ Ao atualizar de uma versão anterior, que tinha horário de saída por período/
 
 ### 4.2 Alunos
 
-**Alunos → Novo aluno:** **nome**, **CPF**, **turma**, **horário de entrada** e **horário de saída** (todos obrigatórios), foto (opcional) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
+**Alunos → Novo aluno:** **nome**, **turma**, **horário de entrada** e **horário de saída** (obrigatórios), **CPF** e foto (opcionais) e os **responsáveis que podem retirá-lo**. O vínculo também pode ser feito pelo cadastro do responsável — os dois lados ficam sempre iguais.
 
 **Horários do aluno:** a entrada precisa ser **antes** da saída (no contraturno também). A entrada e a saída informadas aqui são as usadas no painel, no histórico e no relatório de atrasos (não existe mais horário da turma). A coluna **Horário** da lista mostra a entrada e a saída.
 
-**CPF:** pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00). O sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos, nem um aluno com o CPF de um responsável (e vice-versa). Cadastros antigos sem CPF continuam funcionando, mas ao **editar** é preciso completar os campos obrigatórios.
+**CPF (opcional):** pode ficar em branco. Se informado, pode ser digitado com ou sem pontos (o campo formata sozinho como 000.000.000-00); o sistema confere os dígitos verificadores e não aceita o mesmo CPF em dois alunos, nem um aluno com o CPF de um responsável (e vice-versa). Ao editar, apagar o CPF também é permitido.
 
 **Como o sistema usa esses horários:** o aluno não passa no leitor; quem passa é o responsável vinculado. Quando ele passa:
 
-- **Antes do meio** entre a entrada e a saída do aluno, é uma **entrega** (trouxe o aluno), comparada com o horário de **entrada**.
-- **Depois do meio**, é uma **retirada**, comparada com o horário de **saída**.
-- Aluno **sem horário de entrada**: toda passagem é retirada (como antes).
+- O **1º registro do aluno no dia** (de qualquer responsável vinculado) é a **entrega** (trouxe o aluno), comparada com o horário de **entrada**.
+- **Todo registro depois** é **retirada**, comparada com o horário de **saída**.
+- Leitura repetida do mesmo responsável com o card ainda na fila (até 30 min) não cria outro card.
+- Se a ordem não valer (ex.: o aluno chegou sozinho e o responsável só veio buscar), use **Trocar para retirada/entrega** no card.
 
-Exemplo: entrada 07:30 e saída 12:00 (meio às 09:45). Uma passagem às 07:19 é entrega **adiantada**; às 12:25 é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença; aluno que **já foi retirado** no dia não conta (ex.: o pai levou a irmã e o tio chega depois para o irmão: o atraso é calculado só pelo irmão). No relatório de atrasos **por aluno**, cada aluno aparece só quando ele próprio estava atrasado.
+Exemplo: entrada 07:30 e saída 12:00. A 1ª passagem do dia, às 07:19, é entrega **adiantada**; a seguinte, às 12:25, é retirada **atrasada** (com 10 min de tolerância). Com vários alunos, vale o de maior diferença; aluno que **já foi retirado** no dia não conta (ex.: o pai levou a irmã e o tio chega depois para o irmão: o atraso é calculado só pelo irmão). No relatório de atrasos **por aluno**, cada aluno aparece só quando ele próprio estava atrasado.
 
 **Contraturno (opcional):** para o aluno que, em alguns dias da semana, fica também em outra turma (ex.: integral com oficinas à tarde). No cadastro do aluno, no quadro **Contraturno**, escolha a **turma do contraturno** e marque os **dias da semana**; informe também o **horário de saída** desses dias (obrigatório quando há contraturno); a entrada é opcional (em branco = a entrada normal do aluno). Nos dias marcados:
 

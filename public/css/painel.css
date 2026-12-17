@@ -14,6 +14,22 @@ header .marca .nome-escola { font-size: 22px; }
 #relogio { font-family: var(--fonte-display); font-size: 32px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 
 .corpo { flex: 1; display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+.col-fila { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.col-fila #fila { flex: 1; }
+/* Acesso negado: aviso vermelho acima da fila até a portaria dar ciência */
+#negados { display: grid; gap: var(--s-md); padding: var(--s-lg) var(--s-xl) 0; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); max-height: 42vh; overflow-y: auto; flex: none; }
+#negados[hidden] { display: none; }
+.negado { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-md); padding: var(--s-md) var(--s-lg);
+  background: color-mix(in srgb, var(--erro) 10%, var(--surface-1)); border: 3px solid var(--erro); border-radius: var(--r-lg);
+  animation: item-entrar var(--t-lento) var(--ease-mola) both, chacoalhar 0.55s ease-in-out 350ms 3, pulso-alerta 2s ease-in-out 2.2s infinite; }
+.negado.saindo { animation: item-sair 320ms var(--ease-saida) forwards; pointer-events: none; }
+.negado .fotos { display: flex; gap: var(--s-xs); }
+.negado .foto { width: 72px; height: 96px; border-radius: var(--r-md); object-fit: cover; font-size: 24px; }
+.negado .neg-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--erro); font-weight: 800; font-size: 15px; letter-spacing: 0.04em; }
+.negado .neg-tag .ico { width: 18px; height: 18px; }
+.negado .neg-nome { font-size: 20px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.negado .neg-det { font-size: 14px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.negado .neg-msg { margin-top: 4px; display: inline-block; white-space: nowrap; background: var(--erro); color: #fff; font-weight: 800; font-size: 18px; padding: 4px 12px; border-radius: var(--r-md); }
 #fila { padding: var(--s-lg) var(--s-xl); overflow-y: auto; display: grid; gap: var(--s-lg); grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-content: start; align-items: start; }
 
 .vazio { grid-column: 1 / -1; min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-xs); text-align: center; }
@@ -175,6 +191,7 @@ aside h2 { margin: 0 0 var(--s-md); font-size: 19px; font-weight: 600; letter-sp
 .ent .por { font-size: 12px; color: var(--ink-subtle); }
 @media (max-width: 960px) {
   .corpo { grid-template-columns: minmax(0, 1fr); } aside { display: none; }
+  #negados { grid-template-columns: minmax(0, 1fr); padding: var(--s-md) var(--s-md) 0; }
   #fila { grid-template-columns: minmax(0, 1fr); padding: var(--s-md); }
   header { padding: var(--s-sm) var(--s-md); gap: var(--s-sm) var(--s-md); } .titulo { border: 0; padding: 0; }
   .item { grid-template-columns: 96px minmax(0, 1fr); padding: var(--s-md); gap: var(--s-md); } .resp .foto { width: 96px; height: 128px; }
@@ -186,6 +203,8 @@ aside h2 { margin: 0 0 var(--s-md); font-size: 19px; font-weight: 600; letter-sp
   #relogio { display: none; }
   .corpo, #fila, .item, .dir { min-width: 0; max-width: 100%; }
   .item { grid-template-columns: minmax(0, 1fr); }
+  .negado { grid-template-columns: auto minmax(0, 1fr); } .negado .btn { grid-column: 1 / -1; }
+  .negado .foto { width: 56px; height: 75px; }
   .resp { flex-direction: row; align-items: center; gap: var(--s-sm); }
   .resp .foto { width: 64px; height: 85px; margin: 0; font-size: 22px; }
   .tempo { flex-wrap: wrap; gap: 2px var(--s-sm); padding-right: 32px; }

@@ -48,8 +48,11 @@ const cru = (o) => (crus.add(o), o);
 /**
  * Cadastros pela API exigem CPF, telefone, parentesco/cargo, turma e horários. Nos testes que não tratam disso,
  * completa o que faltar: turma = a primeira; saída do aluno = a da turma (como o formulário sugere) e entrada igual
- * à saída, o que faz toda passagem ser retirada (como os cadastros antigos, sem entrada).
+ * à saída. Alunos com entrada 00:00 (o padrão daqui ou informada pelo teste) seguem a regra antiga dos testes: toda
+ * passagem é retirada — o cliente de teste troca para retirada o card que a regra do dia ("1º registro = entrega")
+ * classificou como entrega quando ele tem algum aluno assim (ver ALUNOS_LEGADO). A regra nova tem teste próprio.
  */
+const ALUNOS_LEGADO = new Set();
 async function completar(fn, url, corpo) {
   const tipo = url.match(/^\/api\/(alunos|responsaveis|funcionarios)$/)?.[1];
   if (!tipo || !corpo || typeof corpo !== 'object' || crus.has(corpo)) return corpo;
@@ -63,6 +66,7 @@ async function completar(fn, url, corpo) {
     if (Array.isArray(turmas) && turmas.length) c.turma_id ??= turmas[0].id;
     c.horario_entrada ??= '00:00';
     c.horario_saida ??= '00:01';
+    if (c.horario_entrada === '00:00') c.legado = true;
   }
   return c;
 }
@@ -71,12 +75,22 @@ function cliente() {
   let ck = '';
   const fn = async (metodo, url, corpo, cab = {}) => {
     if (metodo === 'POST') corpo = await completar(fn, url, corpo);
+    const legado = corpo?.legado; if (legado) delete corpo.legado;
     const bin = Buffer.isBuffer(corpo);
     const r = await fetch(B + url, { method: metodo, headers: { ...(bin ? {} : { 'Content-Type': 'application/json' }), Cookie: ck, ...cab },
       body: corpo === undefined ? undefined : bin ? corpo : JSON.stringify(corpo) });
     const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0];
     const ct = r.headers.get('content-type') || '';
-    return { status: r.status, corpo: ct.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()) };
+    const res = { status: r.status, corpo: ct.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()) };
+    if (legado && r.ok && res.corpo?.id) ALUNOS_LEGADO.add(res.corpo.id);
+    const sim = metodo === 'POST' && url.match(/^\/api\/simular\/(\d+)$/);
+    if (sim && r.ok) {
+      const f = (await fn('GET', '/api/fila')).corpo?.aguardando?.filter((x) => x.responsavel?.id === Number(sim[1])).pop();
+      if (f?.movimento === 'entrega' && !f.movimento_corrigido_por && f.criancas.length && f.criancas.some((c) => ALUNOS_LEGADO.has(c.id))) {
+        await fn('POST', `/api/fila/${f.id}/movimento`, { movimento: 'retirada' });
+      }
+    }
+    return res;
   };
   fn.cookie = () => ck;
   return fn;
@@ -202,7 +216,7 @@ test('[F08] [F13] alunos com foto e limite de 100 KB', async () => {
 test('[F08] [F09] [F10] campos obrigatórios e CPF', async () => {
   const foto = FOTO;
   const aluno = { nome: 'Caio Obrigatório', cpf: '529.982.247-25', turma_id: ids.turma, horario_entrada: '07:30', horario_saida: '12:00' };
-  for (const [campo, msg] of [['nome', /Nome/], ['cpf', /CPF/], ['turma_id', /Turma/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
+  for (const [campo, msg] of [['nome', /Nome/], ['turma_id', /Turma/], ['horario_entrada', /entrada/], ['horario_saida', /saída/]]) {
     const r = await adm('POST', '/api/alunos', cru({ ...aluno, [campo]: '' }));
     assert.equal(r.status, 400, `aluno sem ${campo}`); assert.match(r.corpo.erro, msg);
   }
@@ -212,7 +226,14 @@ test('[F08] [F09] [F10] campos obrigatórios e CPF', async () => {
   const salvo = (await adm('GET', '/api/alunos')).corpo.find((a) => a.id === id);
   assert.equal(salvo.cpf, '529.982.247-25', 'CPF gravado com máscara');
   assert.match((await adm('POST', '/api/alunos', cru({ ...aluno, nome: 'Outro' }))).corpo.erro, /já cadastrado/, 'CPF único');
-  assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Obrigatório', cpf: '' })).status, 400, 'edição não apaga o CPF');
+  // CPF do aluno é opcional: sem CPF (vários alunos) e apagar na edição são permitidos
+  const semCpf1 = await adm('POST', '/api/alunos', cru({ ...aluno, nome: 'Sem CPF 1', cpf: '' }));
+  const semCpf2 = await adm('POST', '/api/alunos', cru({ ...aluno, nome: 'Sem CPF 2', cpf: undefined }));
+  assert.equal(semCpf1.status, 200, 'aluno sem CPF'); assert.equal(semCpf2.status, 200, 'outro aluno sem CPF');
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((a) => a.id === semCpf1.corpo.id).cpf, null, 'sem CPF grava vazio');
+  assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Obrigatório', cpf: '' })).status, 200, 'edição pode apagar o CPF');
+  assert.equal((await adm('GET', '/api/alunos')).corpo.find((a) => a.id === id).cpf, null, 'CPF apagado');
+  assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Obrigatório', cpf: '529.982.247-25' })).status, 200, 'CPF de volta');
   assert.equal((await adm('PUT', `/api/alunos/${id}`, { nome: 'Caio Editado' })).status, 200, 'edição parcial mantém os demais campos');
   await adm('DELETE', `/api/alunos/${id}`);
 
@@ -1184,7 +1205,7 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
   assert.equal(item.atraso_min, 0);
   await port('POST', `/api/fila/${item.id}/entregar`, {});
 
-  // Entrega (manhã): passagem antes do meio entre a entrada e a saída do aluno, comparada à entrada
+  // Entrega: 1º registro do aluno no dia, comparado à entrada
   const agoraM = new Date(); const minDia = agoraM.getHours() * 60 + agoraM.getMinutes();
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   if (minDia >= 31 && minDia <= 23 * 60 + 15) {
@@ -1196,25 +1217,24 @@ test('[F58] horários de entrada/saída (aluno e funcionário) e histórico de f
     await adm('POST', `/api/simular/${rE}`); await adm('POST', `/api/simular/${rC}`);
     let fila = (await port('GET', '/api/fila')).corpo.aguardando;
     const e1 = fila.find((f) => f.responsavel_id === rE), c1 = fila.find((f) => f.responsavel_id === rC);
-    assert.equal(e1.movimento, 'entrega', 'antes do meio do dia do aluno: entrega');
+    assert.equal(e1.movimento, 'entrega', '1º registro do dia: entrega');
     assert.equal(e1.situacao, 'atrasado'); assert.ok(e1.diferenca_min >= 30 && e1.diferenca_min <= 31);
     assert.equal(e1.atraso_min, null, 'entrega não entra no relatório de atrasos de retirada');
     assert.equal(c1.movimento, 'entrega'); assert.equal(c1.situacao, 'adiantado');
-    // A entrega pendente não impede a retirada: com horário 00:00–00:01, a próxima passagem é retirada e vira outro item
-    await adm('PUT', `/api/alunos/${alE}`, { nome: 'Aluno Entrega Tarde', turma_id: turma, horario_entrada: '00:00', horario_saida: '00:01' });
+    // Leitura repetida com o card ainda na fila (até 30 min): não cria outro card
     await new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
     await adm('POST', `/api/simular/${rE}`);
     fila = (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rE);
-    assert.deepEqual(fila.map((f) => f.movimento).sort(), ['entrega', 'retirada'], 'entrega e retirada separadas');
-    await new Promise((ok) => setTimeout(ok, 1100)); // o mesmo segundo conta como uma passagem só
-    await adm('POST', `/api/simular/${rE}`);
-    assert.equal((await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === rE).length, 2, 'mesmo movimento não duplica');
+    assert.deepEqual(fila.map((f) => f.movimento), ['entrega'], 'leitura repetida não duplica');
     const soEnt = (await adm('GET', '/api/retiradas?movimento=entrega')).corpo;
     assert.ok(soEnt.length >= 2 && soEnt.every((f) => f.movimento === 'entrega'), 'filtro: só entregas');
-    // Confirmar a entrega da manhã não marca o aluno como já retirado na retirada da tarde
-    const ent = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === rE && f.movimento === 'entrega');
+    // Confirmada a entrega, a próxima passagem do dia é RETIRADA (comparada à saída), e a entrega não conta como retirada
+    const ent = fila[0];
     await port('POST', `/api/fila/${ent.id}/entregar`, {});
+    await new Promise((ok) => setTimeout(ok, 1100));
+    await adm('POST', `/api/simular/${rE}`);
     const ret = (await port('GET', '/api/fila')).corpo.aguardando.find((f) => f.responsavel_id === rE && f.movimento === 'retirada');
+    assert.ok(ret, '2º registro do dia: retirada'); assert.equal(ret.horario_previsto, '23:59', 'comparada à saída');
     assert.equal(ret.jaRetirados, 0, 'entrega não conta como retirada');
     for (const x of (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => [rE, rC].includes(f.responsavel_id))) await port('POST', `/api/fila/${x.id}/entregar`, {});
     const xr = await adm('GET', '/api/relatorio/retiradas.xlsx?situacao=atrasado');
@@ -1863,6 +1883,82 @@ test('[F09] [F18] [F53] correções do teste geral 2 (bloco B)', async () => {
   const cp2 = (await fila()).aguardando.find((f) => f.responsavel_id === pai);
   assert.equal(cp2.situacao, null, 'o pai volta (Ciente): sem atraso'); assert.equal(cp2.atraso_min, null);
   for (const f of [cti, cp2]) await port('POST', `/api/fila/${f.id}/entregar`, {});
+});
+
+test('[F65] entrega = 1º registro do aluno no dia; os seguintes são retirada', async () => {
+  const agora = new Date(); if (agora.getHours() === 0 && agora.getMinutes() < 2) return; // evita a virada do dia
+  const pausa = () => new Promise((ok) => setTimeout(ok, 1100));
+  const turma = (await adm('POST', '/api/turmas', { nome: 'Turma Regra Dia' })).corpo.id;
+  // Horários reais (entrada 23:58): pela regra antiga, toda passagem do dia seria entrega
+  const a1 = (await adm('POST', '/api/alunos', cru({ nome: 'Regra Ana', turma_id: ids.turma, horario_entrada: '23:58', horario_saida: '23:59' }))).corpo.id;
+  const a2 = (await adm('POST', '/api/alunos', cru({ nome: 'Regra Beto', turma_id: turma, horario_entrada: '23:58', horario_saida: '23:59' }))).corpo.id;
+  const mae = (await adm('POST', '/api/responsaveis', { nome: 'Mãe Regra', parentesco: 'Mãe', foto: FOTO, alunos: [a1], consentimento: true })).corpo.id;
+  const pai = (await adm('POST', '/api/responsaveis', { nome: 'Pai Regra', parentesco: 'Pai', foto: FOTO, alunos: [a1, a2], consentimento: true })).corpo.id;
+  const card = async (r) => (await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === r).pop();
+  await adm('POST', `/api/simular/${mae}`);
+  const c1 = await card(mae);
+  assert.equal(c1.movimento, 'entrega', '1º registro da Ana: entrega');
+  // Leitura repetida com o card na fila: não duplica
+  await pausa(); await adm('POST', `/api/simular/${mae}`);
+  assert.equal((await port('GET', '/api/fila')).corpo.aguardando.filter((f) => f.responsavel_id === mae).length, 1, 'não duplica');
+  await port('POST', `/api/fila/${c1.id}/entregar`, {});
+  // Outro responsável depois: a Ana já passou hoje → retirada (com o Beto, que ainda não passou, vale a retirada)
+  await adm('POST', `/api/simular/${pai}`);
+  const c2 = await card(pai);
+  assert.equal(c2.movimento, 'retirada', 'registro seguinte do dia: retirada');
+  assert.equal(c2.horario_previsto, '23:59', 'comparada à saída');
+  assert.equal(c2.situacao, 'adiantado', 'antes da saída: retirada adiantada');
+  // A mesma pessoa de novo, depois de confirmada: também retirada
+  await port('POST', `/api/fila/${c2.id}/entregar`, {});
+  await pausa(); await adm('POST', `/api/simular/${mae}`);
+  const c3 = await card(mae);
+  assert.equal(c3.movimento, 'retirada', 'a mãe voltando no mesmo dia: retirada');
+  // A portaria ainda pode corrigir
+  assert.equal((await port('POST', `/api/fila/${c3.id}/movimento`, { movimento: 'entrega' })).status, 200);
+  assert.equal((await card(mae)).movimento, 'entrega');
+  await port('POST', `/api/fila/${c3.id}/entregar`, {});
+  // Painel explica a regra
+  assert.match(await (await fetch(B + '/js/painel.js')).text(), /1º registro do aluno no dia é a entrega/);
+});
+
+test('[F64] acesso negado aparece no painel ("Comparecer à secretaria") até a portaria dar ciência', async () => {
+  const pausa = () => new Promise((ok) => setTimeout(ok, 1100));
+  const al = (await adm('POST', '/api/alunos', { nome: 'Negado Aluno' })).corpo.id;
+  const rs = (await adm('POST', '/api/responsaveis', { nome: 'Resp Negado', parentesco: 'Avó', foto: FOTO, alunos: [al], consentimento: true })).corpo.id;
+  const fn = (await adm('POST', '/api/funcionarios', { nome: 'Func Negado', cargo: 'Cozinha', foto: FOTO })).corpo.id;
+  const negar = (uid, erro = 16, desloc = 0) => fetch(B + '/notification', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Events: [{ Code: 'AccessControl', Data: { UTC: Math.floor(Date.now() / 1000) - desloc, UserID: uid, Status: 0, Method: 15, ErrorCode: erro } }] }) });
+  const negados = async () => (await port('GET', '/api/fila')).corpo.negados;
+  assert.equal((await negar(String(rs))).status, 200);
+  assert.equal((await negar(String(fn), 18)).status, 200);
+  assert.equal((await negar('')).status, 200); // rosto não cadastrado
+  let n = await negados();
+  const nr = n.find((x) => x.pessoa?.nome === 'Resp Negado'), nf = n.find((x) => x.pessoa?.nome === 'Func Negado'), nd = n.find((x) => !x.pessoa);
+  assert.ok(nr && nf && nd, 'responsável, funcionário e desconhecido no painel');
+  assert.equal(nr.motivo, 'Não autorizado'); assert.deepEqual(nr.pessoa.alunos, ['Negado Aluno']); assert.equal(nr.pessoa.detalhe, 'Avó');
+  assert.equal(nf.pessoa.tipo, 'funcionario'); assert.equal(nf.pessoa.detalhe, 'Cozinha'); assert.equal(nf.motivo, 'Sem permissão nesta porta');
+  assert.ok(!(await port('GET', '/api/fila')).corpo.aguardando.some((f) => f.responsavel_id === rs), 'negado não entra na fila de retirada');
+  // A mesma pessoa negada de novo: um aviso só (o mais recente); desconhecidos em sequência: um só
+  await pausa(); await negar(String(rs)); await negar('', 16, -1);
+  n = await negados();
+  assert.equal(n.filter((x) => x.pessoa?.nome === 'Resp Negado').length, 1, 'mesma pessoa: um aviso');
+  assert.equal(n.filter((x) => !x.pessoa).length, 1, 'desconhecido repetido: um aviso');
+  // Acesso antigo (relido do leitor) não aparece
+  await negar(String(fn), 16, 3 * 3600);
+  assert.equal((await negados()).filter((x) => x.pessoa?.nome === 'Func Negado').length, 1, 'registro antigo não vira aviso');
+  // Ciente: só quem confirma no painel; some do painel e fica registrado
+  const alvo = (await negados()).find((x) => x.pessoa?.nome === 'Resp Negado');
+  assert.equal((await anon('POST', `/api/fila/negados/${alvo.id}/ciente`)).status, 401);
+  assert.equal((await port('POST', `/api/fila/negados/${alvo.id}/ciente`)).status, 200);
+  assert.equal((await port('POST', `/api/fila/negados/${alvo.id}/ciente`)).status, 404, 'ciência dupla');
+  assert.ok(!(await negados()).some((x) => x.id === alvo.id), 'some do painel');
+  for (const x of await negados()) await port('POST', `/api/fila/negados/${x.id}/ciente`);
+  assert.equal((await negados()).length, 0);
+  // Continua no histórico de acessos
+  assert.ok((await adm('GET', `/api/eventos?inicio=${hojeTxt()}&resultado=negado`)).corpo.some((e) => e.user_id === String(rs)), 'histórico de acessos');
+  const html = await (await fetch(B + '/painel.html')).text();
+  assert.match(html, /id="negados"/);
+  assert.match(await (await fetch(B + '/js/painel.js')).text(), /Comparecer à secretaria/);
 });
 
 test('[F63] modo demonstração: limpar as passagens pelo painel (painel e históricos)', async () => {

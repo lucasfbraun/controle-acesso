@@ -1626,7 +1626,7 @@
     abrirDialogo(`<h3>${a.id ? 'Editar' : 'Novo'} aluno</h3>
       <div class="dlg-colunas"><div class="col">
       <label class="l">Nome<input class="campo" name="nome" required value="${esc(a.nome || '')}"></label>
-      <div class="linha"><label class="l">CPF<input class="campo" name="cpf" required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(a.cpf || '')}"></label>
+      <div class="linha"><label class="l">CPF (opcional)<input class="campo" name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-cpf value="${esc(a.cpf || '')}"></label>
       <label class="l">Turma<select class="campo" name="turma_id" required><option value="">Selecione…</option>${dados.turmas.map((t) => `<option value="${t.id}" ${a.turma_id === t.id ? 'selected' : ''}>${esc(t.nome)}${t.periodo ? ' (' + esc(t.periodo) + ')' : ''}</option>`).join('')}</select></label></div>
       <div class="linha"><label class="l">Horário de entrada<input class="campo" type="time" name="horario_entrada" required value="${esc(a.horario_entrada || '')}"></label>
       <label class="l">Horário de saída<input class="campo" type="time" name="horario_saida" required value="${esc(a.horario_saida || '')}"></label></div>

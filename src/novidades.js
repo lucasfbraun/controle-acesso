@@ -3,6 +3,14 @@
 // Os geradores de pacote (.sipre, Linux e Windows) recusam gerar se a versão do package.json não estiver nesta lista.
 export const NOVIDADES = [
   {
+    versao: '1.2.0', data: '2026-12-17',
+    itens: [
+      'Painel: acesso NEGADO no leitor aparece em vermelho acima da fila com "Comparecer à secretaria" (foto do leitor, nome, horário, motivo) até a portaria clicar em Ciente.',
+      'Painel: o 1º registro do aluno no dia é sempre a ENTREGA; tudo o que vier depois é RETIRADA (leitura repetida com o card na fila não duplica).',
+      'Cadastro do aluno: CPF deixa de ser obrigatório (se informado, continua validado e único).',
+    ],
+  },
+  {
     versao: '1.1.0', data: '2026-12-13',
     itens: [
       'Painel: card de aluno atrasado ou adiantado com borda e faixa vermelhas, chacoalhada e pulso (entrada e saída).',

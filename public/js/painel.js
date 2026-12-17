@@ -172,7 +172,7 @@
     const entrega = f.movimento === 'entrega';
     // O tipo (entrega/retirada) vem do horário do aluno e aparece sempre como etiqueta; o porteiro só troca quando
     // a classificação estiver errada (saída antecipada, entrega fora de hora).
-    const origemMov = f.movimento_corrigido_por ? `Corrigido por ${esc(f.movimento_corrigido_por)}` : 'Classificado pelo horário do aluno';
+    const origemMov = f.movimento_corrigido_por ? `Corrigido por ${esc(f.movimento_corrigido_por)}` : 'Classificado automaticamente: o 1º registro do aluno no dia é a entrega; os seguintes, retirada';
     const mudar = podeEntregar() ? `<button type="button" class="mudar-mov" data-mudar-mov="${entrega ? 'retirada' : 'entrega'}"
       title="Use só se a classificação estiver errada">Trocar para ${entrega ? 'retirada' : 'entrega'}</button>` : '';
     const tipoMov = `<span class="mov-linha"><span class="selo-mov mov-${entrega ? 'entrada' : 'saida'}" title="${origemMov}">${entrega ? 'Entrega' : 'Retirada'}</span>${mudar}</span>`;
@@ -266,6 +266,7 @@
     if (fila.aguardando.length && vazio) vazio.remove();
     const cont = document.getElementById('contador');
     if (cont.textContent !== String(fila.aguardando.length)) { cont.textContent = fila.aguardando.length; cont.classList.remove('pulo'); void cont.offsetWidth; cont.classList.add('pulo'); }
+    novos += renderNegados(fila.negados);
     renderEntregues(fila.entregues);
     renderRecadosDia(fila.recadosDia);
     renderDemo(fila.demonstracao);
@@ -273,6 +274,43 @@
     if (novos) bip();
     primeiraCarga = false;
   }
+
+  // Acesso negado no leitor: aviso vermelho "Comparecer à secretaria" até alguém da portaria clicar em Ciente.
+  const negadosEl = document.getElementById('negados');
+  const negadosVistos = new Set();
+  function renderNegados(lista = []) {
+    let novos = 0;
+    const ids = new Set(lista.map((n) => String(n.id)));
+    for (const el of [...negadosEl.children]) if (!ids.has(el.dataset.id)) el.remove();
+    lista.forEach((n, i) => {
+      let el = negadosEl.querySelector(`[data-id="${n.id}"]`);
+      if (!el) {
+        const p = n.pessoa;
+        const fotos = (n.foto_evento ? `<img class="foto" src="/eventos-fotos/${encodeURIComponent(n.foto_evento)}" alt="Foto no leitor" title="Foto tirada pelo leitor">` : '')
+          + (p ? foto(p.foto, p.nome) : (n.foto_evento ? '' : '<div class="foto ph">?</div>'));
+        const det = p ? [p.detalhe, p.tipo === 'funcionario' ? 'Funcionário' : '', p.inativo ? 'cadastro inativo' : '', p.alunos?.length ? `Alunos: ${p.alunos.map((a) => a.split(' ')[0]).join(', ')}` : ''].filter(Boolean).join(' · ') : 'Rosto não cadastrado no sistema';
+        el = document.createElement('div');
+        el.className = 'negado'; el.dataset.id = n.id; el.setAttribute('role', 'alert');
+        el.innerHTML = `<div class="fotos">${fotos}</div>
+          <div><div class="neg-tag">${icone('alerta')} ACESSO NEGADO · ${hhmm(n.quando)}${n.dispositivo ? ` · ${esc(n.dispositivo)}` : ''}</div>
+            <div class="neg-nome">${p ? esc(p.nome) : 'Pessoa não identificada'}</div>
+            <div class="neg-det">${esc(det)}${n.motivo ? ` · ${esc(n.motivo)}` : ''}</div>
+            <div class="neg-msg">Comparecer à secretaria</div></div>
+          ${podeEntregar() ? `<button type="button" class="btn btn-secundario" data-ciente="${n.id}" title="Some do painel; fica registrado quem deu ciência">${icone('check')} Ciente</button>` : '<span></span>'}`;
+        if (!primeiraCarga && !negadosVistos.has(n.id)) novos++;
+      }
+      negadosVistos.add(n.id);
+      if (negadosEl.children[i] !== el) negadosEl.insertBefore(el, negadosEl.children[i] || null);
+    });
+    negadosEl.hidden = !lista.length;
+    return novos;
+  }
+  negadosEl.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ciente]'); if (!b) return;
+    b.disabled = true;
+    try { await post(`/api/fila/negados/${b.dataset.ciente}/ciente`); }
+    catch (err) { b.disabled = false; alert(err.message); }
+  });
 
   function renderEntregues(lista) {
     document.getElementById('entregues').innerHTML = lista.map((f) => `

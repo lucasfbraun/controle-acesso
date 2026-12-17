@@ -6,6 +6,7 @@ import { db } from './db.js';
 import { DIR_EVENTOS, config } from './config.js';
 import { calcularSituacao, horarioDoDia, estaNoContraturno } from './horarios.js';
 import { demonstracaoAtiva, acessoApagado } from './demonstracao.js';
+import { registrarNegado, negadosDoPainel } from './negados.js';
 import { recadosDoCard, pendenciasDaSaida, recadoDaEntrada, marcarVistos, desfazerRecadosDaPassagem, recadosDoDia } from './recados.js';
 
 // ---------------- Hub SSE ----------------
@@ -91,6 +92,7 @@ export function listarFila() {
     aguardando: itens.filter((f) => f.status === 'aguardando').map(montar).filter((f) => f.responsavel).map(marcar),
     entregues: itens.filter((f) => f.status === 'entregue').reverse().slice(0, 30).map(montar).filter((f) => f.responsavel),
     recadosDia: recadosDoDia(),
+    negados: negadosDoPainel(),
     demonstracao: demonstracaoAtiva(),
   };
 }
@@ -102,12 +104,17 @@ export const transmitirFila = () => transmitir('fila', listarFila());
 
 /**
  * Coloca o responsável na fila com a situação em relação ao horário dos alunos (entrega/retirada,
- * adiantado/no horário/atrasado). Não duplica: se ele já estiver aguardando hoje no MESMO movimento,
- * reaproveita o item (uma entrega pendente de manhã não impede a retirada da tarde).
+ * adiantado/no horário/atrasado). Não duplica: leitura repetida (card dele ainda na fila, de até 30 min atrás)
+ * reaproveita o card; fora disso, reaproveita só no MESMO movimento (uma entrega pendente de manhã não
+ * impede a retirada da tarde).
  */
+const REPETIDA_MIN = 30;
 export function adicionarNaFila(responsavelId, eventoId, quando = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   const chegada = `${quando.getFullYear()}-${pad(quando.getMonth() + 1)}-${pad(quando.getDate())} ${pad(quando.getHours())}:${pad(quando.getMinutes())}:${pad(quando.getSeconds())}`;
+  const repetida = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
+                          AND date(chegada) = date(?) AND chegada <= ? AND chegada >= datetime(?, '-${REPETIDA_MIN} minutes') ORDER BY chegada DESC`).get(responsavelId, chegada, chegada, chegada);
+  if (repetida) return { id: repetida.id, novo: false };
   const s = calcularSituacao(responsavelId, chegada);
   const ja = db.prepare(`SELECT id FROM fila_retirada WHERE responsavel_id = ? AND status = 'aguardando'
                           AND date(chegada) = date('now','localtime') AND COALESCE(movimento, 'retirada') = ?`).get(responsavelId, s?.movimento || 'retirada');
@@ -223,6 +230,13 @@ export function processarAcesso({ utc, userId, liberado, metodo, erro, origem, f
   const recente = idadeSeg < config.painel.janelaFilaMinutos * 60;
 
   // Só responsáveis entram na fila; funcionários ficam apenas no histórico de acessos.
+  // Negado (pessoa cadastrada ou não): aviso no painel para comparecer à secretaria
+  if (!liberado && recente) {
+    registrarNegado(Number(r.lastInsertRowid));
+    transmitir('negado', { eventoId: Number(r.lastInsertRowid) });
+    transmitirFila();
+    return { novo, exibido: true };
+  }
   if (liberado && existe && recente && pessoa.tipo === 'responsavel') {
     const quando = idadeSeg > 0 && idadeSeg < 86400 ? new Date(utc * 1000) : new Date();
     const f = adicionarNaFila(responsavelId, Number(r.lastInsertRowid), quando);

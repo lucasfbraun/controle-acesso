@@ -158,17 +158,15 @@ export function calcularSituacao(responsavelId, chegada, forcar = null) {
   const alunos = db.prepare(`SELECT DISTINCT a.id, a.horario_entrada, a.horario_saida, a.contraturno_turma_id, a.contraturno_dias, a.contraturno_entrada, a.contraturno_saida
       FROM responsavel_aluno ra JOIN alunos a ON a.id = ra.aluno_id AND a.ativo = 1 WHERE ra.responsavel_id = ?`).all(responsavelId);
   const chegou = minutosDoDia(String(chegada).slice(11, 16));
+  // Regra do dia: o 1º registro do aluno no dia (por qualquer responsável) é a ENTREGA; tudo depois é RETIRADA.
+  const jaPassou = new Set(db.prepare(`SELECT DISTINCT ra.aluno_id FROM fila_retirada f JOIN responsavel_aluno ra ON ra.responsavel_id = f.responsavel_id
+      WHERE date(f.chegada) = date(?) AND f.chegada < ?`).all(chegada, chegada).map((r) => r.aluno_id));
   const candidatos = { entrega: [], retirada: [] };
   for (const x of alunos) {
     const { entrada, saida } = horarioDoDia(x, chegada);
-    let mov = null;
-    if (forcar) mov = forcar === 'entrega' ? (entrada ? 'entrega' : null) : (saida ? 'retirada' : null);
-    else if (entrada && saida && minutosDoDia(saida) > minutosDoDia(entrada)) mov = chegou < (minutosDoDia(entrada) + minutosDoDia(saida)) / 2 ? 'entrega' : 'retirada';
-    else if (saida) mov = 'retirada';
-    else if (entrada) mov = 'entrega';
-    if (!mov) continue;
+    const mov = forcar || (jaPassou.has(x.id) ? 'retirada' : 'entrega');
     const previsto = mov === 'entrega' ? entrada : saida;
-    candidatos[mov].push({ id: x.id, previsto, diferenca: chegou - minutosDoDia(previsto) });
+    candidatos[mov].push({ id: x.id, previsto, diferenca: previsto ? chegou - minutosDoDia(previsto) : null });
   }
   const movimento = candidatos.retirada.length ? 'retirada' : candidatos.entrega.length ? 'entrega' : null;
   if (!movimento) return null;
@@ -182,6 +180,8 @@ export function calcularSituacao(responsavelId, chegada, forcar = null) {
     lista = lista.filter((c) => !retirados.has(c.id));
     if (!lista.length) return { movimento, situacao: null, diferenca_min: null, previsto: null, atraso_min: null, saida_prevista: null, atraso_alunos: null };
   }
+  lista = lista.filter((c) => c.diferenca !== null); // aluno sem horário cadastrado: sem atraso/adiantamento
+  if (!lista.length) return { movimento, situacao: null, diferenca_min: null, previsto: null, atraso_min: null, saida_prevista: null, atraso_alunos: null };
   const pior = lista.reduce((a, b) => (b.diferenca > a.diferenca ? b : a));
   const situacao = classificar(pior.diferenca, tol);
   const atrasoAlunos = movimento === 'retirada'
